@@ -1253,10 +1253,11 @@ test.describe("Disk Utility", () => {
     const url = await element.getAttribute("src");
     expect(url).toBeTruthy();
     const localeUrl = new URL("locales/tr.json", new URL(url!, page.url())).href;
+    const messages = JSON.parse(
+      readFileSync(join(root, diskApp.slug, "public/locales/tr.json"), "utf8"),
+    ) as { app: { name: string } };
+    messages.app.name = "Disk İzlencesi · metadata refreshed";
     await page.route(localeUrl, async (route) => {
-      const response = await route.fetch();
-      const messages = (await response.json()) as { app: { name: string } };
-      messages.app.name = "Disk İzlencesi · metadata refreshed";
       await route.fulfill({ json: messages });
     });
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
