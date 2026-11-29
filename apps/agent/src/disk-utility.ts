@@ -858,6 +858,8 @@ export class DiskUtility {
           ) {
             await this.#detach([target], nodes, tools, job, combined);
             const fresh = await this.#inventory();
+            if (fresh.nodes.find((n) => n.id === target.id)?.mountpoints.length)
+              fail("DISK_MOUNT_CHANGED");
             this.#validate(
               request,
               fresh.nodes.find((n) => n.id === target.id) ?? null,
@@ -880,18 +882,18 @@ export class DiskUtility {
           }
         return;
       }
-      if (
-        request.action === "format" &&
-        nodes.some((n) => n.rootKernel === target.rootKernel && n.mountpoints.length)
-      ) {
-        await this.#detach(
-          nodes.filter((n) => n.rootKernel === target.rootKernel),
-          nodes,
-          tools,
-          job,
-          combined,
-        );
+      if (request.action === "format") {
+        if (nodes.some((n) => n.rootKernel === target.rootKernel && n.mountpoints.length))
+          await this.#detach(
+            nodes.filter((n) => n.rootKernel === target.rootKernel),
+            nodes,
+            tools,
+            job,
+            combined,
+          );
         const fresh = await this.#inventory();
+        if (fresh.nodes.some((n) => n.rootKernel === target.rootKernel && n.mountpoints.length))
+          fail("DISK_MOUNT_CHANGED");
         this.#validate(
           request,
           fresh.nodes.find((n) => n.id === target.id) ?? null,

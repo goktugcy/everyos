@@ -103,7 +103,7 @@ restarting the iframe; only runtime identity/version, actual permission-grant ch
 stage, elapsed time and bounded stdout/stderr. Errors distinguish target replacement, permission,
 I/O, protection, unsupported actions, invalid layout, checksum failure and missing dependencies.
 
-Unmount workers are journaled before launch. If termination cannot be verified, new utility and legacy Storage operations remain blocked, including after agent restart, until systemd positively reports the worker inactive. Recovery never resumes a format.
+Unmount workers are journaled before launch. If termination cannot be verified, new utility and legacy Storage operations remain blocked, including after agent restart, until systemd confirms that the transient unit has unloaded with no remaining processes. A loaded failed/inactive unit alone is insufficient (see the [systemd garbage-collection rules](https://www.freedesktop.org/software/systemd/man/248/systemd.unit.html#Unit%20Garbage%20Collection)). Recovery never resumes a format.
 
 Only read checks, benchmark and byte-copy operations are cancellable. Copy cancellation/failure
 can leave a partially modified target and is prominently marked. Metadata operations and hardware

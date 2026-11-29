@@ -130,9 +130,9 @@ export async function unmountWorkerInactive(tools: UtilityTools, unit: string): 
       ["show", "--property=ActiveState", "--property=LoadState", unit],
       { signal: AbortSignal.timeout(5_000), timeoutMs: 5_000, ok: [0, 1, 3, 4] },
     );
+    // --collect units unload only after their processes are gone (systemd.unit GC rules).
     return (
-      /^ActiveState=(inactive|failed)$/m.test(state.output) &&
-      /^LoadState=(loaded|not-found|masked)$/m.test(state.output)
+      /^ActiveState=inactive$/m.test(state.output) && /^LoadState=not-found$/m.test(state.output)
     );
   } catch {
     return false;

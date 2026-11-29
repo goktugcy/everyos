@@ -246,6 +246,59 @@ describe("disk utility plans and execution guards", () => {
     });
     expect(mock.tool.mock.calls.some((call) => call[1] === "mkfs.ext4")).toBe(false);
   });
+  it.each(["format", "mount"] as const)(
+    "rejects a volume remounted just before final %s validation",
+    async (action) => {
+      const target = external();
+      let afterDetach = 0;
+      mock.unmount.mockImplementation(detach);
+      mock.inventory.mockImplementation(() => {
+        const snapshot = structuredClone(nodes);
+        if (!target.mountpoints.length && ++afterDetach === 2) {
+          snapshot[1]!.mountpoints = ["/media/reappeared"];
+          snapshot[1]!.mounts = [
+            {
+              id: "30",
+              path: "/media/reappeared",
+              line: "30 1 8:1 / /media/reappeared rw - ext4 /dev/sda1 rw",
+              safe: true,
+            },
+          ];
+        }
+        return Promise.resolve(snapshot);
+      });
+      const { engine, options } = await fixture();
+      const mounted = vi.fn(() =>
+        Promise.resolve({
+          source: "host" as const,
+          mountRoot: "/srv/everyos/disks",
+          disks: [],
+          remembered: [],
+        }),
+      );
+      options.disks.mount = mounted;
+      const prepared = await engine.plan(
+        {
+          action,
+          targetId: target.id,
+          ...(action === "format" ? { filesystem: "ext4" as const } : { persistent: false }),
+        },
+        actor,
+      );
+      const started = await engine.start(
+        { id: prepared.id, confirmation: prepared.confirmation, acknowledged: true },
+        actor,
+        null,
+      );
+      expect(await terminal(engine, started.id)).toMatchObject({
+        state: "failed",
+        error: "DISK_MOUNT_CHANGED",
+        partial: false,
+      });
+      expect(mock.tool.mock.calls.some((call) => call[1] === "mkfs.ext4")).toBe(false);
+      expect(mounted).not.toHaveBeenCalled();
+    },
+  );
   it("keeps uncertain unmount workers quarantined across restart until systemd confirms termination", async () => {
     const target = external();
     mock.unmount.mockImplementation(async (mount, _tools, options) => {
