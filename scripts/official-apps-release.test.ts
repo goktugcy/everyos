@@ -260,7 +260,7 @@ beforeEach(async () => {
   const original: Record<string, unknown> = JSON.parse(
     await readFile(new URL("../official-apps/notes/manifest.json", import.meta.url), "utf8"),
   );
-  manifest = { ...original, permissions: ["storage:app"], widgets: [] };
+  manifest = { ...original, version: "1.0.0", permissions: ["storage:app"], widgets: [] };
   await writeFile(manifestFile(), JSON.stringify(manifest));
   await writeFile(
     join(dir, "index.html"),
