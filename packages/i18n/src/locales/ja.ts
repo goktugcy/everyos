@@ -3065,6 +3065,14 @@ export const ja: LocaleMessages = {
     settings: "設定",
   },
   disks: {
+    status: {
+      writeProtected: "書き込み保護",
+      readOnly: "読み取り専用",
+      permissionDenied: "アクセス拒否",
+      unavailable: "メタデータを取得できません",
+      capacity: "容量: {{size}}",
+      usageUnknown: "使用量不明",
+    },
     title: "ディスク",
     groupTitle: "データディスク",
     hint: "USBディスクや追加のディスクをマウントして、「ファイル」やアプリで使用できます。EveryOSはディスクを{{root}}の下にマウントし、システムが動作しているディスクには一切手を加えません。",

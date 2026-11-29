@@ -46,6 +46,9 @@ export interface DiskVolume {
   persistent: boolean;
   /** The filesystem is one EveryOS can mount. */
   supported: boolean;
+  /** Kernel block-device write protection, inherited from the parent disk. */
+  writeProtected: boolean;
+  /** Effective read-only state, including the host mount options. */
   readOnly: boolean;
 }
 

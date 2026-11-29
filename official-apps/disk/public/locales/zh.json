@@ -55,7 +55,10 @@
     "unavailable": "不可用",
     "previous": "上一页",
     "next": "下一页",
-    "page": "第 {{page}} 页，共 {{pages}} 页"
+    "page": "第 {{page}} 页，共 {{pages}} 页",
+    "writeProtected": "写保护",
+    "permissionDenied": "权限被拒绝",
+    "usageUnknown": "使用量未知"
   },
   "trend": {
     "title": "实测存储趋势",

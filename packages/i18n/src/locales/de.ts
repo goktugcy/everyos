@@ -3085,6 +3085,14 @@ export const de: LocaleMessages = {
     settings: "Einstellungen",
   },
   disks: {
+    status: {
+      writeProtected: "Schreibgeschützt",
+      readOnly: "Nur lesbar",
+      permissionDenied: "Zugriff verweigert",
+      unavailable: "Metadaten nicht verfügbar",
+      capacity: "Kapazität: {{size}}",
+      usageUnknown: "Nutzung unbekannt",
+    },
     title: "Datenträger",
     groupTitle: "Zusätzliche Datenträger",
     hint: "Binde USB- und weitere Datenträger ein, um sie in Dateien und Apps zu nutzen. EveryOS bindet Datenträger unter {{root}} ein und verändert niemals das Systemlaufwerk.",

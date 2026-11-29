@@ -2959,6 +2959,14 @@ export const en: Messages = {
     settings: "Settings",
   },
   disks: {
+    status: {
+      writeProtected: "Write Protected",
+      readOnly: "Read Only",
+      permissionDenied: "Permission Denied",
+      unavailable: "Metadata unavailable",
+      capacity: "Capacity: {{size}}",
+      usageUnknown: "Usage unknown",
+    },
     title: "Disks",
     groupTitle: "Data disks",
     hint: "Mount USB and extra disks to use them in Files and apps. EveryOS mounts disks below {{root}} and never touches the disk the system runs from.",

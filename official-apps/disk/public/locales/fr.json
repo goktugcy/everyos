@@ -55,7 +55,10 @@
     "unavailable": "Indisponible",
     "previous": "Précédent",
     "next": "Suivant",
-    "page": "Page {{page}} sur {{pages}}"
+    "page": "Page {{page}} sur {{pages}}",
+    "writeProtected": "Protégé en écriture",
+    "permissionDenied": "Accès refusé",
+    "usageUnknown": "Utilisation inconnue"
   },
   "trend": {
     "title": "Évolution du stockage mesurée",

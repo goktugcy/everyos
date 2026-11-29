@@ -55,7 +55,10 @@
     "unavailable": "사용할 수 없음",
     "previous": "이전",
     "next": "다음",
-    "page": "{{page}} / {{pages}}페이지"
+    "page": "{{page}} / {{pages}}페이지",
+    "writeProtected": "쓰기 보호",
+    "permissionDenied": "접근 거부",
+    "usageUnknown": "사용량 알 수 없음"
   },
   "trend": {
     "title": "측정된 저장소 추이",

@@ -55,7 +55,10 @@
     "unavailable": "Недоступно",
     "previous": "Назад",
     "next": "Далее",
-    "page": "Страница {{page}} из {{pages}}"
+    "page": "Страница {{page}} из {{pages}}",
+    "writeProtected": "Защита от записи",
+    "permissionDenied": "Доступ запрещён",
+    "usageUnknown": "Использование неизвестно"
   },
   "trend": {
     "title": "Измеренная динамика хранилища",

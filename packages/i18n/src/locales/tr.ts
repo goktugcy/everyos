@@ -3001,6 +3001,14 @@ export const tr = {
     settings: "Ayarlar",
   },
   disks: {
+    status: {
+      writeProtected: "Yazma korumalı",
+      readOnly: "Salt okunur",
+      permissionDenied: "Erişim reddedildi",
+      unavailable: "Bilgi alınamıyor",
+      capacity: "Kapasite: {{size}}",
+      usageUnknown: "Kullanım bilinmiyor",
+    },
     title: "Diskler",
     groupTitle: "Veri diskleri",
     hint: "USB ve ek diskleri bağlayıp Dosyalar'da ve uygulamalarda kullanın. EveryOS diskleri {{root}} altına bağlar; sistemin çalıştığı diske asla dokunmaz.",

@@ -12,6 +12,7 @@ const Volume = z.strictObject({
   managed: z.boolean(),
   persistent: z.boolean(),
   supported: z.boolean(),
+  writeProtected: z.boolean(),
   readOnly: z.boolean(),
 });
 export const DiskListSchema = z.strictObject({

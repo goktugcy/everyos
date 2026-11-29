@@ -1229,3 +1229,19 @@ Quick Share grants no EveryOS session. Fragment tokens, hashed grants, private-n
 one-time claims, quotas and live revocation scope its streamed access. Host configurations are
 not silently recreated from restored API rows; owners explicitly reconcile them with valid local
 bindings and sudo. See [Network Sharing](network-sharing.md) for recovery and qualification.
+
+## Storage protection and inaccessible mount metadata (2026-11-29)
+
+Keep device protection (`lsblk RO`, inherited by partitions), host filesystem mount mode and
+metadata access failures separate. Public disk/storage telemetry stays in the privileged
+agent; file access stays in account workers. Use PID 1's mount table and device numbers to
+avoid reporting the root agent sandbox's read-only binds as host read-only filesystems. Poll
+that table independently of udev so external mount/remount events are visible.
+
+Never discard an inaccessible mount or substitute zero usage. Retain device capacity when
+filesystem measurement fails, represent unmeasured values as `null`, and propagate that
+contract through the SDK, monitor, widgets, alerts and Disk Explorer. Kernel device `RO`
+detects exposed hardware protection but cannot identify whether it originated in a physical
+lock or software. List external volumes in Storage without adopting them or exposing new
+Files roots. Protected devices are mounted explicitly with `ro`; their protection is never
+cleared. See [Disks](disks.md) for response fields and UI states.

@@ -8,7 +8,7 @@ import {
   useTransfers,
   useTransferSummary,
 } from "../../features/transfers/transfers.ts";
-import { shownVolumes, useLiveDisks } from "../../features/disks/disks.tsx";
+import { storageVolumes, useLiveDisks } from "../../features/disks/disks.tsx";
 import { useDriveAccount } from "../../features/drive/drive.ts";
 import { useMediaQuery } from "../../lib/use-media-query.ts";
 import { usePreferences } from "../state/preferences-store.ts";
@@ -21,7 +21,7 @@ export function StorageModule() {
   const [open, setOpen] = useState(false);
   const summary = useTransferSummary();
   const listed = useTransfers((state) => state.local.length + state.server.length);
-  const volumes = useLiveDisks((state) => shownVolumes(state.list).length);
+  const volumes = useLiveDisks((state) => storageVolumes(state.list).length);
   const drive = useDriveAccount(
     (state) => state.view?.account !== null && state.view?.account !== undefined,
   );

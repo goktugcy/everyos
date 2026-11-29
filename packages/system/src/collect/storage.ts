@@ -1,5 +1,5 @@
 import { statfs } from "node:fs/promises";
-import type { StorageUsage } from "@everyos/shared";
+import type { DiskList, DiskVolume, StorageUsage } from "@everyos/shared";
 import { readTextOrNull } from "../fs-utils.ts";
 import { hostPath, REAL_HOST, type HostPaths } from "../host-paths.ts";
 import { parseMounts, type MountEntry } from "../linux/procfs.ts";
@@ -12,30 +12,50 @@ const UNRESPONSIVE_BACKOFF_MS = 5 * 60_000;
 async function usage(
   mount: MountEntry,
   now: number,
-): Promise<StorageUsage["mounts"][number] | null> {
+  metadata: DiskVolume | undefined,
+  path: string,
+): Promise<StorageUsage["mounts"][number]> {
+  const writeProtected = metadata?.writeProtected ?? false;
+  const base = { ...mount, writeProtected, readOnly: mount.readOnly || writeProtected };
+  const unavailable = (
+    accessError: "permission-denied" | "unavailable",
+  ): StorageUsage["mounts"][number] => ({
+    ...base,
+    accessError,
+    totalBytes: metadata?.sizeBytes || null,
+    usedBytes: null,
+    availableBytes: null,
+    inodesTotal: null,
+    inodesFree: null,
+  });
   const skippedAt = unresponsive.get(mount.mountpoint);
-  if (skippedAt && now - skippedAt < UNRESPONSIVE_BACKOFF_MS) return null;
+  if (skippedAt !== undefined && now - skippedAt < UNRESPONSIVE_BACKOFF_MS)
+    return unavailable("unavailable");
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const stats = await Promise.race([
-      statfs(mount.mountpoint),
+      statfs(path),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error("statfs timeout")), STATFS_TIMEOUT_MS);
       }),
     ]);
     unresponsive.delete(mount.mountpoint);
-    const total = stats.blocks * stats.bsize;
+    const blockSize = stats.frsize || stats.bsize;
+    const total = stats.blocks * blockSize;
+    if (total <= 0) return unavailable("unavailable");
     return {
-      ...mount,
+      ...base,
+      accessError: null,
       totalBytes: total,
-      usedBytes: Math.max(0, (stats.blocks - stats.bfree) * stats.bsize),
-      availableBytes: stats.bavail * stats.bsize,
+      usedBytes: Math.max(0, (stats.blocks - stats.bfree) * blockSize),
+      availableBytes: stats.bavail * blockSize,
       inodesTotal: stats.files,
       inodesFree: stats.ffree,
     };
   } catch (error) {
     if ((error as Error).message === "statfs timeout") unresponsive.set(mount.mountpoint, now);
-    return null;
+    const code = (error as NodeJS.ErrnoException).code;
+    return unavailable(code === "EACCES" || code === "EPERM" ? "permission-denied" : "unavailable");
   } finally {
     clearTimeout(timer);
   }
@@ -43,30 +63,31 @@ async function usage(
 
 /** Mounted data filesystems with their capacity. Pseudo filesystems are excluded. */
 export async function collectStorage(
-  options: { paths?: HostPaths; now?: () => number } = {},
+  options: {
+    paths?: HostPaths;
+    now?: () => number;
+    /** Public block metadata supplied by the root agent, independent of directory access. */
+    disks?: () => Promise<DiskList>;
+  } = {},
 ): Promise<StorageUsage> {
   const paths = options.paths ?? REAL_HOST;
   const now = (options.now ?? Date.now)();
+  const metadata = await options.disks?.().catch(() => null);
+  const volumes = metadata?.source === "host" ? metadata.disks.flatMap((disk) => disk.volumes) : [];
   const mounts: MountEntry[] =
     paths.platform === "linux"
-      ? parseMounts((await readTextOrNull(hostPath(paths, "/proc/mounts"), 512 * 1024)) ?? "").map(
-          (m) => ({
-            ...m,
-            mountpoint: paths.root === "/" ? m.mountpoint : hostPath(paths, m.mountpoint),
-          }),
+      ? parseMounts(
+          (await readTextOrNull(hostPath(paths, "/proc/1/mounts"), 512 * 1024)) ??
+            (await readTextOrNull(hostPath(paths, "/proc/mounts"), 512 * 1024)) ??
+            "",
         )
       : [{ device: "root", mountpoint: "/", fsType: "apfs", readOnly: false }];
   const results: StorageUsage["mounts"] = [];
   // Sequential on purpose: a hung network mount must not occupy several libuv threads.
   for (const mount of mounts.slice(0, 256)) {
-    const entry = await usage(mount, now);
-    if (entry && entry.totalBytes > 0) {
-      results.push(
-        paths.root === "/"
-          ? entry
-          : { ...entry, mountpoint: entry.mountpoint.slice(paths.root.length) || "/" },
-      );
-    }
+    const volume = volumes.find((v) => v.mountpoints.includes(mount.mountpoint));
+    const entry = await usage(mount, now, volume, hostPath(paths, mount.mountpoint));
+    if (entry.totalBytes === null || entry.totalBytes > 0) results.push(entry);
   }
   return { source: "host", mounts: results };
 }

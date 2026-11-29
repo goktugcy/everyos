@@ -55,7 +55,10 @@
     "unavailable": "Nicht verfügbar",
     "previous": "Zurück",
     "next": "Weiter",
-    "page": "Seite {{page}} von {{pages}}"
+    "page": "Seite {{page}} von {{pages}}",
+    "writeProtected": "Schreibgeschützt",
+    "permissionDenied": "Zugriff verweigert",
+    "usageUnknown": "Nutzung unbekannt"
   },
   "trend": {
     "title": "Gemessener Speicherverlauf",

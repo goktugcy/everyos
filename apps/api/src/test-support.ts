@@ -243,6 +243,8 @@ export class FakeAgent implements AgentGateway {
               mountpoint: "/",
               fsType: "ext4",
               readOnly: false,
+              writeProtected: false,
+              accessError: null,
               totalBytes: 500e9,
               usedBytes: 120e9,
               availableBytes: 355e9,

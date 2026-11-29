@@ -189,7 +189,9 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
     now,
     deps.collect ?? (() => collectSystemInfo({ paths })),
   );
-  const storage = cached(STORAGE_TTL_MS, now, () => collectStorage({ paths }));
+  const storage = cached(STORAGE_TTL_MS, now, () =>
+    collectStorage({ paths, disks: () => disks().list() }),
+  );
   const hardware = cached(HARDWARE_TTL_MS, now, async () =>
     collectHardware({ paths, isRaspberryPi: (await systemInfo()).hardware.isRaspberryPi }),
   );

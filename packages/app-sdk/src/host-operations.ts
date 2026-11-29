@@ -531,11 +531,14 @@ export interface SystemStorage {
     mountpoint: string;
     fsType: string;
     readOnly: boolean;
-    totalBytes: number;
-    usedBytes: number;
-    availableBytes: number;
-    inodesTotal: number;
-    inodesFree: number;
+    writeProtected: boolean;
+    accessError: "permission-denied" | "unavailable" | null;
+    /** Device capacity if filesystem usage cannot be read; null if both are unavailable. */
+    totalBytes: number | null;
+    usedBytes: number | null;
+    availableBytes: number | null;
+    inodesTotal: number | null;
+    inodesFree: number | null;
   }>;
 }
 

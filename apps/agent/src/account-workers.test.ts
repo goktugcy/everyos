@@ -78,11 +78,14 @@ describe("account workers", () => {
     await unlocked.call("remoteAccess.connect", {});
     expect(unlocked.identities.requirePrivilege).toHaveBeenCalledOnce();
   });
-  it("reads the reboot state and the disk list without a linked Linux account", async () => {
-    const { reached, call } = wrapped(false);
+  it("reads reboot state and disk metadata in the root agent without a linked Linux account", async () => {
+    const { reached, call, identities } = wrapped(false);
     expect(await call("power.reboot.status", {})).toEqual({ ok: true });
     expect(await call("disks.list", {})).toEqual({ ok: true });
-    expect(reached).toEqual(["power.reboot.status", "disks.list"]);
+    expect(await call("storage.usage", {})).toEqual({ ok: true });
+    expect(reached).toEqual(["power.reboot.status", "disks.list", "storage.usage"]);
+    expect(identities.resolve).not.toHaveBeenCalled();
+    expect(identities.requirePrivilege).not.toHaveBeenCalled();
   });
 
   it("allows backup status and cancellation after sudo expiry but protects data operations", async () => {

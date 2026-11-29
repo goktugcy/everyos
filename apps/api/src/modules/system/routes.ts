@@ -46,7 +46,10 @@ export function systemRoutes(services: Services): Hono<AppEnv> {
     return c.json(services.metrics.history(range));
   });
 
-  app.get("/storage", async (c) => c.json(await callAgent(c, services, "storage.usage", {})));
+  app.get("/storage", async (c) => {
+    parseQuery(c, EmptyDesktopQuerySchema);
+    return c.json(await callAgent(c, services, "storage.usage", {}));
+  });
   app.get("/power", async (c) => {
     parseQuery(c, EmptyDesktopQuerySchema);
     return c.json(await callAgent(c, services, "power.status", {}));

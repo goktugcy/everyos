@@ -55,7 +55,10 @@
     "unavailable": "Kullanılamıyor",
     "previous": "Önceki",
     "next": "Sonraki",
-    "page": "Sayfa {{page}} / {{pages}}"
+    "page": "Sayfa {{page}} / {{pages}}",
+    "writeProtected": "Yazma korumalı",
+    "permissionDenied": "Erişim reddedildi",
+    "usageUnknown": "Kullanım bilinmiyor"
   },
   "trend": {
     "title": "Ölçülen depolama eğilimi",

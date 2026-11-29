@@ -2,7 +2,7 @@ import { ArrowDownUp, HardDrive } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { shownVolumes, useLiveDisks } from "../../features/disks/disks.tsx";
+import { storageVolumes, useLiveDisks } from "../../features/disks/disks.tsx";
 import { StoragePanel } from "../../features/transfers/storage-panel.tsx";
 import {
   formatRate,
@@ -30,7 +30,7 @@ export function StorageShelf({
   const [open, setOpen] = useState(false);
   const summary = useTransferSummary();
   const transfers = useTransfers((state) => state.local.length + state.server.length);
-  const volumes = useLiveDisks((state) => shownVolumes(state.list).length);
+  const volumes = useLiveDisks((state) => storageVolumes(state.list).length);
   if (!transfers && !volumes && !open) return null;
   const fraction =
     summary.bytesTotal && summary.bytesTotal > 0

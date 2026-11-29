@@ -55,7 +55,10 @@
     "unavailable": "No disponible",
     "previous": "Anterior",
     "next": "Siguiente",
-    "page": "Página {{page}} de {{pages}}"
+    "page": "Página {{page}} de {{pages}}",
+    "writeProtected": "Protegido contra escritura",
+    "permissionDenied": "Permiso denegado",
+    "usageUnknown": "Uso desconocido"
   },
   "trend": {
     "title": "Tendencia de almacenamiento medida",

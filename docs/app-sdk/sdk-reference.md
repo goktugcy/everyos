@@ -394,6 +394,13 @@ then represent a partial sum, not the complete folder. `largest` and `types` con
 50 files and file types respectively. Folder file sizes are logical lengths, distinct from
 mounted file-system usage returned by `system.storage`.
 
+`SystemStorage` retains inaccessible mounts. `writeProtected` reports kernel device protection;
+`readOnly` also includes host mount options. `accessError` is `null`, `permission-denied` or
+`unavailable`. When filesystem measurement fails, `totalBytes` contains block-device capacity
+if known (otherwise `null`); `usedBytes`, `availableBytes`, `inodesTotal` and `inodesFree` are
+`null`. Apps must show unknown usage rather than coerce it to zero, omit its percentage meter,
+and exclude it from usage history. See [Disks](../disks.md#capacity-and-metadata-access).
+
 Detailed contracts and bounds:
 
 - [Network](network.md): HTTP methods/headers/bodies/timing, DNS records, TLS chains, monitors,

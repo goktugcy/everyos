@@ -28,6 +28,8 @@ export const storage: SystemStorage = {
       mountpoint: "/data",
       fsType: "ext4",
       readOnly: false,
+      writeProtected: false,
+      accessError: null,
       totalBytes: 10000,
       usedBytes: 6000,
       availableBytes: 3500,

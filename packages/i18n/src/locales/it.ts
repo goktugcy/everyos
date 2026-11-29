@@ -3085,6 +3085,14 @@ export const it: LocaleMessages = {
     settings: "Impostazioni",
   },
   disks: {
+    status: {
+      writeProtected: "Protetto da scrittura",
+      readOnly: "Sola lettura",
+      permissionDenied: "Permesso negato",
+      unavailable: "Metadati non disponibili",
+      capacity: "Capacità: {{size}}",
+      usageUnknown: "Utilizzo sconosciuto",
+    },
     title: "Dischi",
     groupTitle: "Dischi dati",
     hint: "Monta unità USB e dischi aggiuntivi per usarli in File e nelle app. EveryOS monta i dischi sotto {{root}} e non tocca mai il disco da cui è in esecuzione il sistema.",

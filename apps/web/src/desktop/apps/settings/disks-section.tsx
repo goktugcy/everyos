@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Alert } from "../../../components/ui/alert.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { SudoUnlock } from "../../../features/account/sudo-unlock.tsx";
+import { DiskStatus } from "../../../features/disks/disk-status.tsx";
 import {
   diskErrorText,
   disks as diskActions,
@@ -191,6 +192,7 @@ function VolumeRow({
                 : t("disks.notMounted")}
         </span>
       </div>
+      <DiskStatus {...volume} />
       {volume.managed && uuid ? (
         <Button size="sm" variant="ghost" onClick={() => diskActions.open(uuid)}>
           <FolderOpen className="size-4" aria-hidden />

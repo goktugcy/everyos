@@ -95,6 +95,7 @@ export async function collectAlerts(
     });
   }
   for (const mount of storage?.mounts ?? []) {
+    if (mount.usedBytes === null || mount.availableBytes === null) continue;
     const total = mount.usedBytes + mount.availableBytes;
     const used = total > 0 ? mount.usedBytes / total : 0;
     if (used >= 0.9) {

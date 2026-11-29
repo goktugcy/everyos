@@ -126,13 +126,14 @@ export function DiskApp() {
     );
   }, [scan, historyState.loaded, saveHistory]);
   useEffect(() => {
-    if (!mounts || !mount || !historyState.loaded) return;
+    if (!mounts || !mount || mount.usedBytes === null || !historyState.loaded) return;
+    const usedBytes = mount.usedBytes;
     saveHistory((raw: unknown) =>
       recordSample(
         readHistory(raw),
         mountKey(mount.device, mount.mountpoint),
         mounts.value.source,
-        { at: mounts.at, bytes: mount.usedBytes },
+        { at: mounts.at, bytes: usedBytes },
       ),
     );
   }, [mounts, mount, historyState.loaded, saveHistory]);
@@ -169,7 +170,8 @@ export function DiskApp() {
     }
   };
   const date = (at: number) => i18n.date(at, { dateStyle: "medium", timeStyle: "medium" });
-  const bytes = (value: number) => formatBytes(value, i18n.tag);
+  const bytes = (value: number | null) =>
+    value === null ? t("disk.unavailable") : formatBytes(value, i18n.tag);
   const source = mounts?.value.source;
   const storageError = settingsState.error || historyState.error;
   return (
@@ -363,22 +365,26 @@ export function DiskApp() {
                           <dd>{bytes(mount.availableBytes)}</dd>
                         </div>
                       </dl>
-                      <div
-                        className="disk-meter"
-                        role="meter"
-                        aria-label={t("disk.used")}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={usedPercent(mount.usedBytes, mount.totalBytes)}
-                        aria-valuetext={t("disk.usedOf", {
-                          used: bytes(mount.usedBytes),
-                          total: bytes(mount.totalBytes),
-                        })}
-                      >
-                        <span
-                          style={{ width: `${usedPercent(mount.usedBytes, mount.totalBytes)}%` }}
-                        />
-                      </div>
+                      {mount.usedBytes !== null && mount.totalBytes !== null ? (
+                        <div
+                          className="disk-meter"
+                          role="meter"
+                          aria-label={t("disk.used")}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={usedPercent(mount.usedBytes, mount.totalBytes)}
+                          aria-valuetext={t("disk.usedOf", {
+                            used: bytes(mount.usedBytes),
+                            total: bytes(mount.totalBytes),
+                          })}
+                        >
+                          <span
+                            style={{ width: `${usedPercent(mount.usedBytes, mount.totalBytes)}%` }}
+                          />
+                        </div>
+                      ) : (
+                        <p role="status">{t("disk.usageUnknown")}</p>
+                      )}
                       <dl className="disk-mount-meta">
                         <div>
                           <dt>{t("disk.device")}</dt>
@@ -390,12 +396,23 @@ export function DiskApp() {
                         </div>
                         <div>
                           <dt>{t("disk.access")}</dt>
-                          <dd>{mount.readOnly ? t("disk.readOnly") : t("disk.writable")}</dd>
+                          <dd>
+                            {mount.writeProtected
+                              ? t("disk.writeProtected")
+                              : mount.readOnly
+                                ? t("disk.readOnly")
+                                : t("disk.writable")}
+                            {mount.accessError
+                              ? ` · ${t(mount.accessError === "permission-denied" ? "disk.permissionDenied" : "disk.unavailable")}`
+                              : ""}
+                          </dd>
                         </div>
                         <div>
                           <dt>{t("disk.inodes")}</dt>
                           <dd>
-                            {mount.inodesTotal > 0
+                            {mount.inodesTotal !== null &&
+                            mount.inodesFree !== null &&
+                            mount.inodesTotal > 0
                               ? t("disk.inodesFree", {
                                   free: i18n.number(mount.inodesFree),
                                   total: i18n.number(mount.inodesTotal),

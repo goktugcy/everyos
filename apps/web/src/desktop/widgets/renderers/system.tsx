@@ -272,6 +272,7 @@ export function SwapWidget({ compact }: WidgetRenderProps) {
 }
 
 function usage(mount: StorageUsage["mounts"][number]) {
+  if (mount.usedBytes === null || mount.availableBytes === null) return null;
   const total = mount.usedBytes + mount.availableBytes;
   return total > 0 ? (mount.usedBytes / total) * 100 : 0;
 }
@@ -287,6 +288,15 @@ export function DiskUsageWidget({ instance, compact }: WidgetRenderProps) {
         if (!mount)
           return <Placeholder compact={compact}>{t("monitor.storage.empty")}</Placeholder>;
         const percent = usage(mount);
+        if (percent === null)
+          return (
+            <Placeholder compact={compact}>
+              {t("disks.status.usageUnknown")}
+              {mount.totalBytes !== null
+                ? ` · ${formatBytes(mount.totalBytes, i18n.language)}`
+                : ""}
+            </Placeholder>
+          );
         if (compact)
           return <Compact label={mount.mountpoint} value={formatPercent(percent, i18n.language)} />;
         return (
@@ -295,7 +305,7 @@ export function DiskUsageWidget({ instance, compact }: WidgetRenderProps) {
               label={<span className="font-mono">{mount.mountpoint}</span>}
               value={formatPercent(percent, i18n.language)}
               detail={t("monitor.storage.free", {
-                free: formatBytes(mount.availableBytes, i18n.language),
+                free: formatBytes(mount.availableBytes!, i18n.language),
               })}
             />
             <Bar percent={percent} />
@@ -307,7 +317,7 @@ export function DiskUsageWidget({ instance, compact }: WidgetRenderProps) {
 }
 
 export function MountsWidget({ compact }: WidgetRenderProps) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const state = useTopic<StorageUsage>("data.storage");
   return (
     <TopicGate state={state} compact={compact}>
@@ -318,11 +328,16 @@ export function MountsWidget({ compact }: WidgetRenderProps) {
               <div className="flex justify-between gap-2">
                 <span className="truncate font-mono">{mount.mountpoint}</span>
                 <span className="tabular-nums">
-                  {formatPercent(usage(mount), i18n.language)} ·{" "}
-                  {formatBytes(mount.totalBytes, i18n.language)}
+                  {usage(mount) !== null
+                    ? formatPercent(usage(mount)!, i18n.language)
+                    : t("disks.status.usageUnknown")}{" "}
+                  ·{" "}
+                  {mount.totalBytes !== null
+                    ? formatBytes(mount.totalBytes, i18n.language)
+                    : t("disks.status.unavailable")}
                 </span>
               </div>
-              <Bar percent={usage(mount)} />
+              {usage(mount) !== null ? <Bar percent={usage(mount)!} /> : null}
             </li>
           ))}
         </Rows>

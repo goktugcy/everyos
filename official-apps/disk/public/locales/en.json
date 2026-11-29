@@ -55,7 +55,10 @@
     "unavailable": "Unavailable",
     "previous": "Previous",
     "next": "Next",
-    "page": "Page {{page}} of {{pages}}"
+    "page": "Page {{page}} of {{pages}}",
+    "writeProtected": "Write Protected",
+    "permissionDenied": "Permission Denied",
+    "usageUnknown": "Usage unknown"
   },
   "trend": {
     "title": "Measured storage trend",

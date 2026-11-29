@@ -33,6 +33,15 @@ export interface ShownVolume {
   volume: DiskVolume & { uuid: string };
 }
 
+/** Storage also shows unsupported and externally mounted volumes, without offering ownership. */
+export function storageVolumes(
+  list: DiskList | null,
+): Array<{ device: DiskDevice; volume: DiskVolume }> {
+  return (list?.disks ?? []).flatMap((device) =>
+    device.system ? [] : device.volumes.map((volume) => ({ device, volume })),
+  );
+}
+
 export function shownVolumes(list: DiskList | null): ShownVolume[] {
   return (list?.disks ?? []).flatMap((device) =>
     device.system

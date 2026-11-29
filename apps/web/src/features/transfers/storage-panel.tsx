@@ -1,4 +1,4 @@
-import type { TransferView } from "@everyos/shared";
+import type { StorageUsage, TransferView } from "@everyos/shared";
 import { Archive, ArrowDown, ArrowUp, Cloud, FolderOpen, LogOut, Plug, X } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import type { TFunction } from "i18next";
@@ -9,10 +9,13 @@ import { formatBytes } from "../../lib/format.ts";
 import { ApiRequestError } from "../../lib/api.ts";
 import { usePermissions } from "../../stores/session-store.ts";
 import { desktop } from "../../desktop/state/controller.ts";
+import { SimulatedBadge } from "../../desktop/apps/system/parts.tsx";
 import { diskRootId } from "@everyos/shared";
 import type { AppId } from "../../desktop/apps/types.ts";
-import { DiskGlyph, disks, shownVolumes, useLiveDisks, volumeName } from "../disks/disks.tsx";
+import { DiskGlyph, disks, storageVolumes, useLiveDisks, volumeName } from "../disks/disks.tsx";
+import { DiskStatus } from "../disks/disk-status.tsx";
 import { useDriveAccount } from "../drive/drive.ts";
+import { useApiResource } from "../system/use-api-resource.ts";
 import {
   allTransfers,
   formatEta,
@@ -203,7 +206,14 @@ export function StoragePanel({
   const finished = list.some((transfer) => !isActive(transfer));
   const diskList = useLiveDisks((state) => state.list);
   const drive = useDriveAccount((state) => state.view);
-  const volumes = useMemo(() => shownVolumes(diskList), [diskList]);
+  const volumes = useMemo(() => storageVolumes(diskList), [diskList]);
+  const storage = useApiResource<StorageUsage>(
+    permissions.includes("system:read") && volumes.some(({ volume }) => volume.mountpoints.length)
+      ? "/system/storage"
+      : null,
+    30_000,
+    diskList,
+  );
   const go = (action: () => void) => {
     action();
     onNavigate?.();
@@ -236,7 +246,10 @@ export function StoragePanel({
       {permissions.includes("system:read") ? (
         <section className="flex flex-col gap-2 border-t border-line pt-3">
           <header className="flex items-center justify-between">
-            <h3 className="font-semibold">{t("transfers.disks")}</h3>
+            <h3 className="flex items-center gap-2 font-semibold">
+              {t("transfers.disks")}
+              <SimulatedBadge source={diskList?.source} />
+            </h3>
             <button
               type="button"
               className="text-xs text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent"
@@ -249,26 +262,44 @@ export function StoragePanel({
             <ul className="flex flex-col gap-1.5">
               {volumes.map(({ device, volume }) => (
                 <li
-                  key={volume.uuid}
+                  key={`${device.name}-${volume.name}`}
                   className="flex items-center gap-2"
                   data-testid="storage-volume"
                   data-volume={volume.uuid}
                 >
-                  <DiskGlyph size={26} usb={device.transport === "usb"} mounted={volume.managed} />
+                  <DiskGlyph
+                    size={26}
+                    usb={device.transport === "usb"}
+                    mounted={volume.mountpoints.length > 0}
+                  />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-medium">{volumeName(volume, device)}</span>
-                    <span className="truncate text-[0.72rem] text-fg-muted">
+                    <span className="break-words text-[0.72rem] text-fg-muted">
                       {formatBytes(volume.sizeBytes, i18n.language)} ·{" "}
-                      {volume.managed ? t("disks.desktop.mounted") : t("disks.desktop.notMounted")}
+                      {volume.managed
+                        ? t("disks.desktop.mounted")
+                        : volume.mountpoints.length
+                          ? t("disks.mountedElsewhere", { path: volume.mountpoints.join(", ") })
+                          : t("disks.desktop.notMounted")}
+                    </span>
+                    <span className="flex flex-wrap gap-1">
+                      <DiskStatus
+                        {...volume}
+                        accessError={
+                          storage.data?.mounts.find((mount) =>
+                            volume.mountpoints.includes(mount.mountpoint),
+                          )?.accessError ?? null
+                        }
+                      />
                     </span>
                   </span>
-                  {volume.managed ? (
+                  {volume.managed && volume.uuid ? (
                     <>
                       <PanelButton
                         label={t("transfers.open")}
                         onClick={() =>
                           go(() =>
-                            openApp("everyos.files", { root: diskRootId(volume.uuid), path: "" }),
+                            openApp("everyos.files", { root: diskRootId(volume.uuid!), path: "" }),
                           )
                         }
                       >
@@ -277,16 +308,18 @@ export function StoragePanel({
                       {canManage ? (
                         <PanelButton
                           label={t("disks.eject")}
-                          onClick={() => void disks.eject(t, volume, device)}
+                          onClick={() =>
+                            void disks.eject(t, { ...volume, uuid: volume.uuid! }, device)
+                          }
                         >
                           <LogOut className="size-3.5" aria-hidden />
                         </PanelButton>
                       ) : null}
                     </>
-                  ) : canManage ? (
+                  ) : canManage && volume.uuid && volume.supported && !volume.mountpoints.length ? (
                     <PanelButton
                       label={t("disks.mount")}
-                      onClick={() => go(() => disks.askMount(volume.uuid))}
+                      onClick={() => go(() => disks.askMount(volume.uuid!))}
                     >
                       <Plug className="size-3.5" aria-hidden />
                     </PanelButton>

@@ -1,6 +1,6 @@
 import type { StorageUsage } from "@everyos/shared";
-import { Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { DiskStatus } from "../../../features/disks/disk-status.tsx";
 import { useLiveMetrics } from "../../../features/metrics/live-metrics.ts";
 import { useApiResource } from "../../../features/system/use-api-resource.ts";
 import { formatBytes, formatNumber } from "../../../lib/format.ts";
@@ -27,11 +27,11 @@ export function StorageTab() {
             <ul className="flex flex-col gap-2">
               {storage.data.mounts.map((mount) => {
                 const percent =
-                  mount.totalBytes > 0
+                  mount.usedBytes !== null && mount.availableBytes !== null
                     ? (mount.usedBytes / (mount.usedBytes + mount.availableBytes || 1)) * 100
-                    : 0;
+                    : null;
                 const inodes =
-                  mount.inodesTotal > 0
+                  mount.inodesTotal !== null && mount.inodesFree !== null && mount.inodesTotal > 0
                     ? ((mount.inodesTotal - mount.inodesFree) / mount.inodesTotal) * 100
                     : null;
                 return (
@@ -40,33 +40,45 @@ export function StorageTab() {
                     className="glass-inset flex flex-col gap-2 rounded-everyos-md p-3"
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                      <span className="flex items-center gap-1.5 font-mono text-sm font-semibold text-fg">
+                      <span className="flex flex-wrap items-center gap-1.5 break-all font-mono text-sm font-semibold text-fg">
                         {mount.mountpoint}
-                        {mount.readOnly ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-hover/8 px-2 py-0.5 font-sans text-[0.7rem] font-medium text-fg-muted">
-                            <Lock className="size-3" aria-hidden />
-                            {t("monitor.storage.readOnly")}
-                          </span>
-                        ) : null}
+                        <DiskStatus {...mount} />
                       </span>
                       <span className="text-xs text-fg-muted">
                         {mount.device} · {mount.fsType}
                       </span>
                     </div>
-                    <Meter
-                      percent={percent}
-                      label={`${mount.mountpoint} ${t("monitor.storage.usage")}`}
-                    />
+                    {percent !== null ? (
+                      <Meter
+                        percent={percent}
+                        label={`${mount.mountpoint} ${t("monitor.storage.usage")}`}
+                      />
+                    ) : null}
                     <div className="flex flex-wrap justify-between gap-x-3 text-xs text-fg-muted">
                       <span>
-                        {t("monitor.usedOf", {
-                          used: formatBytes(mount.usedBytes, language),
-                          total: formatBytes(mount.totalBytes, language),
-                        })}{" "}
-                        ·{" "}
-                        {t("monitor.storage.free", {
-                          free: formatBytes(mount.availableBytes, language),
-                        })}
+                        {mount.usedBytes !== null &&
+                        mount.availableBytes !== null &&
+                        mount.totalBytes !== null ? (
+                          <>
+                            {t("monitor.usedOf", {
+                              used: formatBytes(mount.usedBytes, language),
+                              total: formatBytes(mount.totalBytes, language),
+                            })}{" "}
+                            ·{" "}
+                            {t("monitor.storage.free", {
+                              free: formatBytes(mount.availableBytes, language),
+                            })}
+                          </>
+                        ) : (
+                          <>
+                            {mount.totalBytes !== null
+                              ? t("disks.status.capacity", {
+                                  size: formatBytes(mount.totalBytes, language),
+                                })
+                              : t("disks.status.unavailable")}{" "}
+                            · {t("disks.status.usageUnknown")}
+                          </>
+                        )}
                       </span>
                       {inodes !== null ? (
                         <span>

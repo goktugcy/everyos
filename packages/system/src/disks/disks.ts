@@ -19,6 +19,7 @@ import {
   type DiskVolume,
 } from "@everyos/shared";
 import { CommandError, findExecutable, runCommand } from "../exec.ts";
+import { parseDiskMounts } from "./mounts.ts";
 
 export class DiskError extends Error {
   readonly kind: DiskRefusal | "unavailable";
@@ -74,10 +75,12 @@ interface LsblkEntry {
   mountpoints?: unknown;
   mountpoint?: unknown;
   ro?: unknown;
+  "maj:min"?: unknown;
   children?: unknown;
 }
 
-const LSBLK_COLUMNS = "NAME,TYPE,SIZE,MODEL,TRAN,RM,HOTPLUG,FSTYPE,LABEL,UUID,MOUNTPOINTS,RO";
+const LSBLK_COLUMNS =
+  "NAME,TYPE,SIZE,MODEL,TRAN,RM,HOTPLUG,FSTYPE,LABEL,UUID,MOUNTPOINTS,RO,MAJ:MIN";
 /** Devices that are never storage a person plugs in. */
 const IGNORED = /^(?:loop|zram|ram|sr|fd|md\d+p)/;
 const text = (value: unknown) =>
@@ -115,19 +118,32 @@ export function escapeUnitPath(path: string): string {
 /** The disk tree `lsblk --json` reports, as EveryOS shows it. */
 export function parseLsblk(
   json: unknown,
-  options: { mountRoot: string; persistent: ReadonlySet<string> },
+  options: { mountRoot: string; persistent: ReadonlySet<string>; mountinfo?: string },
 ): DiskDevice[] {
   const devices = (json as { blockdevices?: unknown } | null)?.blockdevices;
   if (!Array.isArray(devices)) return [];
   const root = `${options.mountRoot.replace(/\/$/, "")}/`;
+  const hostMounts = options.mountinfo === undefined ? null : parseDiskMounts(options.mountinfo);
+  const mounted = (entry: LsblkEntry) =>
+    hostMounts && typeof entry["maj:min"] === "string"
+      ? hostMounts.filter((mount) => mount.deviceNumber === entry["maj:min"])
+      : null;
+  const pointsOf = (entry: LsblkEntry) =>
+    mounted(entry)
+      ?.map((m) => m.mountpoint)
+      .concat(mounts(entry).filter((p) => p === "[SWAP]")) ?? mounts(entry);
   const descendants = (entry: LsblkEntry): LsblkEntry[] => [
     entry,
     ...(Array.isArray(entry.children) ? (entry.children as LsblkEntry[]).flatMap(descendants) : []),
   ];
-  const volume = (entry: LsblkEntry): DiskVolume => {
+  const volume = (entry: LsblkEntry, parentReadOnly: boolean): DiskVolume => {
     const fsType = text(entry.fstype);
     const uuid = text(entry.uuid);
-    const points = mounts(entry);
+    const points = pointsOf(entry).slice(0, 16);
+    const managedPath = uuid ? `${root}${uuid}` : null;
+    const writeProtected = parentReadOnly || flag(entry.ro);
+    const volumeMounts = mounted(entry);
+    const managedMount = volumeMounts?.find((mount) => mount.mountpoint === managedPath);
     return {
       uuid: uuid && DISK_UUID_PATTERN.test(uuid) ? uuid : null,
       name: text(entry.name) ?? "?",
@@ -135,12 +151,23 @@ export function parseLsblk(
       fsType,
       label: text(entry.label),
       mountpoints: points,
-      managed: points.some((point) => point.startsWith(root)),
+      managed: managedPath !== null && points.includes(managedPath),
       persistent: Boolean(uuid && options.persistent.has(uuid)),
       supported: MOUNTABLE_FILESYSTEMS.some((type) => type === fsType),
-      readOnly: flag(entry.ro),
+      writeProtected,
+      readOnly:
+        writeProtected ||
+        (managedMount?.readOnly ?? volumeMounts?.some((m) => m.readOnly) ?? false),
     };
   };
+  const volumesOf = (entry: LsblkEntry, parentReadOnly: boolean): DiskVolume[] => [
+    ...(entry.type === "part" || text(entry.fstype) ? [volume(entry, parentReadOnly)] : []),
+    ...(Array.isArray(entry.children)
+      ? (entry.children as LsblkEntry[]).flatMap((child) =>
+          volumesOf(child, parentReadOnly || flag(entry.ro)),
+        )
+      : []),
+  ];
   return (devices as LsblkEntry[])
     .filter((entry) => entry.type === "disk" && !IGNORED.test(text(entry.name) ?? ""))
     .slice(0, 64)
@@ -153,15 +180,11 @@ export function parseLsblk(
         transport: text(entry.tran),
         removable: flag(entry.rm) || flag(entry.hotplug),
         // Any system mount anywhere below (partitions, LVM, encryption) protects the whole disk.
-        system: descendants(entry).some((item) => mounts(item).some(isSystemMount)),
+        system: descendants(entry).some((item) => pointsOf(item).some(isSystemMount)),
         volumes: (children.length
-          ? children.filter((child) => child.type === "part")
-          : text(entry.fstype)
-            ? [entry]
-            : []
-        )
-          .slice(0, 128)
-          .map(volume),
+          ? children.flatMap((child) => volumesOf(child, flag(entry.ro)))
+          : [volume(entry, flag(entry.ro))]
+        ).slice(0, 128),
       };
     });
 }
@@ -237,7 +260,9 @@ export function readMountedDisks(options: {
       uuid,
       path,
       label: null,
-      readOnly: (fields[5] ?? "").split(",").includes("ro"),
+      readOnly: [fields[5], fields[fields.indexOf("-") + 3]].some((value) =>
+        (value ?? "").split(",").includes("ro"),
+      ),
     });
   }
   return [...seen.values()].slice(0, 64).map((disk) => ({ ...disk, label: label(disk.uuid) }));
@@ -251,7 +276,13 @@ export function readMountedDisks(options: {
 export async function* watchDirectory(
   dir: string,
   signal: AbortSignal,
-  options: { debounceMs?: number; followUpMs?: number[]; safetyMs?: number } = {},
+  options: {
+    debounceMs?: number;
+    followUpMs?: number[];
+    safetyMs?: number;
+    mountTable?: string;
+    mountPollMs?: number;
+  } = {},
 ): AsyncGenerator<{ at: number }> {
   const debounceMs = options.debounceMs ?? 700;
   const followUps = options.followUpMs ?? [2_000, 6_000];
@@ -272,6 +303,28 @@ export async function* watchDirectory(
     // Not watchable (missing directory, no inotify): the safety tick polls instead.
   }
   const timers = new Set<NodeJS.Timeout>();
+  // /proc mount tables do not deliver reliable inotify events. Compare the host table even
+  // when udev's directory is watchable: external mounts/remounts do not change UUID links.
+  let table = options.mountTable
+    ? await readFile(options.mountTable, "utf8").catch(() => null)
+    : null;
+  let polling = false;
+  const mountPoll = options.mountTable
+    ? setInterval(() => {
+        if (polling || signal.aborted) return;
+        polling = true;
+        void readFile(options.mountTable!, "utf8")
+          .then((next) => {
+            if (next !== table && !signal.aborted) notify(true);
+            table = next;
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            polling = false;
+          });
+      }, options.mountPollMs ?? 2_000)
+    : null;
+  mountPoll?.unref();
   const safety = setInterval(() => notify(false), options.safetyMs ?? (watcher ? 60_000 : 5_000));
   safety.unref?.();
   const aborted = () => wake?.();
@@ -305,6 +358,7 @@ export async function* watchDirectory(
     signal.removeEventListener("abort", aborted);
     watcher?.close();
     clearInterval(safety);
+    if (mountPoll) clearInterval(mountPoll);
     for (const timer of timers) clearTimeout(timer);
   }
 }
@@ -335,6 +389,8 @@ export function createDiskManager(options: {
   runtimeUnitDir?: string;
   /** Watched for disks coming and going. */
   devDir?: string;
+  /** PID 1's view avoids read-only mounts introduced by the agent's sandbox. */
+  mountTable?: string;
 }): DiskManager {
   const mountRoot = options.mountRoot.replace(/\/$/, "");
   const unitDir = options.unitDir ?? "/etc/systemd/system";
@@ -392,6 +448,9 @@ export function createDiskManager(options: {
     const disks = parseLsblk(JSON.parse(output) as unknown, {
       mountRoot,
       persistent: new Set(units.keys()),
+      ...(await readFile(options.mountTable ?? "/proc/1/mountinfo", "utf8")
+        .then((mountinfo) => ({ mountinfo }))
+        .catch(() => ({}))),
     });
     const present = new Set(disks.flatMap((disk) => disk.volumes.map((volume) => volume.uuid)));
     return {
@@ -458,6 +517,7 @@ export function createDiskManager(options: {
         "noexec",
         "noatime",
         "nofail",
+        ...(volume.readOnly ? ["ro"] : []),
         ...(foreign && owner ? [`uid=${owner.uid}`, `gid=${owner.gid}`] : []),
         ...(foreign ? ["umask=0022"] : []),
       ].join(",");
@@ -525,7 +585,10 @@ export function createDiskManager(options: {
       await forget(uuid, signal);
       return list(signal);
     },
-    watch: (signal) => watchDirectory(options.devDir ?? "/dev/disk/by-uuid", signal),
+    watch: (signal) =>
+      watchDirectory(options.devDir ?? "/dev/disk/by-uuid", signal, {
+        mountTable: options.mountTable ?? "/proc/1/mountinfo",
+      }),
   };
 }
 
@@ -576,6 +639,7 @@ export function createDiskSimulator(options: { mountRoot: string }): DiskManager
         persistent: entry.persistent,
         supported: true,
         readOnly: false,
+        writeProtected: false,
       };
     };
     const stick = plugged();
@@ -602,6 +666,7 @@ export function createDiskSimulator(options: { mountRoot: string }): DiskManager
               persistent: false,
               supported: true,
               readOnly: false,
+              writeProtected: false,
             },
             {
               uuid: "9c2e7f41-63a8-4b0e-8d5c-1f7a2b3c4d5e",
@@ -614,6 +679,7 @@ export function createDiskSimulator(options: { mountRoot: string }): DiskManager
               persistent: false,
               supported: true,
               readOnly: false,
+              writeProtected: false,
             },
           ],
         },

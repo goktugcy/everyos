@@ -3026,6 +3026,14 @@ export const ko: LocaleMessages = {
     settings: "설정",
   },
   disks: {
+    status: {
+      writeProtected: "쓰기 보호",
+      readOnly: "읽기 전용",
+      permissionDenied: "접근 거부",
+      unavailable: "메타데이터를 사용할 수 없음",
+      capacity: "용량: {{size}}",
+      usageUnknown: "사용량 알 수 없음",
+    },
     title: "디스크",
     groupTitle: "데이터 디스크",
     hint: "USB 및 추가 디스크를 마운트하여 파일 앱과 다른 앱에서 사용하세요. EveryOS는 {{root}} 아래에 디스크를 마운트하며 시스템이 실행 중인 디스크는 절대 건드리지 않습니다.",

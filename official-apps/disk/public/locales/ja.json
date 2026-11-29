@@ -55,7 +55,10 @@
     "unavailable": "取得不可",
     "previous": "前へ",
     "next": "次へ",
-    "page": "{{page}} / {{pages}} ページ"
+    "page": "{{page}} / {{pages}} ページ",
+    "writeProtected": "書き込み保護",
+    "permissionDenied": "アクセス拒否",
+    "usageUnknown": "使用量不明"
   },
   "trend": {
     "title": "計測したストレージの推移",

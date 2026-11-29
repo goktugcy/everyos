@@ -55,7 +55,10 @@
     "unavailable": "Non disponibile",
     "previous": "Precedente",
     "next": "Successivo",
-    "page": "Pagina {{page}} di {{pages}}"
+    "page": "Pagina {{page}} di {{pages}}",
+    "writeProtected": "Protetto da scrittura",
+    "permissionDenied": "Permesso negato",
+    "usageUnknown": "Utilizzo sconosciuto"
   },
   "trend": {
     "title": "Andamento dello spazio misurato",

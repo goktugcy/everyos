@@ -2954,6 +2954,14 @@ export const zh: LocaleMessages = {
     settings: "设置",
   },
   disks: {
+    status: {
+      writeProtected: "写保护",
+      readOnly: "只读",
+      permissionDenied: "权限被拒绝",
+      unavailable: "元数据不可用",
+      capacity: "容量：{{size}}",
+      usageUnknown: "使用量未知",
+    },
     title: "磁盘",
     groupTitle: "数据磁盘",
     hint: "挂载 USB 和额外磁盘，即可在“文件”和各个应用中使用。EveryOS 会将磁盘挂载到 {{root}} 下，且绝不会改动系统运行所在的磁盘。",

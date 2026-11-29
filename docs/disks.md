@@ -12,7 +12,9 @@ The agent watches `/dev/disk/by-uuid` with inotify (`disks.watch`, a stream oper
 and removes a link there for every filesystem, so a burst of changes becomes one tick (700 ms
 debounce), followed by checks after 2 and 6 seconds so a mount that systemd starts for a
 remembered disk is seen too. A safety tick runs every minute, and every 5 seconds where the
-directory cannot be watched. On each tick the API lists the disks again and, when the listing
+directory cannot be watched. Independently, the root agent compares `/proc/1/mountinfo` every
+2 seconds. Mounting, unmounting or remounting outside EveryOS therefore refreshes the listing
+without requiring a device to be unplugged. On each tick the API lists the disks again and, when the listing
 changed, sends it to every open shell on the `disks` event topic (`system:read`).
 
 What changes in the browser at once:
@@ -42,6 +44,46 @@ it is plugged in** checked by default.
 The agent runs `lsblk --json --bytes` and shows every disk with its partitions: model, size,
 transport (`usb`, `sata`, `nvme`, `mmc`…), filesystem, label and current mount points. Loop, zram,
 RAM, optical and floppy devices are hidden.
+Nested filesystem volumes (for example, LVM or unlocked encrypted volumes) retain their own
+metadata so storage capacity can be matched to their actual mounts too.
+Disks without a partition table remain visible as whole-disk volumes, including when their
+filesystem is unknown or absent.
+
+Read-only disks remain listed. `writeProtected` is the kernel block-device `RO` state reported
+by `lsblk`, inherited from the parent disk by its partitions. This detects hardware write
+protection exposed by the driver, including protected USB/SD media. The kernel can also mark a
+device read-only in software; the flag alone does not prove that a physical lock is engaged.
+`readOnly` additionally includes the host filesystem's mount/superblock `ro` options. Mounts
+are matched by `MAJ:MIN` against PID 1's mount table, so device aliases and the agent sandbox's
+own read-only bind mounts do not change the reported host state.
+
+The Storage panel (menu bar, dock and phone) also lists volumes mounted outside EveryOS and
+unsupported filesystems. External mounts show their path and capacity without Mount, Open,
+Eject or remember controls. They do not become Files locations. Settings and Storage show
+**Write Protected** for device-level protection and **Read Only** for filesystem-only protection
+(translated to the selected language).
+
+## Capacity and metadata access
+
+Both `disks.list` and `storage.usage` run in the privileged agent as public `system:read`
+telemetry, including when the caller has no linked Linux account or active sudo grant. The
+unprivileged API and browser do not inspect device nodes or mount directories for metadata.
+Browsing files still runs as the person's Linux account with its own permission checks.
+
+`GET /system/storage` reads host mounts from `/proc/1/mounts` (falling back to `/proc/mounts`)
+and measures their usage with `statfs`. Failed or timed-out measurements keep the mount in the
+response. `totalBytes` then falls back to the volume's block-device capacity from the agent's
+listing, or is `null` when that metadata is also unavailable. Filesystem capacity and device
+capacity can differ; the fallback is labeled **Capacity**, without claiming filesystem usage.
+`usedBytes`, `availableBytes`, `inodesTotal` and `inodesFree` are `null` when unmeasured.
+`accessError` is `permission-denied` for `EACCES`/`EPERM`, `unavailable` for other failures or
+timeout backoff, and `null` after a successful measurement.
+
+The Storage panel, monitor and Disk Explorer display **Permission Denied** or unavailable metadata alongside
+the retained capacity. Unknown usage has no percentage meter, is excluded from full-disk
+alerts, and is not recorded as a zero in Disk Explorer's history. Desktop widgets likewise
+show unknown usage. The typed SDK's `SystemStorage` exposes the same nullable measurement
+fields and protection/access metadata.
 
 A disk is a **system disk** when any partition, LVM volume or encrypted volume on it holds a system
 mount: `/`, `/boot` and everything below it, `/usr`, `/var`, `/home`, `/opt`, `/etc`, `/root`,
@@ -73,7 +115,8 @@ mount namespace. The agent writes a mount unit marked as managed by EveryOS:
 - **This time only:** `/run/systemd/system/<unit>.mount`, which disappears at the next boot and is
   not mounted again when the disk is plugged in later.
 
-Options are always `nodev,nosuid,noexec,noatime,nofail`. Changing only the remembered setting of
+Options are always `nodev,nosuid,noexec,noatime,nofail`, plus `ro` for a read-only device. EveryOS
+never attempts to clear write protection. Changing only the remembered setting of
 a mounted disk moves its unit between the two directories and keeps its options and owner. Units
 written by EveryOS 0.1.27 (boot only) are upgraded to the device dependency when the agent first
 lists the disks.

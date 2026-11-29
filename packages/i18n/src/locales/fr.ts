@@ -3096,6 +3096,14 @@ export const fr: LocaleMessages = {
     settings: "Paramètres",
   },
   disks: {
+    status: {
+      writeProtected: "Protégé en écriture",
+      readOnly: "Lecture seule",
+      permissionDenied: "Accès refusé",
+      unavailable: "Métadonnées indisponibles",
+      capacity: "Capacité : {{size}}",
+      usageUnknown: "Utilisation inconnue",
+    },
     title: "Disques",
     groupTitle: "Disques de données",
     hint: "Montez des supports USB et des disques supplémentaires pour les utiliser dans Fichiers et dans les applications. EveryOS monte les disques sous {{root}} et ne touche jamais au disque sur lequel le système s’exécute.",

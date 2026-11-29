@@ -178,6 +178,36 @@ describe("Disk Explorer", () => {
     });
   });
 
+  it("keeps protected disk capacity on permission errors without inventing usage or recording a zero sample", async () => {
+    const { host } = await start({
+      host: {
+        "system.storage": () => ({
+          ...storage,
+          mounts: [
+            {
+              ...storage.mounts[0]!,
+              readOnly: true,
+              writeProtected: true,
+              accessError: "permission-denied",
+              usedBytes: null,
+              availableBytes: null,
+              inodesTotal: null,
+              inodesFree: null,
+            },
+          ],
+        }),
+        "disk.usage": () => usage,
+      },
+    });
+    await click("Mounted storage", "tab");
+    await vi.waitFor(() => expect(byText("Usage unknown")).not.toBeNull());
+    expect(byText(/Write Protected/)).not.toBeNull();
+    expect(byText(/Permission Denied/)).not.toBeNull();
+    expect(document.querySelector(".disk-stats")!.textContent).toContain("9.8 KB");
+    expect(byRole("meter", "Used space")).toBeNull();
+    expect(readHistory(host.storage.get("history"))).toEqual([]);
+  });
+
   it("keeps the last successful scan with a stale warning after a failed refresh", async () => {
     let fail = false;
     await start({

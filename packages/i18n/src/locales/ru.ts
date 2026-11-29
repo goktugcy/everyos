@@ -3076,6 +3076,14 @@ export const ru: LocaleMessages = {
     settings: "Настройки",
   },
   disks: {
+    status: {
+      writeProtected: "Защита от записи",
+      readOnly: "Только чтение",
+      permissionDenied: "Доступ запрещён",
+      unavailable: "Метаданные недоступны",
+      capacity: "Ёмкость: {{size}}",
+      usageUnknown: "Использование неизвестно",
+    },
     title: "Диски",
     groupTitle: "Диски данных",
     hint: "Смонтируйте USB-накопители и дополнительные диски, чтобы использовать их в «Файлах» и приложениях. EveryOS монтирует диски в каталог {{root}} и никогда не затрагивает системный диск.",

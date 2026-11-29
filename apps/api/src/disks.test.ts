@@ -12,6 +12,7 @@ describe("disks", () => {
   it("lists disks for everyone who sees the system and lets only administrators mount them", async () => {
     const { ctx, admin, operator, viewer } = await withRoles();
     const listed = await json<DiskList>(await viewer.get("/api/system/disks"));
+    expect((await viewer.get("/api/system/storage?unexpected=true")).status).toBe(400);
     expect(listed.disks.map((disk) => [disk.name, disk.system])).toEqual([
       ["mmcblk0", true],
       ["sda", false],

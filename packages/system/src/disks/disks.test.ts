@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DiskListSchema } from "@everyos/shared/schemas";
@@ -167,6 +167,13 @@ describe("disk listing", () => {
     expect(disks[3]!.volumes).toEqual([
       expect.objectContaining({ name: "sdb", uuid: "1234-ABCD", fsType: "vfat", label: "STICK" }),
     ]);
+    expect(disks[2]!.volumes).toContainEqual(
+      expect.objectContaining({
+        name: "vg-docker",
+        mountpoints: ["/var/lib/docker"],
+        fsType: "ext4",
+      }),
+    );
   });
 
   it("knows the system mounts and escapes unit names like systemd", () => {
@@ -179,6 +186,130 @@ describe("disk listing", () => {
     );
     expect(escapeUnitPath("/srv/everyos/disks/A1B2-C3D4")).toBe("srv-everyos-disks-A1B2\\x2dC3D4");
     expect(escapeUnitPath("/mnt/.hidden dir/")).toBe("mnt-.hidden\\x20dir");
+  });
+
+  it("keeps write-protected disks and inherits the disk's protection on its partitions", () => {
+    const fixture = structuredClone(pi);
+    fixture.blockdevices[2]!.ro = true;
+    const disk = parseLsblk(fixture, {
+      mountRoot: "/srv/everyos/disks",
+      persistent: new Set(),
+    })[1]!;
+    expect(disk.volumes).toHaveLength(3);
+    expect(disk.volumes.every((volume) => volume.writeProtected && volume.readOnly)).toBe(true);
+    expect(disk.volumes[1]).toMatchObject({
+      sizeBytes: 100204886016,
+      mountpoints: ["/media/owner/PHOTOS"],
+    });
+  });
+
+  it("lists a protected whole disk even when no filesystem can be identified", () => {
+    const disks = parseLsblk(
+      {
+        blockdevices: [
+          {
+            name: "sdc",
+            type: "disk",
+            size: 32000,
+            ro: 1,
+          },
+        ],
+      },
+      { mountRoot: "/srv/everyos/disks", persistent: new Set() },
+    );
+    expect(disks[0]!.volumes).toEqual([
+      expect.objectContaining({
+        name: "sdc",
+        uuid: null,
+        fsType: null,
+        sizeBytes: 32000,
+        supported: false,
+        writeProtected: true,
+        readOnly: true,
+      }),
+    ]);
+  });
+
+  it("uses the host mount table for external mounts, remounts and effective read-only state", () => {
+    const fixture = {
+      blockdevices: [
+        {
+          name: "sda",
+          type: "disk",
+          size: 100000,
+          ro: 0,
+          children: [
+            {
+              name: "sda1",
+              type: "part",
+              size: 99000,
+              fstype: "ext4",
+              uuid: "ABCD-1234",
+              "maj:min": "8:1",
+              mountpoints: ["/stale"],
+              ro: 0,
+            },
+          ],
+        },
+      ],
+    };
+    const list = (mountinfo: string) =>
+      parseLsblk(fixture, {
+        mountRoot: "/srv/everyos/disks",
+        persistent: new Set(),
+        mountinfo,
+      })[0]!.volumes[0]!;
+    expect(
+      list("90 1 8:1 / /media/USB\\040Disk ro,nosuid - ext4 /dev/disk/by-uuid/ABCD-1234 rw"),
+    ).toMatchObject({
+      mountpoints: ["/media/USB Disk"],
+      managed: false,
+      readOnly: true,
+      writeProtected: false,
+    });
+    // A read-only bind introduced by a sandbox must not mask PID 1's writable mount.
+    expect(list("90 1 8:1 / /srv/everyos/disks/ABCD-1234 rw - ext4 /dev/sda1 rw")).toMatchObject({
+      managed: true,
+      readOnly: false,
+      writeProtected: false,
+    });
+    expect(list("90 1 8:1 / /srv/everyos/disks/ABCD-1234 rw - ext4 /dev/sda1 ro").readOnly).toBe(
+      true,
+    );
+    expect(list("").mountpoints).toEqual([]);
+  });
+
+  it("detects external mount changes even when the UUID directory does not change", async () => {
+    const root = mkdtempSync(join(tmpdir(), "everyos-mount-watch-"));
+    const dir = join(root, "uuid");
+    const mountTable = join(root, "mountinfo");
+    mkdirSync(dir);
+    writeFileSync(mountTable, "");
+    const controller = new AbortController();
+    const ticks = watchDirectory(dir, controller.signal, {
+      mountTable,
+      mountPollMs: 10,
+      debounceMs: 5,
+      followUpMs: [],
+      safetyMs: 60_000,
+    })[Symbol.asyncIterator]();
+    try {
+      expect((await ticks.next()).done).toBe(false);
+      for (const table of [
+        "90 1 8:1 / /media/USB rw - ext4 /dev/sda1 rw",
+        "90 1 8:1 / /media/USB ro - ext4 /dev/sda1 rw",
+        "",
+      ]) {
+        const next = ticks.next();
+        writeFileSync(mountTable, table);
+        expect((await next).done).toBe(false);
+      }
+      expect(readdirSync(dir)).toEqual([]);
+    } finally {
+      controller.abort();
+      await ticks.next();
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("simulates mounting without touching the host's system disk", async () => {
