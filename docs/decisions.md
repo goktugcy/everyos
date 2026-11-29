@@ -1245,3 +1245,26 @@ detects exposed hardware protection but cannot identify whether it originated in
 lock or software. List external volumes in Storage without adopting them or exposing new
 Files roots. Protected devices are mounted explicitly with `ro`; their protection is never
 cleared. See [Disks](disks.md) for response fields and UI states.
+
+## Privileged Disk Utility and exclusive maintenance (2026-11-29)
+
+Extend the existing official Disk app and typed host bridge with an explicitly approved elevated
+capability, rather than granting the app device access. Root-owned, expiring user/session plans
+and native target entry precede any mutation; the root agent revalidates the entire physical
+family immediately before execution. Storage's old mount controls share the writer lock and
+current system/Docker protection checks. Keep external mounts informational and ambiguous UUIDs
+unmountable. Physical-provider discovery must handle LVM/RAID branches and Btrfs anonymous mounts;
+unknown essential storage disables changes.
+
+Filesystem tools often reopen a device with their own exclusive claim, so holding an O_EXCL file
+descriptor alone is incompatible with their safety checks. Use a generated private device-mapper
+linear alias to claim the underlying device while retaining each tool's checks. Journal ownership
+before creating it, defer kernel cleanup, validate exact UUID on recovery and never remove foreign
+holders. Use sfdisk without alias kernel rereads, then reread the physical device after cleanup;
+GNU parted's automatic child mappings were incompatible with that ownership boundary.
+
+Only positive native capability probes enable operations. Keep resize to safe offline EXT4 and
+clean NTFS, repair to conservative supported engines, benchmarks read-only, and secure erase to
+single-namespace NVMe block sanitize with persistent recovery quarantine. Never clear RO, force
+unsafe repair, invent progress, or resume a partially destructive job after restart. See
+[Disk Utility](disk-utility.md) for limits, evidence and unmeasured hardware qualification.

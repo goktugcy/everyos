@@ -75,6 +75,8 @@ export interface LogOptions {
  * validated identifiers.
  */
 export interface DockerApi {
+  /** Storage paths only; no container configuration or environment escapes this method. */
+  storagePaths?(): Promise<string[]>;
   resolveImages(
     input: string,
     platform: string,
@@ -343,6 +345,33 @@ export function createDockerClient(options: DockerClientOptions = {}): DockerApi
     async resolveImages(input, platform, update, signal) {
       const { path } = await transport.connection();
       return resolveManagedImages(path, input, platform, update, signal);
+    },
+
+    async storagePaths() {
+      const info = (await transport.json("/info")) as { DockerRootDir?: unknown };
+      const containers = (await transport.json("/containers/json?all=1")) as Array<{
+        Id?: unknown;
+      }>;
+      if (
+        typeof info.DockerRootDir !== "string" ||
+        !info.DockerRootDir.startsWith("/") ||
+        !Array.isArray(containers)
+      )
+        throw new DockerError("failed", "Storage protection unavailable");
+      const paths = [info.DockerRootDir];
+      for (const container of containers.slice(0, 1024)) {
+        if (typeof container.Id !== "string" || !/^[a-f0-9]{64}$/.test(container.Id))
+          throw new DockerError("failed", "Storage protection unavailable");
+        const detail = (await transport.json(`/containers/${container.Id}/json`)) as {
+          Mounts?: Array<{ Source?: unknown }>;
+        };
+        for (const mount of detail.Mounts ?? [])
+          if (typeof mount.Source === "string" && mount.Source.startsWith("/"))
+            paths.push(mount.Source);
+      }
+      if (containers.length > 1024)
+        throw new DockerError("failed", "Storage protection limit exceeded");
+      return [...new Set(paths)];
     },
 
     async status() {

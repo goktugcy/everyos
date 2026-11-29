@@ -1,3 +1,4 @@
+import { diskUtilityJa } from "../disk-utility-locales.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
 import { remoteAccessEn } from "../remote-access.ts";
@@ -3064,6 +3065,7 @@ export const ja: LocaleMessages = {
     open: "開く",
     settings: "設定",
   },
+  diskUtility: diskUtilityJa,
   disks: {
     status: {
       writeProtected: "書き込み保護",
@@ -3131,6 +3133,8 @@ export const ja: LocaleMessages = {
     openFiles: "「ファイル」で開く",
     none: "データディスクが接続されていません。USBディスクを接続すると、数秒以内にここに表示されます。",
     refusals: {
+      "protected-storage": "This storage contains protected system or Docker data.",
+      "ambiguous-uuid": "複数のボリュームのUUIDが同じです。マウント前に複製を取り外してください。",
       "system-disk":
         "このディスクには実行中のシステムが格納されているため、EveryOSは手を加えません。",
       "unsupported-filesystem": "このファイルシステムはマウントできません。",
@@ -4245,6 +4249,11 @@ export const ja: LocaleMessages = {
         description: "サーバーで動作しているサービスと、失敗したサービスがあるかを読み取ります。",
       },
       logs_read: { title: "システムログを読む", description: "システムジャーナルを読み取ります。" },
+      storage_disks_manage: {
+        title: "ディスクを管理",
+        description:
+          "特権エージェントでフォーマット、パーティション操作、複製、イメージ操作と対応する保守を行います。システムとDockerのストレージは保護されます。各操作にはネイティブ画面での対象確認とsudo認証が必要です。",
+      },
       storage_usage_read: {
         title: "フォルダーのサイズを測る",
         description: "共有したフォルダーのサイズを測ります。",

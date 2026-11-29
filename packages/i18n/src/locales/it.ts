@@ -1,3 +1,4 @@
+import { diskUtilityIt } from "../disk-utility-locales.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
 import { remoteAccessEn } from "../remote-access.ts";
@@ -3084,6 +3085,7 @@ export const it: LocaleMessages = {
     open: "Apri",
     settings: "Impostazioni",
   },
+  diskUtility: diskUtilityIt,
   disks: {
     status: {
       writeProtected: "Protetto da scrittura",
@@ -3151,6 +3153,9 @@ export const it: LocaleMessages = {
     openFiles: "Apri in File",
     none: "Nessun disco dati collegato. I dischi USB che colleghi compaiono qui entro pochi secondi.",
     refusals: {
+      "protected-storage": "This storage contains protected system or Docker data.",
+      "ambiguous-uuid":
+        "Più volumi hanno lo stesso UUID. Scollega il duplicato prima del montaggio.",
       "system-disk": "Questo disco contiene il sistema in esecuzione; EveryOS non lo tocca.",
       "unsupported-filesystem": "Questo file system non può essere montato.",
       "mounted-elsewhere": "Il disco è montato fuori da EveryOS; smontalo prima da lì.",
@@ -4281,6 +4286,11 @@ export const it: LocaleMessages = {
         description: "Legge quali servizi sono attivi sul server e se qualcuno ha avuto un errore.",
       },
       logs_read: { title: "Leggere i log di sistema", description: "Legge il journal di sistema." },
+      storage_disks_manage: {
+        title: "Gestisci dischi",
+        description:
+          "Formatta, partiziona, clona e gestisci dischi tramite l’agente privilegiato, proteggendo sistema e Docker. Ogni operazione richiede la verifica nativa della destinazione e l’autorizzazione sudo.",
+      },
       storage_usage_read: {
         title: "Misurare le dimensioni delle cartelle",
         description: "Misura le dimensioni delle cartelle che condividi con lei.",

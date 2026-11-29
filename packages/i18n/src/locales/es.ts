@@ -1,3 +1,4 @@
+import { diskUtilityEs } from "../disk-utility-locales.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
 import { remoteAccessEn } from "../remote-access.ts";
@@ -3083,6 +3084,7 @@ export const es: LocaleMessages = {
     open: "Abrir",
     settings: "Ajustes",
   },
+  diskUtility: diskUtilityEs,
   disks: {
     status: {
       writeProtected: "Protegido contra escritura",
@@ -3150,6 +3152,9 @@ export const es: LocaleMessages = {
     openFiles: "Abrir en Archivos",
     none: "No hay ningún disco de datos conectado. Los discos USB que conectes aparecerán aquí en unos segundos.",
     refusals: {
+      "protected-storage": "This storage contains protected system or Docker data.",
+      "ambiguous-uuid":
+        "Varios volúmenes tienen el mismo UUID. Desconecta el duplicado antes de montarlos.",
       "system-disk": "Este disco contiene el sistema en ejecución; EveryOS no lo modifica.",
       "unsupported-filesystem": "Este sistema de archivos no se puede montar.",
       "mounted-elsewhere": "El disco está montado fuera de EveryOS; desmóntalo allí primero.",
@@ -4286,6 +4291,11 @@ export const es: LocaleMessages = {
       logs_read: {
         title: "Leer los registros del sistema",
         description: "Lee el diario del sistema.",
+      },
+      storage_disks_manage: {
+        title: "Administrar discos",
+        description:
+          "Formatear, particionar, clonar y mantener discos mediante el agente privilegiado, protegiendo el sistema y Docker. Cada operación requiere verificación nativa del destino y autorización sudo.",
       },
       storage_usage_read: {
         title: "Medir el tamaño de carpetas",

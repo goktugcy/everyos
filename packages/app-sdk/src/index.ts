@@ -513,3 +513,16 @@ export function resetApp(): void {
 export function isBridgeError(error: unknown, code?: string): error is BridgeError {
   return error instanceof BridgeError && (code === undefined || error.code === code);
 }
+
+export type {
+  DiskUtilitySnapshot,
+  DiskUtilityRequest,
+  DiskUtilityPlan,
+  DiskUtilityJob,
+  UtilityDevice,
+  UtilityHealth,
+  UtilityImage,
+  UtilityDependency,
+  UtilityFilesystem,
+  DiskUtilityAction,
+} from "./disk-utility.ts";

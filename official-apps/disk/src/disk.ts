@@ -4,8 +4,8 @@ export const MAX_SCOPES = 8;
 export const MAX_SAMPLES = 24;
 export const HISTORY_BYTES = 160 * 1024;
 export const PAGE_SIZE = 100;
-export type Settings = { rootId: string; path: string; tab: "folder" | "volumes" };
-export const DEFAULT_SETTINGS: Settings = { rootId: "", path: "", tab: "folder" };
+export type Settings = { rootId: string; path: string; tab: "folder" | "volumes" | "devices" };
+export const DEFAULT_SETTINGS: Settings = { rootId: "", path: "", tab: "devices" };
 export type Sample = { at: number; bytes: number };
 export type Trend = { key: string; source: SystemDataSource; samples: Sample[] };
 export type FolderScan = {
@@ -36,7 +36,7 @@ export function readSettings(raw: unknown): Settings {
   return {
     rootId: typeof raw.rootId === "string" && raw.rootId.length <= 64 ? raw.rootId : "",
     path: typeof raw.path === "string" && safePath(raw.path) ? raw.path : "",
-    tab: raw.tab === "volumes" ? "volumes" : "folder",
+    tab: raw.tab === "volumes" || raw.tab === "folder" ? raw.tab : "devices",
   };
 }
 

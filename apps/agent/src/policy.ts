@@ -94,6 +94,11 @@ export function createPolicy(options: PolicyOptions): OperationPolicy {
           }
         : { allowed: true };
     }
+    if (op === "disks.utility.start" && options.mode !== "production")
+      return {
+        allowed: false,
+        reason: `${POLICY_REASONS.developmentMode}: disk utility mutations require production Linux`,
+      };
     if (op === "disks.mount" || op === "disks.unmount")
       return options.mode === "development" && options.disksSource !== "simulated"
         ? {

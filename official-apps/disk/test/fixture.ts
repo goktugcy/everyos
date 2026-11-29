@@ -1,4 +1,10 @@
-import type { DiskUsage, SystemStorage } from "@everyos/app-sdk";
+import type {
+  DiskUsage,
+  SystemStorage,
+  UtilityDevice,
+  DiskUtilitySnapshot,
+  DiskUtilityJob,
+} from "@everyos/app-sdk";
 
 export const usage: DiskUsage = {
   total: 1200,
@@ -37,4 +43,64 @@ export const storage: SystemStorage = {
       inodesFree: 800,
     },
   ],
+};
+
+/** Deliberate test data; production inventory always comes from the privileged host agent. */
+export const utilityDevice: UtilityDevice = {
+  id: "a".repeat(32),
+  parentId: null,
+  path: "/dev/sdb",
+  name: "sdb",
+  kind: "disk",
+  model: "Fixture USB SSD",
+  serial: "FIXTURE-001",
+  transport: "usb",
+  sizeBytes: 1024 ** 3,
+  startBytes: 0,
+  sectorBytes: 512,
+  partitionNumber: null,
+  table: "gpt",
+  fsType: null,
+  uuid: null,
+  label: null,
+  mountpoints: [],
+  managed: false,
+  persistent: false,
+  writeProtected: false,
+  readOnly: false,
+  protected: false,
+  protection: [],
+  limitations: [],
+  busy: false,
+  actions: ["benchmark", "table", "partition-create"],
+  formats: [],
+  health: null,
+};
+export const utilitySnapshot: DiskUtilitySnapshot = {
+  source: "host",
+  available: true,
+  reason: null,
+  architecture: "arm64",
+  devices: [utilityDevice],
+  images: [],
+  jobs: [],
+  dependencies: [{ id: "xfs", package: "xfsprogs", available: false, installable: true }],
+};
+export const utilityJob: DiskUtilityJob = {
+  id: "11111111-1111-4111-8111-111111111111",
+  action: "benchmark",
+  target: "/dev/sdb",
+  targetId: utilityDevice.id,
+  state: "running",
+  stage: "read-benchmark",
+  bytesDone: 128 * 1024 ** 2,
+  bytesTotal: 256 * 1024 ** 2,
+  percent: 50,
+  startedAt: Date.now(),
+  finishedAt: null,
+  cancellable: true,
+  partial: false,
+  error: null,
+  output: [],
+  result: {},
 };

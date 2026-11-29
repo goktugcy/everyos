@@ -144,6 +144,40 @@ describe("fixed BorgBackup package installation", () => {
       );
     }
   });
+  it("installs only the fixed disk utility packages using existing APT safeguards", async () => {
+    const manager = createAptManager();
+    for (const [dependency, name] of [
+      ["ext4", "e2fsprogs"],
+      ["isolation", "dmsetup"],
+      ["partitiontables", "fdisk"],
+    ] as const) {
+      await expect(
+        manager.installDiskUtility!(dependency, new AbortController().signal),
+      ).resolves.toMatchObject({ ok: true });
+      expect(
+        vi
+          .mocked(runCapture)
+          .mock.calls.filter(([file]) => file.endsWith("apt-get"))
+          .at(-1)?.[1],
+      ).toEqual(
+        expect.arrayContaining([
+          "--no-remove",
+          "--no-install-recommends",
+          `${name}=${state.candidate}`,
+          `everyos=${state.current}`,
+        ]),
+      );
+    }
+    vi.mocked(runCapture).mockClear();
+    await expect(
+      manager.installDiskUtility!("arbitrary-command" as never, new AbortController().signal),
+    ).rejects.toThrow();
+    expect(runCapture).not.toHaveBeenCalled();
+    state.unsafe = true;
+    await expect(manager.installDiskUtility!("ext4", new AbortController().signal)).rejects.toThrow(
+      "PACKAGE_ENVIRONMENT_UNSAFE",
+    );
+  });
   it("refuses unsupported or unavailable candidates before starting APT", async () => {
     for (const candidate of ["1.2.4-7", "2.0.0", "(none)"]) {
       state.candidate = candidate;

@@ -1,3 +1,5 @@
+import type { DiskUtilityPlan } from "@everyos/shared";
+import { confirmDiskOperation } from "./disk-confirmation.ts";
 import {
   BRIDGE_ERRORS,
   type DbConnection,
@@ -207,6 +209,17 @@ export function createHandlers(context: InstanceContext): Handlers {
       return null;
     },
     "host.call": async ({ operation, input }) => {
+      if (operation === "disk.utility.start") {
+        const params = await confirmDiskOperation(context, app.name, input, (id) =>
+          hostCall<DiskUtilityPlan>("disk.utility.preview", { id }),
+        );
+        return (
+          await sdk<{ result: unknown }>("/host/disk.utility.start", {
+            method: "POST",
+            body: { input: params, confirmed: true },
+          })
+        ).result;
+      }
       // Some calls go ahead only after the person confirms them here (database writes, keys).
       const confirmed = await confirmation(operation, input);
       return (

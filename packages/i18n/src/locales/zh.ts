@@ -1,3 +1,4 @@
+import { diskUtilityZh } from "../disk-utility-locales.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
 import { remoteAccessEn } from "../remote-access.ts";
@@ -2953,6 +2954,7 @@ export const zh: LocaleMessages = {
     open: "打开",
     settings: "设置",
   },
+  diskUtility: diskUtilityZh,
   disks: {
     status: {
       writeProtected: "写保护",
@@ -3016,6 +3018,8 @@ export const zh: LocaleMessages = {
     openFiles: "在“文件”中打开",
     none: "未连接数据磁盘。插入 USB 磁盘后，几秒内就会在此处显示。",
     refusals: {
+      "protected-storage": "This storage contains protected system or Docker data.",
+      "ambiguous-uuid": "多个卷具有相同的文件系统 UUID。挂载前请断开重复设备。",
       "system-disk": "此磁盘承载着正在运行的系统；EveryOS 不会改动它。",
       "unsupported-filesystem": "无法挂载此文件系统。",
       "mounted-elsewhere": "此磁盘已在 EveryOS 外部挂载；请先在外部卸载。",
@@ -4043,6 +4047,11 @@ export const zh: LocaleMessages = {
         description: "读取服务器上运行的服务以及是否有服务失败。",
       },
       logs_read: { title: "读取系统日志", description: "读取系统日志。" },
+      storage_disks_manage: {
+        title: "管理磁盘",
+        description:
+          "通过特权代理执行格式化、分区、克隆、映像及支持的维护操作，同时保护系统和Docker存储。每项操作均需在原生窗口验证目标并获得sudo授权。",
+      },
       storage_usage_read: { title: "测量文件夹大小", description: "测量你与它共享的文件夹大小。" },
       network_outbound: {
         title: "连接到允许的地址",

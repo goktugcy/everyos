@@ -1,3 +1,4 @@
+import { diskUtilityTr } from "../disk-utility.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
 import { remoteAccessTr } from "../remote-access.ts";
@@ -3000,6 +3001,7 @@ export const tr = {
     open: "Aç",
     settings: "Ayarlar",
   },
+  diskUtility: diskUtilityTr,
   disks: {
     status: {
       writeProtected: "Yazma korumalı",
@@ -3065,6 +3067,9 @@ export const tr = {
     openFiles: "Dosyalar'da aç",
     none: "Takılı bir veri diski yok. USB disk taktıysanız birkaç saniye içinde burada görünür.",
     refusals: {
+      "protected-storage": "Sistem veya Docker verilerini içeren bu depolama alanı korunuyor.",
+      "ambiguous-uuid":
+        "Birden çok disk aynı dosya sistemi UUID değerine sahip. Yanlış diski bağlamamak için önce kopyayı ayır.",
       "system-disk": "Bu disk çalışan sistemi barındırıyor; EveryOS ona dokunmaz.",
       "unsupported-filesystem": "Bu dosya sistemi bağlanamıyor.",
       "mounted-elsewhere": "Disk EveryOS dışında bağlanmış; önce oradan ayırın.",
@@ -4134,6 +4139,11 @@ export const tr = {
         description: "Sunucuda hangi servislerin çalıştığını ve hata veren olup olmadığını okur.",
       },
       logs_read: { title: "Sistem günlüklerini okuma", description: "Sistem günlüğünü okur." },
+      storage_disks_manage: {
+        title: "Diskleri yönet",
+        description:
+          "Sistem ve Docker disklerini koruyarak disk biçimlendirme, bölümleme, klonlama, imaj ve desteklenen bakım işlemlerini ayrıcalıklı agent üzerinden gerçekleştirir. Her işlem yerel hedef doğrulaması ve sudo yetkilendirmesi gerektirir.",
+      },
       storage_usage_read: {
         title: "Klasör boyutlarını ölçme",
         description: "Onunla paylaştığınız klasörlerin boyutunu ölçer.",

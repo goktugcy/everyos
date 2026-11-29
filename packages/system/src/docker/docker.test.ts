@@ -478,7 +478,7 @@ afterEach(async () => {
   while (servers.length > 0) await new Promise((resolve) => servers.pop()!.close(resolve));
 });
 
-async function fakeDocker(apiVersion = "1.55") {
+async function fakeDocker(apiVersion = "1.55", storage = false) {
   const socketPath = join(mkdtempSync(join(tmpdir(), "otk-docker-")), "docker.sock");
   const requests: string[] = [];
   const server = createServer((req, res) => {
@@ -490,7 +490,20 @@ async function fakeDocker(apiVersion = "1.55") {
     };
     if (url.pathname === "/_ping") return send(200, "OK");
     const path = url.pathname.replace(/^\/v[\d.]+/, "");
+    if (storage && path === "/info") return send(200, { DockerRootDir: "/custom/docker-data" });
+    if (storage && /^\/containers\/[a-f0-9]{64}\/json$/.test(path))
+      return send(200, {
+        Mounts: [
+          { Source: "/srv/bind-source" },
+          { Source: "/custom/docker-data/volumes/data/_data" },
+        ],
+      });
     if (path === "/containers/json") {
+      if (storage)
+        return send(
+          200,
+          LIST.filter((container) => /^[a-f0-9]{64}$/.test(container.Id)),
+        );
       const filters = url.searchParams.get("filters");
       const ids = filters ? (JSON.parse(filters) as { id: string[] }).id : null;
       return send(200, ids ? LIST.filter((c) => ids.includes(c.Id)) : LIST);
@@ -544,6 +557,22 @@ async function fakeDocker(apiVersion = "1.55") {
 }
 
 describe("docker client", () => {
+  it("protects the custom data root and all configured container bind/volume sources", async () => {
+    const { socketPath, requests } = await fakeDocker("1.55", true);
+    const paths = await createDockerClient({ socketPaths: [socketPath] }).storagePaths!();
+    expect(paths).toEqual([
+      "/custom/docker-data",
+      "/srv/bind-source",
+      "/custom/docker-data/volumes/data/_data",
+    ]);
+    expect(requests.some((request) => request.includes("containers/json?all=1"))).toBe(true);
+  });
+  it("fails storage protection discovery when Docker metadata cannot be read", async () => {
+    const { socketPath } = await fakeDocker();
+    await expect(
+      createDockerClient({ socketPaths: [socketPath] }).storagePaths!(),
+    ).rejects.toThrow();
+  });
   it("preserves UTF-8 characters split across interleaved stdout/stderr frames", async () => {
     const { socketPath } = await fakeDocker();
     const client = createDockerClient({ socketPaths: [socketPath] });

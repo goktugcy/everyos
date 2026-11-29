@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import {
   RELEASE_VERSION_PATTERN,
+  UTILITY_DEPENDENCIES,
+  type UtilityDependencyId,
   type AptUpdates,
   type PackageInfo,
   type RemoteAccessProviderId,
@@ -18,6 +20,10 @@ export type AptUpgradeEvent =
 
 /** Package management for the update manager; mutations only through apt-get. */
 export interface AptManager {
+  installDiskUtility?(
+    dependency: UtilityDependencyId,
+    signal: AbortSignal,
+  ): Promise<{ ok: boolean; busy: boolean }>;
   /** Fixed native file-sharing packages from the administrator's existing repositories. */
   installSharing?(
     protocol: "nfs" | "smb" | "sftp" | "discovery" | "nfs-client" | "smb-client",
@@ -103,7 +109,8 @@ export function createAptManager(): AptManager {
       | "avahi-daemon"
       | "python3"
       | "nfs-common"
-      | "cifs-utils",
+      | "cifs-utils"
+      | (typeof UTILITY_DEPENDENCIES)[UtilityDependencyId]["package"],
     signal: AbortSignal,
     borg: boolean,
   ): Promise<{ ok: boolean; busy: boolean }> {
@@ -203,6 +210,12 @@ export function createAptManager(): AptManager {
         maxOutputBytes: 32 * 1024,
       });
       return { ok: result.exitCode === 0, busy: LOCKED.test(result.output), output: result.output };
+    },
+
+    async installDiskUtility(dependency, signal) {
+      if (!Object.hasOwn(UTILITY_DEPENDENCIES, dependency))
+        throw new CommandError("failed", "DISK_DEPENDENCY_UNSUPPORTED");
+      return installDependency(this, UTILITY_DEPENDENCIES[dependency].package, signal, false);
     },
 
     async installBorg(signal) {

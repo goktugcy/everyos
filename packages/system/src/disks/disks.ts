@@ -19,7 +19,7 @@ import {
   type DiskVolume,
 } from "@everyos/shared";
 import { CommandError, findExecutable, runCommand } from "../exec.ts";
-import { parseDiskMounts } from "./mounts.ts";
+import { parseDiskMounts, resolveDiskMountSources } from "./mounts.ts";
 
 export class DiskError extends Error {
   readonly kind: DiskRefusal | "unavailable";
@@ -118,7 +118,12 @@ export function escapeUnitPath(path: string): string {
 /** The disk tree `lsblk --json` reports, as EveryOS shows it. */
 export function parseLsblk(
   json: unknown,
-  options: { mountRoot: string; persistent: ReadonlySet<string>; mountinfo?: string },
+  options: {
+    mountRoot: string;
+    persistent: ReadonlySet<string>;
+    mountinfo?: string;
+    resolvedSources?: ReadonlyMap<string, string>;
+  },
 ): DiskDevice[] {
   const devices = (json as { blockdevices?: unknown } | null)?.blockdevices;
   if (!Array.isArray(devices)) return [];
@@ -126,7 +131,15 @@ export function parseLsblk(
   const hostMounts = options.mountinfo === undefined ? null : parseDiskMounts(options.mountinfo);
   const mounted = (entry: LsblkEntry) =>
     hostMounts && typeof entry["maj:min"] === "string"
-      ? hostMounts.filter((mount) => mount.deviceNumber === entry["maj:min"])
+      ? hostMounts.filter(
+          (mount) =>
+            mount.deviceNumber === entry["maj:min"] ||
+            [
+              `/dev/${text(entry.name)}`,
+              `/dev/mapper/${text(entry.name)}`,
+              `/dev/disk/by-uuid/${text(entry.uuid)}`,
+            ].includes(options.resolvedSources?.get(mount.device) ?? mount.device),
+        )
       : null;
   const pointsOf = (entry: LsblkEntry) =>
     mounted(entry)
@@ -180,7 +193,9 @@ export function parseLsblk(
         transport: text(entry.tran),
         removable: flag(entry.rm) || flag(entry.hotplug),
         // Any system mount anywhere below (partitions, LVM, encryption) protects the whole disk.
-        system: descendants(entry).some((item) => pointsOf(item).some(isSystemMount)),
+        system: descendants(entry).some((item) =>
+          [...pointsOf(item), ...mounts(item)].some(isSystemMount),
+        ),
         volumes: (children.length
           ? children.flatMap((child) => volumesOf(child, flag(entry.ro)))
           : [volume(entry, flag(entry.ro))]
@@ -445,12 +460,15 @@ export function createDiskManager(options: {
     });
     const units = await persistent();
     void upgrade(units);
+    const mountinfo = await readFile(options.mountTable ?? "/proc/1/mountinfo", "utf8").catch(
+      () => undefined,
+    );
     const disks = parseLsblk(JSON.parse(output) as unknown, {
       mountRoot,
       persistent: new Set(units.keys()),
-      ...(await readFile(options.mountTable ?? "/proc/1/mountinfo", "utf8")
-        .then((mountinfo) => ({ mountinfo }))
-        .catch(() => ({}))),
+      ...(mountinfo === undefined
+        ? {}
+        : { mountinfo, resolvedSources: await resolveDiskMountSources(mountinfo) }),
     });
     const present = new Set(disks.flatMap((disk) => disk.volumes.map((volume) => volume.uuid)));
     return {
@@ -466,10 +484,19 @@ export function createDiskManager(options: {
         }),
     };
   };
-  const find = (disks: DiskList, uuid: string) => {
-    for (const disk of disks.disks)
-      for (const volume of disk.volumes) if (volume.uuid === uuid) return { disk, volume };
-    return null;
+  const find = (disks: DiskList, uuid: string, unmount = false) => {
+    const matches = disks.disks.flatMap((disk) =>
+      disk.volumes.filter((volume) => volume.uuid === uuid).map((volume) => ({ disk, volume })),
+    );
+    if (matches.length > 1) {
+      const managed = matches.filter((entry) => entry.volume.managed);
+      if (unmount && managed.length === 1) return managed[0]!;
+      throw new DiskError(
+        "ambiguous-uuid",
+        "Multiple volumes have this filesystem UUID; disconnect the duplicate first",
+      );
+    }
+    return matches[0] ?? null;
   };
   const writeUnit = async (path: string, content: string) => {
     await mkdir(join(path, ".."), { recursive: true });
@@ -564,7 +591,7 @@ export function createDiskManager(options: {
     async unmount(uuid, signal) {
       if (!DISK_UUID_PATTERN.test(uuid)) throw new DiskError("not-found", "Invalid volume UUID");
       const listing = await list(signal);
-      const found = find(listing, uuid);
+      const found = find(listing, uuid, true);
       if (!found) {
         // A remembered disk that is not plugged in is only forgotten.
         if (!listing.remembered.some((disk) => disk.uuid === uuid))

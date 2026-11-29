@@ -1,3 +1,4 @@
+import { diskUtilityRu } from "../disk-utility-locales.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
 import { remoteAccessEn } from "../remote-access.ts";
@@ -3075,6 +3076,7 @@ export const ru: LocaleMessages = {
     open: "Открыть",
     settings: "Настройки",
   },
+  diskUtility: diskUtilityRu,
   disks: {
     status: {
       writeProtected: "Защита от записи",
@@ -3142,6 +3144,9 @@ export const ru: LocaleMessages = {
     openFiles: "Открыть в «Файлах»",
     none: "Диски данных не подключены. Подключённый USB-накопитель появится здесь через несколько секунд.",
     refusals: {
+      "protected-storage": "This storage contains protected system or Docker data.",
+      "ambiguous-uuid":
+        "У нескольких томов одинаковый UUID. Отключите дубликат перед монтированием.",
       "system-disk": "На этом диске работает система; EveryOS не затрагивает его.",
       "unsupported-filesystem": "Эту файловую систему нельзя смонтировать.",
       "mounted-elsewhere": "Диск смонтирован вне EveryOS; сначала отключите его там.",
@@ -4268,6 +4273,11 @@ export const ru: LocaleMessages = {
           "Читает, какие службы работают на сервере и не завершилась ли какая-либо с ошибкой.",
       },
       logs_read: { title: "Читать системные журналы", description: "Читает системный журнал." },
+      storage_disks_manage: {
+        title: "Управление дисками",
+        description:
+          "Форматирование, разделы, клонирование, образы и обслуживание через привилегированный агент с защитой системы и Docker. Для каждой операции нужны проверка цели в системном окне и авторизация sudo.",
+      },
       storage_usage_read: {
         title: "Измерять размер папок",
         description: "Измеряет размер папок, которыми вы с ним делитесь.",

@@ -1,6 +1,6 @@
-# Disk Explorer
+# Disk Utility
 
-Disk Explorer (`dev.everyos.disk`) measures real files inside a folder the person explicitly
+Disk Utility (`dev.everyos.disk`) includes agent-backed physical disk maintenance and measures real files inside a folder the person explicitly
 shares through the EveryOS folder picker. The persistent, read-only handle and relative location
 are restored when the app reopens. Navigation stays inside that handle; revoked or unavailable
 shares close the result. There is no arbitrary host-path input or unrestricted filesystem scan.
@@ -32,19 +32,20 @@ value range and an accessible table of the same observations.
 JSON export uses the destination picker and includes source-tagged snapshots, measurement or
 retrieval times, partial-scan state and histories belonging to the currently authorized visible
 scopes. Opaque file-handle IDs and unrelated folder histories are omitted. Settings and history
-are validated when restored and flushed on suspend/pagehide. All interface text is translated
-into ten languages; tables scroll within the window on narrow screens.
+are validated when restored and flushed on suspend/pagehide. Interface text comes from the shared i18n messages and locale bundles; tables scroll within the window on narrow screens.
 
 ## Permissions
 
 - `files:pick`: select a persistent, read-only folder and restore its shared handle.
 - `storage:usage.read`: measure the selected folder through the person's authorized file view.
-- `system:metrics.read`: read mounted filesystem capacity and usage.
+- `system:metrics.read`: read physical disks, optional SMART data and mounted filesystem usage.
+- `storage:disks.manage`: elevated, explicitly approved disk maintenance through the privileged agent.
 - `files:save`: export a JSON report through the destination picker.
 - `storage:app`: persist `settings` and bounded measured `history` per person.
 
-The person's role must also allow the underlying file and system reads. The app never mounts,
-unmounts, deletes or changes any file or host service.
+The person's role must also allow the underlying file and system reads. The folder-analysis tab retains read-only file handles. The devices tab plans maintenance through
+the agent and EveryOS native confirmation; see [Disk Utility](../../docs/disk-utility.md) for the
+operation matrix, protection rules and qualification evidence.
 
 ## Development
 

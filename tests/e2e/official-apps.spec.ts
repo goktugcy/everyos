@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 import { capabilityInfo, type AppCapability } from "../../packages/app-manifest/src/index.ts";
 import { CSRF_HEADER } from "../../packages/shared/src/index.ts";
+import { utilityDevice, utilitySnapshot } from "../../official-apps/disk/test/fixture.ts";
 import { makePdf } from "../../official-apps/pdf/test/make-pdf.ts";
 import { signIn } from "./helpers.ts";
 import { startDnsFixture } from "./dns-fixture.ts";
@@ -1205,11 +1206,74 @@ test.describe("Log Viewer", () => {
   });
 });
 
-test.describe("Disk Explorer", () => {
+test.describe("Disk Utility", () => {
   test.use({ actionTimeout: 20000 });
   const diskApp = OFFICIAL.find((app) => app.slug === "disk")!;
   test.afterEach(async ({ page }) => {
     await api(page, "DELETE", `/api/desktop-apps/installed/${diskApp.id}`, { confirm: true });
+  });
+
+  test("shows unavailable development mutations and renders protected partition fixtures responsively", async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await install(page, diskApp);
+    const opened = await open(page, diskApp.name, diskApp.id);
+    await expect(
+      opened.frame.getByRole("heading", { name: "Fiziksel diskler", exact: true }),
+    ).toBeVisible();
+    await expect(
+      opened.frame.getByRole("button", { name: "İşlemi gözden geçir", exact: true }),
+    ).toHaveCount(0);
+    await expect(opened.frame.locator(".disk-warning")).toContainText(/Linux|geliştirme/);
+    // Deliberate browser-test fixtures, never a production inventory provider.
+    const partition = {
+      ...utilityDevice,
+      id: "b".repeat(32),
+      kind: "part",
+      parentId: utilityDevice.id,
+      path: "/dev/sdb1",
+      name: "sdb1",
+      fsType: "ext4",
+      label: "FIXTURE DATA",
+      startBytes: 128 * 1024 ** 2,
+      sizeBytes: 512 * 1024 ** 2,
+      writeProtected: true,
+      readOnly: true,
+      actions: ["benchmark", "check"],
+    };
+    await page.route("**/api/app-sdk/host/disk.utility.inspect", (route) =>
+      route.fulfill({
+        json: {
+          result: { ...utilitySnapshot, devices: [{ ...utilityDevice, actions: [] }, partition] },
+        },
+      }),
+    );
+    await opened.frame.getByRole("button", { name: "Yenile", exact: true }).click();
+    await expect(opened.frame.locator(".utility-partition")).toBeVisible();
+    await opened.frame.locator(".utility-partition").click();
+    await expect(opened.frame.getByText("Yazma korumalı", { exact: true })).toBeVisible();
+    await expect(
+      opened.frame.getByRole("combobox", { name: "İşlem", exact: true }),
+    ).not.toContainText("Biçimlendir");
+    await opened.window.screenshot({
+      path: test.info().outputPath("disk-utility-desktop-fixture.png"),
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId("mobile-shell")).toBeVisible();
+    await page
+      .getByTestId("mobile-shell")
+      .getByRole("button", { name: diskApp.name, exact: true })
+      .click();
+    const mobileFrame = page.frameLocator(
+      `[data-testid="desktop-app-frame"][data-app-id="${diskApp.id}"]`,
+    );
+    await expect(mobileFrame.locator(".utility-partition")).toBeVisible();
+    const overflows = await mobileFrame
+      .locator(".disk-main")
+      .evaluate((body) => body.scrollWidth > body.clientWidth + 1);
+    expect(overflows).toBe(false);
+    await page.screenshot({ path: test.info().outputPath("disk-utility-mobile-fixture.png") });
   });
 
   test("measures a shared folder, records real growth, exports its scope and restores navigation on mobile", async ({

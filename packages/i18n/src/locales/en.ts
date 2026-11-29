@@ -1,3 +1,4 @@
+import { diskUtilityEn } from "../disk-utility.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
 import { remoteAccessEn } from "../remote-access.ts";
@@ -2958,6 +2959,7 @@ export const en: Messages = {
     open: "Open",
     settings: "Settings",
   },
+  diskUtility: diskUtilityEn,
   disks: {
     status: {
       writeProtected: "Write Protected",
@@ -3024,6 +3026,9 @@ export const en: Messages = {
     openFiles: "Open in Files",
     none: "No data disk is connected. A USB disk you plug in appears here within seconds.",
     refusals: {
+      "protected-storage": "This storage contains protected system or Docker data.",
+      "ambiguous-uuid":
+        "Multiple volumes have the same filesystem UUID. Disconnect the duplicate before mounting.",
       "system-disk": "This disk holds the running system; EveryOS does not touch it.",
       "unsupported-filesystem": "This filesystem cannot be mounted.",
       "mounted-elsewhere": "The disk is mounted outside EveryOS; detach it there first.",
@@ -4095,6 +4100,11 @@ export const en: Messages = {
         description: "Reads which services run on the server and whether any failed.",
       },
       logs_read: { title: "Read system logs", description: "Reads the system journal." },
+      storage_disks_manage: {
+        title: "Manage disks",
+        description:
+          "Format, partition, clone, image and maintain supported disks through the privileged agent while protecting system and Docker storage. Each operation requires native target verification and sudo authorization.",
+      },
       storage_usage_read: {
         title: "Measure folder sizes",
         description: "Measures the size of folders you share with it.",

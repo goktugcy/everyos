@@ -751,6 +751,134 @@ describe("app SDK calls", () => {
   };
   const as = (token: string) => ({ headers: { "x-everyos-app-instance": token } });
 
+  it("protects disk operations with elevated grants, trusted confirmation, strict input and audit", async () => {
+    const { ctx, admin, operator, registry } = await setup();
+    await installed(admin, registry, [
+      { id: "dev.everyos.disk", permissions: ["system:metrics.read", "storage:disks.manage"] },
+      { id: "dev.everyos.metrics", permissions: ["system:metrics.read"] },
+    ]);
+    const token = (await open(admin, "dev.everyos.disk")).body.token;
+    const metrics = (await open(admin, "dev.everyos.metrics")).body.token;
+    const limited = (await open(operator, "dev.everyos.disk")).body.token;
+    const invoke = (
+      client: TestClient,
+      instance: string,
+      operation: string,
+      input: unknown,
+      confirmed = false,
+    ) =>
+      client.request("POST", `/api/app-sdk/host/${operation}`, {
+        ...as(instance),
+        body: { input, ...(confirmed ? { confirmed: true } : {}) },
+      });
+    const id = "77777777-7777-4777-8777-777777777777";
+    const job = {
+      id,
+      action: "format",
+      targetId: "a".repeat(32),
+      target: "/dev/sdb",
+      state: "running",
+      stage: "preparing",
+      bytesDone: 0,
+      bytesTotal: null,
+      percent: null,
+      startedAt: Date.now(),
+      finishedAt: null,
+      cancellable: false,
+      partial: false,
+      error: null,
+      output: [],
+      result: {},
+    };
+    const call = vi.spyOn(ctx.services.agent, "call");
+    call.mockResolvedValue({
+      source: "host",
+      available: true,
+      reason: null,
+      architecture: "arm64",
+      devices: [],
+      dependencies: [],
+      jobs: [job],
+      images: [{ name: "private raw image" }],
+    });
+    const publicView = await json<{ result: { jobs: unknown[]; images: unknown[] } }>(
+      await invoke(admin, metrics, "disk.utility.inspect", {}),
+    );
+    expect(publicView.result, JSON.stringify(publicView)).toMatchObject({ jobs: [], images: [] });
+    expect(
+      (
+        await invoke(admin, metrics, "disk.utility.plan", {
+          action: "format",
+          targetId: "a".repeat(32),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await invoke(operator, limited, "disk.utility.plan", {
+          action: "format",
+          targetId: "a".repeat(32),
+        })
+      ).status,
+    ).toBe(403);
+    call.mockClear();
+    expect(
+      (
+        await invoke(admin, token, "disk.utility.plan", {
+          action: "format",
+          targetId: "a".repeat(32),
+          shell: "sh",
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await invoke(admin, token, "disk.utility.start", {
+          id,
+          confirmation: "/dev/sdb:aaaaaaaa",
+          acknowledged: true,
+        })
+      ).status,
+    ).toBe(403);
+    expect(call).not.toHaveBeenCalled();
+    call.mockResolvedValue(job);
+    expect(
+      (
+        await invoke(
+          admin,
+          token,
+          "disk.utility.start",
+          { id, confirmation: "/dev/sdb:aaaaaaaa", acknowledged: true },
+          true,
+        )
+      ).status,
+    ).toBe(200);
+    expect(call).toHaveBeenCalledWith(
+      "disks.utility.start",
+      { id, confirmation: "/dev/sdb:aaaaaaaa", acknowledged: true },
+      expect.objectContaining({ kind: "user" }),
+      expect.any(Object),
+    );
+    call.mockResolvedValue({
+      ...job,
+      state: "failed",
+      partial: true,
+      error: "DISK_IO_ERROR",
+      finishedAt: Date.now(),
+    });
+    await invoke(admin, token, "disk.utility.job", { id });
+    await invoke(admin, token, "disk.utility.job", { id });
+    const events = ctx.db
+      .prepare(
+        "SELECT action, outcome FROM audit_events WHERE action LIKE '%disk.utility%' ORDER BY rowid",
+      )
+      .all();
+    expect(events).toEqual([
+      { action: "desktop-apps.disk.utility.start", outcome: "success" },
+      { action: "desktop-apps.disk.utility.finished", outcome: "failure" },
+    ]);
+  });
+
   it("keeps each app's data to itself and to each person", async () => {
     const { admin, operator, registry } = await setup();
     await installed(admin, registry, [

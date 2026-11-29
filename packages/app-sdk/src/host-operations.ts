@@ -1,3 +1,10 @@
+import type {
+  DiskUtilitySnapshot,
+  DiskUtilityPlan,
+  DiskUtilityJob,
+  DiskUtilityRequest,
+} from "./disk-utility.ts";
+export * from "./disk-utility.ts";
 /*
  * Server operations an app reaches through `host.call`: each maps to one `/api/app-sdk/host/*`
  * route and one capability, checked on the server for every call (docs/app-sdk/permissions.md).
@@ -12,6 +19,13 @@ export const HOST_OPERATIONS = [
   "system.services",
   "logs.query",
   "disk.usage",
+  "disk.utility.inspect",
+  "disk.utility.plan",
+  "disk.utility.preview",
+  "disk.utility.start",
+  "disk.utility.job",
+  "disk.utility.cancel",
+
   "integration.list",
   "integration.data",
   "net.http",
@@ -45,6 +59,13 @@ export const HOST_OPERATION_CAPABILITY: Readonly<Record<HostOperation, string>> 
   "system.services": "system:services.read",
   "logs.query": "logs:read",
   "disk.usage": "storage:usage.read",
+  "disk.utility.inspect": "system:metrics.read",
+  "disk.utility.plan": "storage:disks.manage",
+  "disk.utility.preview": "storage:disks.manage",
+  "disk.utility.start": "storage:disks.manage",
+  "disk.utility.job": "storage:disks.manage",
+  "disk.utility.cancel": "storage:disks.manage",
+
   // Any `integration:<adapter>` the app holds; the server checks each integration's adapter.
   "integration.list": "integration:*",
   "integration.data": "integration:*",
@@ -606,6 +627,13 @@ export interface DiskUsage {
 
 /** Input and result of each operation. */
 export interface HostOperations {
+  "disk.utility.inspect": { input: { targetId?: string }; result: DiskUtilitySnapshot };
+  "disk.utility.plan": { input: DiskUtilityRequest; result: DiskUtilityPlan };
+  "disk.utility.preview": { input: { id: string }; result: DiskUtilityPlan };
+  /** EveryOS supplies the typed target confirmation outside the app's frame. */
+  "disk.utility.start": { input: { id: string }; result: DiskUtilityJob };
+  "disk.utility.job": { input: { id: string }; result: DiskUtilityJob };
+  "disk.utility.cancel": { input: { id: string }; result: DiskUtilityJob };
   "system.metrics": { input: null; result: SystemMetrics };
   "system.info": { input: null; result: SystemInfo };
   "system.sockets": { input: null; result: SystemSockets };

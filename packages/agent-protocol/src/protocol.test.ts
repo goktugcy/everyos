@@ -65,6 +65,12 @@ const notUsed = () => {
 
 function handlers(overrides: Partial<OperationHandlers> = {}): OperationHandlers {
   return {
+    "disks.utility.inspect": notUsed,
+    "disks.utility.plan": notUsed,
+    "disks.utility.preview": notUsed,
+    "disks.utility.start": notUsed,
+    "disks.utility.job": notUsed,
+    "disks.utility.cancel": notUsed,
     "files.share.inspect": notUsed,
     "sharing.status": notUsed,
     "sharing.mount.apply": notUsed,

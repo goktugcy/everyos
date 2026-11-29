@@ -1,3 +1,4 @@
+import { diskUtilityDe } from "../disk-utility-locales.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
 import { remoteAccessEn } from "../remote-access.ts";
@@ -3084,6 +3085,7 @@ export const de: LocaleMessages = {
     open: "Öffnen",
     settings: "Einstellungen",
   },
+  diskUtility: diskUtilityDe,
   disks: {
     status: {
       writeProtected: "Schreibgeschützt",
@@ -3150,6 +3152,9 @@ export const de: LocaleMessages = {
     openFiles: "In Dateien öffnen",
     none: "Kein zusätzlicher Datenträger angeschlossen. Angeschlossene USB-Datenträger erscheinen innerhalb weniger Sekunden hier.",
     refusals: {
+      "protected-storage": "This storage contains protected system or Docker data.",
+      "ambiguous-uuid":
+        "Mehrere Volumes haben dieselbe Dateisystem-UUID. Trenne das Duplikat vor dem Einhängen.",
       "system-disk": "Auf diesem Datenträger läuft das System; EveryOS verändert ihn nicht.",
       "unsupported-filesystem": "Dieses Dateisystem kann nicht eingebunden werden.",
       "mounted-elsewhere":
@@ -4282,6 +4287,11 @@ export const de: LocaleMessages = {
         description: "Liest, welche Dienste auf dem Server laufen und ob einer fehlgeschlagen ist.",
       },
       logs_read: { title: "Systemprotokolle lesen", description: "Liest das Systemjournal." },
+      storage_disks_manage: {
+        title: "Laufwerke verwalten",
+        description:
+          "Laufwerke über den privilegierten Agenten formatieren, partitionieren, klonen und warten. System- und Docker-Speicher bleiben geschützt. Jeder Vorgang erfordert eine native Zielprüfung und sudo-Autorisierung.",
+      },
       storage_usage_read: {
         title: "Ordnergrößen messen",
         description: "Misst die Größe der Ordner, die du mit ihr teilst.",

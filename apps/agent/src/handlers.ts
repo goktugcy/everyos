@@ -52,8 +52,10 @@ import type { AppDataBackups } from "./app-data-backup.ts";
 import type { LinuxBackups } from "./linux-backups.ts";
 import type { LinuxIdentities } from "./linux-identities.ts";
 import type { TerminalManager } from "./terminal.ts";
+import type { DiskUtility } from "./disk-utility.ts";
 
 export interface HandlerDependencies {
+  diskUtility?: DiskUtility;
   networkSharing?: NetworkSharing;
   linuxBackups?: LinuxBackups;
   mode: AgentMode;
@@ -214,6 +216,10 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
     return deps.appData;
   };
 
+  const utility = () => {
+    if (!deps.diskUtility) throw new OperationError("unsupported", "Disk utility is unavailable");
+    return deps.diskUtility;
+  };
   const disks = () => {
     if (!deps.disks) throw new OperationError("unsupported", "Disk management is not available");
     return deps.disks;
@@ -364,6 +370,20 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
     "hardware.status": () => hardware(),
     "power.status": cached(10_000, now, () => collectPower({ paths, now })),
     "disks.list": (_params, { signal }) => disks().list(signal).catch(toOperationError),
+    "disks.utility.inspect": (params, { actor }) => utility().inspect(actor, params.targetId),
+    "disks.utility.plan": (params, { actor }) => utility().plan(params, actor),
+    "disks.utility.preview": ({ id }, { actor }) => utility().preview(id, actor),
+    "disks.utility.start": (params, { actor }) => {
+      const account =
+        actor.kind === "user" && deps.identities ? deps.identities.resolve(actor) : null;
+      return utility().start(
+        params,
+        actor,
+        account ? { uid: account.uid, gid: account.gid } : null,
+      );
+    },
+    "disks.utility.job": ({ id }, { actor }) => utility().job(id, actor),
+    "disks.utility.cancel": ({ id }, { actor }) => utility().cancel(id, actor),
     "disks.mount": async ({ uuid, persistent }, { actor, signal, logger }) => {
       // FAT, exFAT and NTFS files belong to the mounting administrator's Linux account.
       const account =
@@ -371,12 +391,18 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
           ? deps.identities.resolve(actor)
           : null;
       const owner = account ? { uid: account.uid, gid: account.gid } : null;
-      const result = await disks().mount(uuid, persistent, owner, signal).catch(toOperationError);
+      const run = () => disks().mount(uuid, persistent, owner, signal);
+      const result = await (
+        deps.diskUtility ? deps.diskUtility.mountControl(uuid, "mount", run) : run()
+      ).catch(toOperationError);
       logger.info("Disk mounted", { uuid, persistent, source: result.source });
       return result;
     },
     "disks.unmount": async ({ uuid }, { signal, logger }) => {
-      const result = await disks().unmount(uuid, signal).catch(toOperationError);
+      const run = () => disks().unmount(uuid, signal);
+      const result = await (
+        deps.diskUtility ? deps.diskUtility.mountControl(uuid, "unmount", run) : run()
+      ).catch(toOperationError);
       logger.info("Disk unmounted", { uuid, source: result.source });
       return result;
     },

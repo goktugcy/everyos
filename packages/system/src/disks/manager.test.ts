@@ -92,3 +92,25 @@ describe("privileged disk metadata and protected mounts", () => {
     expect(vi.mocked(runCommand).mock.calls.every(([file]) => file.endsWith("lsblk"))).toBe(true);
   });
 });
+
+describe("duplicate file system identities", () => {
+  it("rejects mounting a UUID shared by cloned disks before any mount command", async () => {
+    const { manager } = fixture();
+    vi.mocked(runCommand).mockResolvedValue(
+      JSON.stringify({
+        blockdevices: ["sda", "sdb"].map((name) => ({
+          name,
+          type: "disk",
+          size: 32000,
+          fstype: "ext4",
+          uuid: "ABCD-1234",
+          mountpoints: [],
+        })),
+      }),
+    );
+    await expect(manager.mount("ABCD-1234", false, null)).rejects.toMatchObject({
+      kind: "ambiguous-uuid",
+    });
+    expect(vi.mocked(runCommand).mock.calls.every(([file]) => file.endsWith("lsblk"))).toBe(true);
+  });
+});

@@ -1,3 +1,4 @@
+import { DiskUtilityPane } from "./utility.tsx";
 import type { FileHandle } from "@everyos/app-sdk";
 import {
   Badge,
@@ -37,7 +38,13 @@ import {
 } from "./disk.ts";
 import { FolderDetails, TrendView } from "./disk-views.tsx";
 
-const CAPS = ["files:pick", "files:save", "storage:usage.read", "system:metrics.read"];
+const CAPS = [
+  "files:pick",
+  "files:save",
+  "storage:usage.read",
+  "system:metrics.read",
+  "storage:disks.manage",
+];
 
 export function DiskApp() {
   const app = useApp();
@@ -187,13 +194,15 @@ export function DiskApp() {
           >
             {t("disk.choose")}
           </Button>
-          <Button
-            icon={<RefreshCw size={16} aria-hidden />}
-            disabled={busy}
-            onClick={() => setRevision((value) => value + 1)}
-          >
-            {t("disk.refresh")}
-          </Button>
+          {settings.tab !== "devices" ? (
+            <Button
+              icon={<RefreshCw size={16} aria-hidden />}
+              disabled={busy}
+              onClick={() => setRevision((value) => value + 1)}
+            >
+              {t("disk.refresh")}
+            </Button>
+          ) : null}
           <Button
             disabled={exporting || !grants.has("files:save") || (!scan && !mounts)}
             onClick={() => void saveReport()}
@@ -208,6 +217,11 @@ export function DiskApp() {
           label={t("app.name")}
           value={settings.tab}
           tabs={[
+            {
+              value: "devices",
+              label: t("utility.devices"),
+              icon: <HardDrive size={16} aria-hidden />,
+            },
             {
               value: "folder",
               label: t("disk.folder"),
@@ -227,6 +241,8 @@ export function DiskApp() {
         {actionError ? <p role="alert">{errorMessage(t, actionError)}</p> : null}
         {!settingsState.loaded ? (
           <LoadingState />
+        ) : settings.tab === "devices" ? (
+          <DiskUtilityPane canRead={canStorage} canManage={grants.has("storage:disks.manage")} />
         ) : settings.tab === "folder" ? (
           <>
             <p className="disk-hint">{t("disk.scopeHint")}</p>

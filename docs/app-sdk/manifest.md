@@ -135,25 +135,26 @@ are shown to the installer. `elevated` grants require explicit administrator app
 installation or update does not imply approval. Role requirements below apply in addition to
 the app's grant.
 
-| Capability              | Risk      | Person's role permission | Purpose                                         |
-| ----------------------- | --------- | ------------------------ | ----------------------------------------------- |
-| `storage:app`           | standard  | none                     | App/user-specific storage                       |
-| `files:pick`            | standard  | `files:read`             | Files/folders explicitly selected in the picker |
-| `files:save`            | standard  | `files:write`            | Saving through a granted file handle            |
-| `notifications:send`    | standard  | none                     | Scoped, bounded notifications                   |
-| `clipboard:write`       | standard  | none                     | Copying text through EveryOS                    |
-| `widgets:register`      | standard  | none                     | Declaring widget entry points                   |
-| `appearance:manage`     | sensitive | `preferences:manage`     | The person's wallpaper/folder icons             |
-| `system:metrics.read`   | sensitive | `system:read`            | System information, metrics and storage         |
-| `system:sockets.read`   | sensitive | `system:read`            | Listening socket information                    |
-| `system:network.read`   | sensitive | `system:read`            | Network interfaces and routes                   |
-| `system:services.read`  | sensitive | `services:read`          | Service status                                  |
-| `logs:read`             | sensitive | `logs:read`              | Authorized log queries                          |
-| `storage:usage.read`    | sensitive | `files:read`             | Usage beneath a selected folder                 |
-| `network:outbound`      | elevated  | none                     | Policy-approved HTTP, DNS, TLS and monitors     |
-| `database:connect`      | elevated  | none                     | Administrator-configured database connectors    |
-| `secrets:ssh`           | sensitive | none                     | App-owned SSH key management                    |
-| `integration:<adapter>` | sensitive | `apps:read`              | A configured integration's declared feeds       |
+| Capability              | Risk      | Person's role permission | Purpose                                                    |
+| ----------------------- | --------- | ------------------------ | ---------------------------------------------------------- |
+| `storage:app`           | standard  | none                     | App/user-specific storage                                  |
+| `files:pick`            | standard  | `files:read`             | Files/folders explicitly selected in the picker            |
+| `files:save`            | standard  | `files:write`            | Saving through a granted file handle                       |
+| `notifications:send`    | standard  | none                     | Scoped, bounded notifications                              |
+| `clipboard:write`       | standard  | none                     | Copying text through EveryOS                               |
+| `widgets:register`      | standard  | none                     | Declaring widget entry points                              |
+| `appearance:manage`     | sensitive | `preferences:manage`     | The person's wallpaper/folder icons                        |
+| `system:metrics.read`   | sensitive | `system:read`            | System information, metrics and storage                    |
+| `system:sockets.read`   | sensitive | `system:read`            | Listening socket information                               |
+| `system:network.read`   | sensitive | `system:read`            | Network interfaces and routes                              |
+| `system:services.read`  | sensitive | `services:read`          | Service status                                             |
+| `logs:read`             | sensitive | `logs:read`              | Authorized log queries                                     |
+| `storage:disks.manage`  | elevated  | `system:manage`          | Confirmed raw-disk operations through the privileged agent |
+| `storage:usage.read`    | sensitive | `files:read`             | Usage beneath a selected folder                            |
+| `network:outbound`      | elevated  | none                     | Policy-approved HTTP, DNS, TLS and monitors                |
+| `database:connect`      | elevated  | none                     | Administrator-configured database connectors               |
+| `secrets:ssh`           | sensitive | none                     | App-owned SSH key management                               |
+| `integration:<adapter>` | sensitive | `apps:read`              | A configured integration's declared feeds                  |
 
 The authoritative mapping is [capabilities.ts](../../packages/app-manifest/src/capabilities.ts).
 Server policy, ownership, quotas and additional operation-specific confirmation still apply.

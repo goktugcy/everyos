@@ -45,10 +45,11 @@
         "files:pick",
         "files:save",
         "storage:usage.read",
-        "system:metrics.read"
+        "system:metrics.read",
+        "storage:disks.manage"
       ],
       "widgets": {},
-      "rationale": "Measure only chosen folders plus permitted host storage and metrics, retain scope and export measurements."
+      "rationale": "Keep folder analysis scoped to chosen handles; explicitly elevated disk management uses verified native target confirmation and the privileged agent."
     },
     "dev.everyos.dns": {
       "permissions": ["storage:app", "network:outbound", "clipboard:write"],

@@ -80,8 +80,10 @@ export interface DiskList {
 /** Why a volume cannot be mounted, as the API reports it. */
 export const DISK_REFUSALS = [
   "system-disk",
+  "protected-storage",
   "unsupported-filesystem",
   "mounted-elsewhere",
+  "ambiguous-uuid",
   "not-found",
   "busy",
   "mount-failed",

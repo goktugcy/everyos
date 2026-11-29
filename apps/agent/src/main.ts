@@ -1,3 +1,4 @@
+import { DiskUtility } from "./disk-utility.ts";
 import type { Actor } from "@everyos/agent-protocol";
 import { installedVersion } from "@everyos/release";
 import { lstatSync, chmodSync, chownSync, mkdirSync, statSync } from "node:fs";
@@ -206,6 +207,25 @@ async function main(): Promise<void> {
     await networkSharing
       .initialize()
       .catch(() => logger.error("Network sharing configuration requires recovery"));
+  const diskUtility = new DiskUtility({
+    mode: config.mode,
+    disks,
+    apt,
+    logger,
+    stateDir:
+      config.mode === "production"
+        ? "/var/lib/everyos-agent/disk-utility"
+        : `${config.disksRoot}/.utility`,
+    dockerPaths: async () => {
+      if (docker.source === "simulated") return { paths: [], known: true };
+      try {
+        return { paths: await docker.storagePaths!(), known: true };
+      } catch {
+        const { existsSync } = await import("node:fs");
+        return { paths: [], known: !existsSync(config.dockerSocket ?? "/var/run/docker.sock") };
+      }
+    },
+  });
   const handlers = createHandlers({
     networkSharing,
     mode: config.mode,
@@ -226,6 +246,7 @@ async function main(): Promise<void> {
     appData,
     linuxBackups,
     disks,
+    diskUtility,
   });
   const server = new AgentServer({
     // Terminals and log tails hold streams open; the API uses one connection.

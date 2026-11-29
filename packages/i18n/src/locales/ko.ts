@@ -1,3 +1,4 @@
+import { diskUtilityKo } from "../disk-utility-locales.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
 import { remoteAccessEn } from "../remote-access.ts";
@@ -3025,6 +3026,7 @@ export const ko: LocaleMessages = {
     open: "열기",
     settings: "설정",
   },
+  diskUtility: diskUtilityKo,
   disks: {
     status: {
       writeProtected: "쓰기 보호",
@@ -3091,6 +3093,8 @@ export const ko: LocaleMessages = {
     openFiles: "파일 앱에서 열기",
     none: "연결된 데이터 디스크가 없습니다. USB 디스크를 연결하면 몇 초 안에 여기에 표시됩니다.",
     refusals: {
+      "protected-storage": "This storage contains protected system or Docker data.",
+      "ambiguous-uuid": "여러 볼륨의 UUID가 같습니다. 마운트하기 전에 복제본을 분리하세요.",
       "system-disk": "실행 중인 시스템이 설치된 디스크이므로 EveryOS에서 건드리지 않습니다.",
       "unsupported-filesystem": "이 파일 시스템은 마운트할 수 없습니다.",
       "mounted-elsewhere":
@@ -4179,6 +4183,11 @@ export const ko: LocaleMessages = {
         description: "서버에서 실행 중인 서비스와 실패한 서비스가 있는지 읽습니다.",
       },
       logs_read: { title: "시스템 로그 읽기", description: "시스템 저널을 읽습니다." },
+      storage_disks_manage: {
+        title: "디스크 관리",
+        description:
+          "권한 있는 에이전트를 통해 포맷, 파티션, 복제, 이미지 및 지원되는 유지 관리를 수행하며 시스템과 Docker 저장소를 보호합니다. 각 작업에는 기본 창의 대상 확인과 sudo 승인이 필요합니다.",
+      },
       storage_usage_read: {
         title: "폴더 크기 측정",
         description: "공유한 폴더의 크기를 측정합니다.",

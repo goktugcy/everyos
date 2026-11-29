@@ -2,9 +2,9 @@
 
 Settings › Disks lists the host's disks and lets an administrator mount extra and USB disks. A
 plugged-in disk appears on the desktop and in Files at once; an administrator mounts it with one
-click, and EveryOS can remember it so it mounts by itself whenever it is plugged in. EveryOS never
-formats, partitions or repairs a disk, and it never touches the disk that holds the running
-system.
+click, and EveryOS can remember it so it mounts by itself whenever it is plugged in. The official
+[Disk Utility](disk-utility.md) separately provides explicitly confirmed disk maintenance. The disk
+that holds the running system remains protected.
 
 ## Plugging in a disk
 
@@ -54,7 +54,7 @@ by `lsblk`, inherited from the parent disk by its partitions. This detects hardw
 protection exposed by the driver, including protected USB/SD media. The kernel can also mark a
 device read-only in software; the flag alone does not prove that a physical lock is engaged.
 `readOnly` additionally includes the host filesystem's mount/superblock `ro` options. Mounts
-are matched by `MAJ:MIN` against PID 1's mount table, so device aliases and the agent sandbox's
+are matched by `MAJ:MIN` and resolved device sources (including Btrfs anonymous devices) against PID 1's mount table, so device aliases and the agent sandbox's
 own read-only bind mounts do not change the reported host state.
 
 The Storage panel (menu bar, dock and phone) also lists volumes mounted outside EveryOS and
@@ -102,6 +102,8 @@ Only volumes with these filesystems can be mounted: ext2/3/4, btrfs, xfs, vfat, 
 | `unsupported-filesystem` | Another filesystem, or none.                             |
 | `mounted-elsewhere`      | The volume is already mounted outside EveryOS's root.    |
 | `not-found`              | No volume has this UUID (unplugged, or a malformed one). |
+| `ambiguous-uuid`         | More than one physical volume has the requested UUID.    |
+| `protected-storage`      | A current system or Docker dependency uses the disk.     |
 | `busy`                   | Unmounting failed because something still uses the disk. |
 | `mount-failed`           | systemd could not mount it; nothing is left behind.      |
 

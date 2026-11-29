@@ -208,7 +208,7 @@ export const OFFICIAL_APPS: readonly OfficialApp[] = [
   {
     slug: "disk",
     id: "dev.everyos.disk",
-    name: "Disk Explorer",
+    name: "Disk Utility",
     icon: "HardDrive",
     colors: ["#fcd34d", "#b45309"],
     category: "system",

@@ -121,6 +121,10 @@ export class AccountWorkers {
       "apps.inspect",
       "power.reboot.status",
       "disks.list",
+      "disks.utility.inspect",
+      "disks.utility.plan",
+      "disks.utility.preview",
+      "disks.utility.job",
       "disks.watch",
       "sharing.status",
       "sharing.discover",
@@ -138,7 +142,8 @@ export class AccountWorkers {
         if (context.actor.kind === "system") return original(params, context);
         // The protocol still requires backups:restore. Cancelling only this EveryOS-owned job
         // must remain possible after the Linux sudo grant that started it expires.
-        if (op === "backups.linux.cancel") return original(params, context);
+        if (op === "backups.linux.cancel" || op === "disks.utility.cancel")
+          return original(params, context);
         this.#identities.resolve(context.actor);
         // Root-owned application/release state and root-only package, service, power and mount
         // actions need sudo.

@@ -5,6 +5,9 @@ import {
   type HostResult,
 } from "@everyos/app-sdk/protocol";
 import {
+  DiskUtilityRequestSchema,
+  DiskUtilityPlanIdSchema,
+  DiskUtilityStartSchema,
   AppDbConnectionInputSchema,
   AppDbQueryInputSchema,
   AppDiskUsageInputSchema,
@@ -53,6 +56,7 @@ export function appSdkHostRoutes(services: Services): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use("*", requirePermission("apps:read"));
   const sent = new Map<string, number[]>();
+  const auditedJobs = new Set<string>();
 
   app.post("/notifications", async (c) => {
     parseQuery(c, Empty);
@@ -100,6 +104,91 @@ export function appSdkHostRoutes(services: Services): Hono<AppEnv> {
       confirmed: boolean,
     ) => Promise<HostResult<O>> | HostResult<O>;
   } = {
+    "disk.utility.inspect": async (c, call, input) => {
+      const snapshot = await callAgent(
+        c,
+        services,
+        "disks.utility.inspect",
+        z
+          .strictObject({
+            targetId: z
+              .string()
+              .regex(/^[a-f0-9]{32}$/)
+              .optional(),
+          })
+          .parse(input ?? {}),
+      );
+      return call.granted.has("storage:disks.manage")
+        ? snapshot
+        : {
+            ...snapshot,
+            images: [],
+            jobs: [],
+            devices: snapshot.devices.map((device) => ({ ...device, actions: [] })),
+          };
+    },
+    "disk.utility.plan": (c, _call, input) =>
+      callAgent(c, services, "disks.utility.plan", DiskUtilityRequestSchema.parse(input)),
+    "disk.utility.preview": (c, _call, input) =>
+      callAgent(c, services, "disks.utility.preview", DiskUtilityPlanIdSchema.parse(input)),
+    "disk.utility.start": async (c, call, input, confirmed) => {
+      if (!confirmed || call.instance.kind !== "window")
+        throw new ApiError(403, "FORBIDDEN", "Disk operations need native target confirmation");
+      const parsed = DiskUtilityStartSchema.parse(input);
+      try {
+        const job = await callAgent(c, services, "disks.utility.start", parsed);
+        audit(c, call, "disk.utility.start", "success", {
+          jobId: job.id,
+          action: job.action,
+          targetId: job.targetId,
+        });
+        return job;
+      } catch (error) {
+        audit(c, call, "disk.utility.start", "failure", { planId: parsed.id });
+        throw error;
+      }
+    },
+    "disk.utility.job": async (c, call, input) => {
+      const job = await callAgent(
+        c,
+        services,
+        "disks.utility.job",
+        DiskUtilityPlanIdSchema.parse(input),
+      );
+      if (job.state !== "running" && !auditedJobs.has(job.id)) {
+        auditedJobs.add(job.id);
+        if (auditedJobs.size > 1024) auditedJobs.delete(auditedJobs.values().next().value!);
+        audit(
+          c,
+          call,
+          "disk.utility.finished",
+          job.state === "succeeded" || job.state === "warning" ? "success" : "failure",
+          {
+            jobId: job.id,
+            action: job.action,
+            targetId: job.targetId,
+            state: job.state,
+            partial: job.partial,
+            error: job.error,
+          },
+        );
+      }
+      return job;
+    },
+    "disk.utility.cancel": async (c, call, input) => {
+      const job = await callAgent(
+        c,
+        services,
+        "disks.utility.cancel",
+        DiskUtilityPlanIdSchema.parse(input),
+      );
+      audit(c, call, "disk.utility.cancel", "success", {
+        jobId: job.id,
+        action: job.action,
+        targetId: job.targetId,
+      });
+      return job;
+    },
     "system.metrics": async () => {
       const latest = services.metrics.latest;
       if (!latest || services.now() - latest.point.at > SNAPSHOT_MAX_AGE_MS)

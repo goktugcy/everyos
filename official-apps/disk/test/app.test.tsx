@@ -260,7 +260,7 @@ describe("Disk Explorer", () => {
     await vi.waitFor(() => expect(table("Files and folders")).toBeNull());
     expect(byText(/no longer available/)).not.toBeNull();
     host.setLocale("tr");
-    await vi.waitFor(() => expect(byText("Disk Gezgini")).not.toBeNull());
+    await vi.waitFor(() => expect(byText("Disk İzlencesi")).not.toBeNull());
     expect(byRole("button", "Klasör seç")).not.toBeNull();
   });
 });

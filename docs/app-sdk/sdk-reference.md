@@ -341,36 +341,38 @@ export interface HostOperations {
 }
 ```
 
-| Operation              | Required app capability |
-| ---------------------- | ----------------------- |
-| `system.metrics`       | `system:metrics.read`   |
-| `system.info`          | `system:metrics.read`   |
-| `system.sockets`       | `system:sockets.read`   |
-| `system.network`       | `system:network.read`   |
-| `system.storage`       | `system:metrics.read`   |
-| `system.services`      | `system:services.read`  |
-| `logs.query`           | `logs:read`             |
-| `disk.usage`           | `storage:usage.read`    |
-| `integration.list`     | `integration:*`         |
-| `integration.data`     | `integration:*`         |
-| `net.http`             | `network:outbound`      |
-| `net.dns`              | `network:outbound`      |
-| `net.tls`              | `network:outbound`      |
-| `net.monitors.list`    | `network:outbound`      |
-| `net.monitors.history` | `network:outbound`      |
-| `net.monitors.save`    | `network:outbound`      |
-| `net.monitors.delete`  | `network:outbound`      |
-| `net.monitors.check`   | `network:outbound`      |
-| `db.connections`       | `database:connect`      |
-| `db.test`              | `database:connect`      |
-| `db.tables`            | `database:connect`      |
-| `db.query`             | `database:connect`      |
-| `ssh.keys.list`        | `secrets:ssh`           |
-| `ssh.keys.generate`    | `secrets:ssh`           |
-| `ssh.keys.import`      | `secrets:ssh`           |
-| `ssh.keys.update`      | `secrets:ssh`           |
-| `ssh.keys.export`      | `secrets:ssh`           |
-| `ssh.keys.delete`      | `secrets:ssh`           |
+| Operation                                                                                                    | Required app capability |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| `system.metrics`                                                                                             | `system:metrics.read`   |
+| `system.info`                                                                                                | `system:metrics.read`   |
+| `system.sockets`                                                                                             | `system:sockets.read`   |
+| `system.network`                                                                                             | `system:network.read`   |
+| `system.storage`                                                                                             | `system:metrics.read`   |
+| `system.services`                                                                                            | `system:services.read`  |
+| `logs.query`                                                                                                 | `logs:read`             |
+| `disk.utility.inspect`                                                                                       | `system:metrics.read`   |
+| `disk.utility.plan`, `disk.utility.preview`, `disk.utility.start`, `disk.utility.job`, `disk.utility.cancel` | `storage:disks.manage`  |
+| `disk.usage`                                                                                                 | `storage:usage.read`    |
+| `integration.list`                                                                                           | `integration:*`         |
+| `integration.data`                                                                                           | `integration:*`         |
+| `net.http`                                                                                                   | `network:outbound`      |
+| `net.dns`                                                                                                    | `network:outbound`      |
+| `net.tls`                                                                                                    | `network:outbound`      |
+| `net.monitors.list`                                                                                          | `network:outbound`      |
+| `net.monitors.history`                                                                                       | `network:outbound`      |
+| `net.monitors.save`                                                                                          | `network:outbound`      |
+| `net.monitors.delete`                                                                                        | `network:outbound`      |
+| `net.monitors.check`                                                                                         | `network:outbound`      |
+| `db.connections`                                                                                             | `database:connect`      |
+| `db.test`                                                                                                    | `database:connect`      |
+| `db.tables`                                                                                                  | `database:connect`      |
+| `db.query`                                                                                                   | `database:connect`      |
+| `ssh.keys.list`                                                                                              | `secrets:ssh`           |
+| `ssh.keys.generate`                                                                                          | `secrets:ssh`           |
+| `ssh.keys.import`                                                                                            | `secrets:ssh`           |
+| `ssh.keys.update`                                                                                            | `secrets:ssh`           |
+| `ssh.keys.export`                                                                                            | `secrets:ssh`           |
+| `ssh.keys.delete`                                                                                            | `secrets:ssh`           |
 
 System data exposes `source` / capability status where the host cannot provide a measurement.
 Distinguish actual host values, explicitly simulated development values and unavailable data in
@@ -491,3 +493,17 @@ Run `everyos-app validate`, the app's tests and a real installation through the 
 Mocks prove app behavior against their configured responses, not production authorization or
 sandbox security. [Testing](testing.md), [CLI](cli.md), [manifest](manifest.md) and
 [publishing](publishing.md) describe the complete development/distribution workflow.
+
+### Disk Utility (SDK 1.1)
+
+`disk.utility.inspect({ targetId? })` reads real agent inventory, dynamic actions, installed
+dependencies and optional SMART data. Apps without `storage:disks.manage` receive no jobs, images
+or modification actions. `disk.utility.plan(request)` prepares a five-minute, single-use plan
+bound to the user and session. `disk.utility.start({ id })` invokes EveryOS native dialogs: exact
+target entry followed by explicit consent. The app cannot supply or prefill consent. The agent
+revalidates identity, mounts, protection, geometry, sources and dependencies before starting.
+
+Poll `disk.utility.job({ id })` for real progress, bounded tool diagnostics and terminal status;
+`disk.utility.cancel({ id })` cancels only owned jobs whose current stage is cancellable.
+Irreversible writes can leave `partial: true` on failure or cancellation. Hardware sanitize is
+never cancellable. See [Disk Utility](../disk-utility.md) for the support matrix and recovery.
