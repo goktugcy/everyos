@@ -1,6 +1,6 @@
 {
   "name": "@everyos-official/notes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "EveryOS Notes: Markdown notes with folders, tags, pins, search, history and a quick-note widget.",
   "type": "module",

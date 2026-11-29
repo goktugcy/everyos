@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.dns",
   "name": "DNS Lookup",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "DNS records, response timing, custom resolvers, saved history and zone-file copying.",
   "entry": "index.html",
   "icon": "icon.svg",

@@ -67,7 +67,16 @@ export class TerminalConnection {
     clearTimeout(this.#deadline);
     this.#probe?.abort();
     if (end && this.#id) this.#terminate(this.#id);
-    this.#socket?.close(end ? 4000 : 1000);
+    const socket = this.#socket;
+    if (end && socket?.readyState === WebSocket.CONNECTING) {
+      // Aborting an upgrade loses the close code before the server knows which shell to end.
+      this.#deadline = setTimeout(() => socket.close(4000), 8_000);
+      socket.onopen = () => {
+        clearTimeout(this.#deadline);
+        socket.onopen = null;
+        socket.close(4000);
+      };
+    } else socket?.close(end ? 4000 : 1000);
   }
 
   end(): Promise<void> {
@@ -135,9 +144,15 @@ export class TerminalConnection {
       }
     };
     socket.onclose = (event) => {
+      socket.onopen = null;
       socket.onmessage = null;
       socket.onclose = null;
-      if (socket !== this.#socket || this.#disposed || this.#ended) return;
+      if (socket !== this.#socket) return;
+      if (this.#disposed) {
+        clearTimeout(this.#deadline);
+        return;
+      }
+      if (this.#ended) return;
       clearTimeout(this.#timer);
       this.#socket = null;
       this.#ready = false;

@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.pomodoro",
   "name": "Pomodoro",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A focus timer with short and long breaks, session history, daily statistics, notifications and a desktop widget.",
   "entry": "index.html",
   "icon": "icon.svg",

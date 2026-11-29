@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.logs",
   "name": "Log Viewer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Authorized journal search, severity and time filters, bounded live updates, saved filters and JSON export.",
   "entry": "index.html",
   "icon": "icon.svg",

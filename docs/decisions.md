@@ -1268,3 +1268,15 @@ clean NTFS, repair to conservative supported engines, benchmarks read-only, and 
 single-namespace NVMe block sanitize with persistent recovery quarantine. Never clear RO, force
 unsafe repair, invent progress, or resume a partially destructive job after restart. See
 [Disk Utility](disk-utility.md) for limits, evidence and unmeasured hardware qualification.
+
+## SDK distribution alignment and immutable compatibility builds (2026-11-29)
+
+The standalone SDK is a lockstep distribution: all five archives, template artifact URLs and
+bridge/host metadata use the same SDK version. Check this before emitting declarations or
+archives, and test the actual workspace manifests so a partial version bump fails immediately.
+
+SDK module-graph changes can alter esbuild's minified symbol assignments in every official app
+even when a particular app's behavior is unchanged. Compare candidate hashes with the signed
+published index before release. Give changed rebuilds patch versions instead of overwriting
+published versions or relaxing the immutable-artifact guard. Disk Utility 1.1.0 explicitly requires
+EveryOS 0.1.57 because its privileged-agent operations need the new host implementation.

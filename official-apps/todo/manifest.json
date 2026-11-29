@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.todo",
   "name": "To-Do",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Tasks with projects, priorities, due dates, repeats, tags, subtasks, reminders, progress and a widget.",
   "entry": "index.html",
   "icon": "icon.svg",

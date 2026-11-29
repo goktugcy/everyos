@@ -251,6 +251,26 @@ describe("terminal sessions", () => {
     }
   });
 
+  it("does not retain an unannounced shell after an abnormal opening disconnect", async () => {
+    const { ctx, terminals, admin } = await service({ graceMs: 2_000 });
+    ctx.agent.streamHandlers.set("terminal.open", async function* (_params, signal) {
+      await new Promise<void>((resolve) =>
+        signal.addEventListener("abort", () => resolve(), { once: true }),
+      );
+      if (!signal.aborted) yield { type: "started", user: "pi", shell: "/bin/bash" };
+    });
+    const socket = new FakeSocket();
+    await terminals.connect(socket as never, admin, { cols: 80, rows: 24 });
+    try {
+      expect(socket.messages()).toEqual([]);
+      socket.close(1006, "opening connection lost");
+      expect(terminals.sessions()).toEqual([]);
+      expect(ctx.agent.calls.some((call) => call.op === "terminal.close")).toBe(true);
+    } finally {
+      terminals.stop();
+    }
+  });
+
   it("relays input and output, resizes, and ends with the shell", async () => {
     const { ctx, terminals, admin } = await service();
     const socket = new FakeSocket();

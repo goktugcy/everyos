@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.video",
   "name": "Video Player",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Open EveryOS video files with native controls, full screen, subtitles, named playlists and resume positions.",
   "entry": "index.html",
   "icon": "icon.svg",

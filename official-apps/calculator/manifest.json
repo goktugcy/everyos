@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.calculator",
   "name": "Calculator",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Standard and scientific calculator with exact decimals, history, memory and unit conversion.",
   "entry": "index.html",
   "icon": "icon.svg",

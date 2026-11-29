@@ -4,6 +4,7 @@ import { TerminalConnection } from "./connection.ts";
 
 const id = "8b2fd8b1-62ef-4ad4-a1cd-8d430e0d055f";
 class Socket {
+  static CONNECTING = 0;
   static OPEN = 1;
   static instances: Socket[] = [];
   url: string;
@@ -11,6 +12,7 @@ class Socket {
   binaryType = "";
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onclose: ((event: { code: number }) => void) | null = null;
+  onopen: (() => void) | null = null;
   send = vi.fn();
   close = vi.fn();
   constructor(url: string) {
@@ -180,6 +182,33 @@ it("deletes a late ready session when the window closed during attachment", () =
     `/api/terminal/sessions/${id}`,
     expect.objectContaining({ method: "DELETE", keepalive: true }),
   );
+});
+
+it("sends an explicit end after an opening upgrade instead of aborting its handshake", () => {
+  const { connection, socket, ready } = setup();
+  socket.readyState = Socket.CONNECTING;
+  connection.dispose(true);
+  expect(socket.close).not.toHaveBeenCalled();
+  socket.readyState = Socket.OPEN;
+  socket.onopen?.();
+  expect(socket.close).toHaveBeenCalledWith(4000);
+  ready();
+  expect(request).toHaveBeenCalledWith(
+    `/api/terminal/sessions/${id}`,
+    expect.objectContaining({ method: "DELETE" }),
+  );
+  socket.drop(4000);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("bounds a disposed upgrade that never opens and clears the deadline on failure", async () => {
+  const { connection, socket } = setup();
+  socket.readyState = Socket.CONNECTING;
+  connection.dispose(true);
+  socket.drop(1006);
+  await vi.advanceTimersByTimeAsync(8_000);
+  expect(socket.close).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it("ends retries before grace expiry and cannot retry a permission denial", async () => {

@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.ports",
   "name": "Port Inspector",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Read-only host listening sockets with protocol, bind addresses, process visibility, filters and CSV export.",
   "entry": "index.html",
   "icon": "icon.svg",

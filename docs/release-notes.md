@@ -1,3 +1,29 @@
+EveryOS 0.1.57 adds protected disk maintenance through the official Disk Utility app.
+
+- Storage lists read-only and write-protected devices, detects external mount/remount changes and
+  keeps device capacity visible when filesystem metadata is inaccessible. Disk metadata is read
+  by the privileged agent; unmeasured usage stays unknown.
+- Disk Utility 1.1.0 adds physical disk and partition graphics, EXT4/exFAT/FAT32/NTFS/XFS/Btrfs
+  formatting, GPT/MBR partition management, supported offline resizing, managed mounts, checks
+  and conservative repairs, SMART, read-only benchmarks, cloning and raw images. Supported
+  single-namespace NVMe devices can expose confirmed hardware block sanitize.
+- Operations follow real device, operating-system and dependency capabilities. System, active
+  storage and Docker dependencies remain protected; device write protection is never cleared.
+  Native target entry, explicit consent, sudo authorization, exclusive access, live jobs and audit
+  evidence guard maintenance. Interrupted writes are marked partial and never silently resumed.
+- The new elevated storage:disks.manage app permission needs administrator approval. Existing app
+  installations retain their granted permissions until an administrator explicitly approves it.
+- Closing Terminal during its initial connection now ends the opening shell explicitly. A shell
+  whose ID was never announced is not retained as an unreachable detached session.
+- Rebuilt official applications receive patch versions because the shared SDK module changes
+  their bundled bytes. Previously published package versions and signatures remain immutable.
+- All five standalone SDK packages are aligned at 1.1.0. SDK packaging rejects mixed versions
+  before producing archives, preventing the CI verification failure from the partial version bump.
+
+Disk Utility requires this host update for its new privileged-agent operations. Native maintenance
+is available on supported ARM64/AMD64 Linux installations; development mode does not mutate disks.
+See docs/disk-utility.md for the operation matrix, recovery behavior and qualification limits.
+
 EveryOS 0.1.56 fixes shared-folder setup and adds permanent Quick Share link deletion.
 
 - Creating an NFS or SMB shared folder now sends only the approved folder fields to the Linux

@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.ssl",
   "name": "SSL Inspector",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "TLS certificate identity, chain verification, validity warnings and saved approved endpoints.",
   "entry": "index.html",
   "icon": "icon.svg",

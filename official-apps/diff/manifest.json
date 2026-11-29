@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.diff",
   "name": "Diff Viewer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Compare two texts or files side by side or inline, with syntax highlighting, whitespace-insensitive comparison, change navigation and patch export.",
   "entry": "index.html",
   "icon": "icon.svg",

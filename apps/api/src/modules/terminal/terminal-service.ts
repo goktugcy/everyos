@@ -272,7 +272,8 @@ export class TerminalService {
       if (session.socket !== socket) return;
       session.socket = null;
       if (session.ended) return;
-      if (code === TERMINAL_CLOSE.ended) {
+      // An unannounced session has no browser-held ID and cannot be resumed after disconnect.
+      if (code === TERMINAL_CLOSE.ended || !session.ready) {
         this.#end(session, "closed", null);
         return;
       }

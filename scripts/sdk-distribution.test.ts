@@ -1,11 +1,14 @@
+import { SDK_VERSION } from "../packages/app-sdk/src/protocol.ts";
+import { APP_SDK_VERSION } from "../packages/app-manifest/src/version.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createHash, sign } from "node:crypto";
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generatePublisherKeys } from "../packages/app-package/src/index.ts";
 import {
   SDK_PACKAGES,
+  buildSdkDistribution,
   signSdkDistribution,
   verifySdkDistribution,
   type SdkReport,
@@ -43,6 +46,31 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 describe("Standalone SDK artifact integrity", () => {
+  it("keeps every workspace SDK package aligned with the host and template version", async () => {
+    const versions = await Promise.all(
+      SDK_PACKAGES.map(async (pkg) => {
+        const metadata = JSON.parse(
+          await readFile(new URL(`../packages/${pkg.slug}/package.json`, import.meta.url), "utf8"),
+        ) as { version: string };
+        return metadata.version;
+      }),
+    );
+    expect(new Set([...versions, SDK_VERSION, APP_SDK_VERSION])).toEqual(new Set([SDK_VERSION]));
+  });
+  it("rejects mixed workspace SDK versions before emitting declarations or archives", async () => {
+    for (const [index, pkg] of SDK_PACKAGES.entries()) {
+      const root = join(dir, "packages", pkg.slug);
+      await mkdir(root, { recursive: true });
+      await writeFile(
+        join(root, "package.json"),
+        JSON.stringify({ name: pkg.slug, version: index === 1 ? "1.0.5" : "1.1.0" }),
+      );
+    }
+    await expect(buildSdkDistribution(dir, join(dir, "dist", "sdk"))).rejects.toThrow(
+      "SDK packages must share version 1.1.0",
+    );
+  });
+
   it("checks all five exact package identities, versions and both digests", async () => {
     expect(await verifySdkDistribution(dir)).toEqual(report);
     await writeFile(join(dir, report.packages[0]!.file), "tampered");

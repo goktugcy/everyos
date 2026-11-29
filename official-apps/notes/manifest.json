@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.notes",
   "name": "Notes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Notes in Markdown with folders, tags, pins, search, history, import and export, and a quick-note widget.",
   "entry": "index.html",
   "icon": "icon.svg",

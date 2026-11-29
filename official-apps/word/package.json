@@ -1,6 +1,6 @@
 {
   "name": "@everyos-official/word",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Read and edit Word documents with EveryOS file integration.",
   "type": "module",

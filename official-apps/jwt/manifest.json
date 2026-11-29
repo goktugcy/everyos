@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.jwt",
   "name": "JWT Inspector",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Decode JSON Web Tokens, read their claims and expiry, check signatures with your own keys, and export redacted claims. Tokens never leave this device.",
   "entry": "index.html",
   "icon": "icon.svg",

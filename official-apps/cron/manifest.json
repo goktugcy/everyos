@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.cron",
   "name": "Cron Builder",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Build and check cron schedules: a visual builder, plain-language descriptions, next runs in any time zone, and systemd and EveryOS forms.",
   "entry": "index.html",
   "icon": "icon.svg",

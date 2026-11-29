@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.sql",
   "name": "SQL Client",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Query approved PostgreSQL and MySQL connections with read-only defaults, table browsing and confirmed writes.",
   "entry": "index.html",
   "icon": "icon.svg",

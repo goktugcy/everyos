@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.color",
   "name": "Color Studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Pick colors in HEX, RGB, HSL and OKLCH, build palettes, harmonies and gradients, check contrast, and preview them in the EveryOS theme.",
   "entry": "index.html",
   "icon": "icon.svg",

@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.httpmonitor",
   "name": "HTTP Monitor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Scheduled HTTP health checks, status expectations, uptime, latency history and CSV export.",
   "entry": "index.html",
   "icon": "icon.svg",

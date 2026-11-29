@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.excel",
   "name": "Spreadsheet Editor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Read and edit Excel workbooks and CSV files with EveryOS file integration.",
   "entry": "index.html",
   "icon": "icon.svg",

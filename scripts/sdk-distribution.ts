@@ -259,15 +259,25 @@ async function archive(dir: string): Promise<Buffer> {
 export async function buildSdkDistribution(root: string, out: string): Promise<SdkReport> {
   if (!isAbsolute(out) || relative(root, out) === "" || !relative(root, out).startsWith("dist/"))
     throw new Error("SDK output must be a subdirectory of dist/");
+  const packages = await Promise.all(
+    SDK_PACKAGES.map((item) => meta(join(root, "packages", item.slug, "package.json"))),
+  );
+  const sdkVersion = safeVersion.parse(packages[0]!.version);
+  for (const pkg of packages) {
+    if (safeVersion.parse(pkg.version) !== sdkVersion)
+      throw new Error(
+        `SDK packages must share version ${sdkVersion}: ${pkg.name} is ${pkg.version}`,
+      );
+  }
   const scratch = await mkdtemp(join(tmpdir(), "everyos-sdk-build-"));
   try {
     const declarations = join(scratch, "declarations");
     await emitDeclarations(root, declarations);
     await mkdir(out, { recursive: true });
     const result: SdkReport["packages"] = [];
-    for (const item of SDK_PACKAGES) {
+    for (const [index, item] of SDK_PACKAGES.entries()) {
       const source = join(root, "packages", item.slug),
-        pkg = await meta(join(source, "package.json"));
+        pkg = packages[index]!;
       const version = safeVersion.parse(pkg.version);
       const stage = join(scratch, item.slug);
       await mkdir(stage);

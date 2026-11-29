@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.regex",
   "name": "Regex Tester",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Test JavaScript regular expressions live: highlighted matches, groups, flags, replacements and explanations.",
   "entry": "index.html",
   "icon": "icon.svg",

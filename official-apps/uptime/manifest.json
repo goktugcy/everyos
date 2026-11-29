@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.uptime",
   "name": "Uptime",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Host uptime, approved endpoint availability, service state, observed incidents and a desktop health widget.",
   "entry": "index.html",
   "icon": "icon.svg",

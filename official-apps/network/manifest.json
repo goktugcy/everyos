@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.network",
   "name": "Network Tools",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Host network interfaces, address and route summaries, DNS, traffic and approved HTTP diagnostics.",
   "entry": "index.html",
   "icon": "icon.svg",
