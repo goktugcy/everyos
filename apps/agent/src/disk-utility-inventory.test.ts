@@ -17,6 +17,7 @@ const tools = new Map<string, string>(
   ),
 );
 tools.set("systemctl", "/usr/bin/systemctl");
+for (const tool of ["systemd-run", "python3", "umount"]) tools.set(tool, `/usr/bin/${tool}`);
 const raw = () => ({
   blockdevices: [
     {
@@ -97,6 +98,46 @@ describe("disk utility protection and capability discovery", () => {
       writeProtected: false,
       mountpoints: ["/media/external"],
     });
+  });
+  it("offers confirmed preparation for externally mounted volumes, including soft read-only mounts", () => {
+    for (const readOnly of [false, true]) {
+      const result = parseUtilityDevices(
+        raw(),
+        mount("8:1", "/media/external").replace(" rw -", readOnly ? " ro -" : " rw -"),
+      );
+      for (const node of result) node.diskseq = "10";
+      utilityActions(result, tools, true, new Set(["ext4"]));
+      expect(result[0]!.actions).toContain("format");
+      expect(result[1]!.actions).toEqual(expect.arrayContaining(["format", "mount", "unmount"]));
+      expect(result[1]!.actions).not.toContain("partition-resize");
+    }
+  });
+  it("never enables writable mounts or format through device write protection", () => {
+    const input = raw();
+    const result = parseUtilityDevices(
+      { blockdevices: [{ ...input.blockdevices[0], ro: true }] },
+      mount("8:1", "/media/external"),
+    );
+    for (const node of result) node.diskseq = "10";
+    utilityActions(result, tools, true, new Set(["ext4"]));
+    expect(result[1]!.actions).toContain("unmount");
+    expect(result.every((n) => !n.actions.includes("format") && !n.actions.includes("mount"))).toBe(
+      true,
+    );
+  });
+  it("refuses external preparation for nested, bind and overmounted paths", () => {
+    for (const table of [
+      [mount("8:1", "/media/external"), mount("9:1", "/media/external/nested")].join("\n"),
+      mount("8:1", "/media/external").replace(" / /media", " /directory /media"),
+      [mount("8:1", "/media/external"), mount("8:1", "/media/external")].join("\n"),
+    ]) {
+      const result = parseUtilityDevices(raw(), table);
+      for (const node of result) node.diskseq = "10";
+      utilityActions(result, tools, true, new Set(["ext4"]));
+      expect(result[0]!.actions).not.toContain("format");
+      expect(result[1]!.actions).not.toContain("unmount");
+      expect(result[1]!.actions).not.toContain("mount");
+    }
   });
   it("matches Btrfs mount sources when mountinfo uses an anonymous major number", () => {
     const result = parseUtilityDevices(

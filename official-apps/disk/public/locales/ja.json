@@ -89,6 +89,7 @@
       "ambiguous-uuid": "Another disk has the same file system UUID. Mount operations are disabled to avoid mounting the wrong disk."
     },
     "reasons": {
+      "mount-recovery-required": "New disk operations wait until the previous unmount worker is confirmed stopped. Check the agent and systemd state.",
       "linux-required": "Disk management is available on Linux.",
       "root-required": "Disk management requires the privileged agent.",
       "development-mode": "Disk modifications are disabled in development mode.",
@@ -102,6 +103,11 @@
     "permission": "An administrator must grant storage:disks.manage to this app. Operations also require a linked Linux account with sudo authorization.",
     "readOnly": "読み取り専用",
     "writeProtected": "書き込み保護",
+    "writeProtectedHint": "Device write protection is never cleared by software. Check the physical lock on the drive, adapter or card reader, and the device's health.",
+    "mountWritable": "書き込み可能でマウント",
+    "unmountExternal": "外部ボリュームを解除",
+    "formatMounted": "These mounts on the physical disk will be unmounted before formatting: {{mounts}}. Close open files; busy mounts are never forced.",
+    "writableHint": "The disk is safely unmounted and mounted in the EveryOS directory for your linked Linux account. Hardware protection and existing Unix file ownership remain unchanged. Filesystem write restrictions cause an error.",
     "protected": "保護されたディスク",
     "busy": "使用中",
     "free": "空き領域",
@@ -193,6 +199,10 @@
       "install": "依存パッケージをインストール"
     },
     "warnings": {
+      "unmount-family": "フォーマット前に、この物理ディスクの全ボリュームを解除します。ファイルやアプリを閉じてください。使用中のボリュームを強制解除しません。",
+      "read-write-mount": "安全に解除してから書き込み可能なマウントを要求します。ハードウェア保護、ファイルシステムの安全確認、Unixの所有権は変更しません。",
+      "mount-location-changes": "連携したLinuxアカウント用にEveryOSのディスクディレクトリへマウントします。以前のパスは使われません。外部のfstabやサービス設定は変更しません。",
+      "external-unmount": "外部ボリュームを通常の方法で解除します。開いているファイルがあると停止します。外部の永続設定は削除しません。",
       "data-loss": "対象のデータが変更または消去されます。",
       "backup-required": "必要なデータをバックアップしてください。",
       "interruption-may-damage": "中断すると対象が使用できなくなる場合があります。",
@@ -204,6 +214,12 @@
       "image-vault-root-owned": "イメージはroot所有の保管領域に保存されます。"
     },
     "error": {
+      "DISK_MOUNT_WORKER_PENDING": "The unmount worker could not be confirmed stopped. Disk operations are held for safety; check systemd and agent state.",
+      "DISK_READ_ONLY": "The filesystem remained read-only. Check disk health and filesystem errors; protection is never forced off.",
+      "DISK_MOUNT_FAILED": "The disk could not be mounted. Check filesystem and driver support, disk health and agent access.",
+      "DISK_MOUNT_CHANGED": "The disk's mounts or protection changed. The operation stopped; review the target again.",
+      "DISK_MOUNT_UNSUPPORTED": "This mount cannot be safely unmounted. Ask the system administrator to check nested, bind or subvolume mounts.",
+      "DISK_UNMOUNT_BUSY": "The disk could not be unmounted. Close open files and applications using it, then retry. Some mounts may already be unmounted; formatting did not start.",
       "DISK_ISOLATION_FAILED": "Exclusive disk isolation failed. Check whether another application is using the disk.",
       "DISK_ISOLATION_UNSAFE": "The disk's safe operation identity could not be verified.",
       "DISK_IO_ERROR": "The disk reported an I/O error. Check its connection and health.",

@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "dev.everyos.disk",
   "name": "Disk Utility",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Privileged, capability-aware physical disk and partition management, filesystem tools, SMART, images and read-only benchmarks.",
   "entry": "index.html",
   "icon": "icon.svg",
@@ -29,7 +29,7 @@
     "path": "locales"
   },
   "sdk": "^1.1.0",
-  "minEveryOS": "0.1.57",
+  "minEveryOS": "0.1.58",
   "publisher": {
     "id": "dev.everyos",
     "name": "EveryOS"

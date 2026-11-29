@@ -89,6 +89,7 @@
       "ambiguous-uuid": "Başka bir disk aynı dosya sistemi kimliğini kullanıyor. Yanlış diski bağlamamak için mount işlemleri kapalı."
     },
     "reasons": {
+      "mount-recovery-required": "Önceki disk ayırma işleminin durduğu doğrulanana kadar yeni disk işlemleri bekletiliyor. Agent ve systemd durumunu kontrol et.",
       "linux-required": "Disk yönetimi Linux üzerinde kullanılabilir.",
       "root-required": "Disk yönetimi için ayrıcalıklı agent gerekir.",
       "development-mode": "Disk değiştirme işlemleri geliştirme kipinde kapalıdır.",
@@ -102,6 +103,11 @@
     "permission": "Disk değiştirmek için yöneticinin storage:disks.manage yetkisini bu uygulamaya vermesi gerekir. İşlemler ayrıca bağlı Linux hesabı ve sudo yetkilendirmesi ister.",
     "readOnly": "Salt okunur",
     "writeProtected": "Yazma korumalı",
+    "writeProtectedHint": "Cihaz düzeyindeki yazma koruması yazılımla kaldırılmaz. Diskin, adaptörün veya kart okuyucunun fiziksel kilidini ve cihaz sağlığını kontrol et.",
+    "mountWritable": "Yazılabilir olarak bağla",
+    "unmountExternal": "Harici bağı ayır",
+    "formatMounted": "Biçimlendirmeden önce bu fiziksel diskin bağları ayrılacak: {{mounts}}. Açık dosyaları kapat; kullanımda olan bağlar zorla ayrılmaz.",
+    "writableHint": "Disk güvenle ayrılıp Linux hesabınla EveryOS dizinine yeniden bağlanır. Donanım koruması ve mevcut Unix dosya sahiplikleri değiştirilmez. Dosya sistemi yazmaya izin vermezse işlem hata verir.",
     "protected": "Korunan disk",
     "busy": "Kullanımda",
     "free": "Boş alan",
@@ -193,6 +199,10 @@
       "install": "Bağımlılık kur"
     },
     "warnings": {
+      "unmount-family": "Bu fiziksel diskteki tüm bağlı bölümler biçimlendirmeden önce ayrılır. Açık dosyaları ve bu diski kullanan uygulamaları kapat. Kullanımdaki bağlar zorla ayrılmaz.",
+      "read-write-mount": "Mevcut bağ güvenle ayrılır ve yazılabilir bağlama istenir. Donanım koruması, dosya sistemi güvenlik kontrolleri ve mevcut Unix dosya sahiplikleri değiştirilmez.",
+      "mount-location-changes": "Disk, bağlı Linux hesabınla EveryOS'un disk dizinine bağlanır; önceki harici bağ yolu kullanılmaz. Harici fstab ve servis ayarları değiştirilmez.",
+      "external-unmount": "Harici bağ normal biçimde ayrılır. Kullanılan dosyalar varsa işlem durur; kalıcı harici bağ ayarları silinmez.",
       "data-loss": "Hedefteki veriler değişir veya silinir.",
       "backup-required": "Gerekli verilerin yedeğini al.",
       "interruption-may-damage": "Kesinti hedefi kullanılamaz hale getirebilir.",
@@ -204,6 +214,12 @@
       "image-vault-root-owned": "İmaj root kullanıcısına ait kasada saklanır."
     },
     "error": {
+      "DISK_MOUNT_WORKER_PENDING": "Disk ayırma işleminin durduğu doğrulanamadı. İşlemler güvenlik için bekletiliyor; systemd/agent durumunu kontrol et.",
+      "DISK_READ_ONLY": "Dosya sistemi salt okunur kaldı. Disk sağlığını ve dosya sistemi hatalarını kontrol et; koruma zorla kaldırılmaz.",
+      "DISK_MOUNT_FAILED": "Disk bağlanamadı. Dosya sistemi ve sürücü desteğini, disk sağlığını ve agent erişimini kontrol et.",
+      "DISK_MOUNT_CHANGED": "Diskin bağları veya koruma durumu değişti. İşlem durduruldu; hedefi yeniden gözden geçir.",
+      "DISK_MOUNT_UNSUPPORTED": "Bu bağ güvenle ayrılamıyor. İç içe bağları ve bind/subvolume bağlarını sistem yöneticisiyle kontrol et.",
+      "DISK_UNMOUNT_BUSY": "Disk ayrılamadı. Açık dosyaları ve diski kullanan uygulamaları kapatıp yeniden dene. Bazı bağlar ayrılmış olabilir; biçimlendirme başlamadı.",
       "DISK_ISOLATION_FAILED": "Disk özel erişim için ayrılamadı. Başka bir uygulamanın diski kullanmadığını doğrula.",
       "DISK_ISOLATION_UNSAFE": "Diskin güvenli işlem kimliği doğrulanamadı.",
       "DISK_IO_ERROR": "Disk bir okuma/yazma hatası bildirdi. Bağlantıyı ve disk sağlığını kontrol et.",

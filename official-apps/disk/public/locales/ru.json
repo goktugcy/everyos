@@ -89,6 +89,7 @@
       "ambiguous-uuid": "Another disk has the same file system UUID. Mount operations are disabled to avoid mounting the wrong disk."
     },
     "reasons": {
+      "mount-recovery-required": "New disk operations wait until the previous unmount worker is confirmed stopped. Check the agent and systemd state.",
       "linux-required": "Disk management is available on Linux.",
       "root-required": "Disk management requires the privileged agent.",
       "development-mode": "Disk modifications are disabled in development mode.",
@@ -102,6 +103,11 @@
     "permission": "An administrator must grant storage:disks.manage to this app. Operations also require a linked Linux account with sudo authorization.",
     "readOnly": "Только чтение",
     "writeProtected": "Защита от записи",
+    "writeProtectedHint": "Device write protection is never cleared by software. Check the physical lock on the drive, adapter or card reader, and the device's health.",
+    "mountWritable": "Подключить для записи",
+    "unmountExternal": "Отключить внешний том",
+    "formatMounted": "These mounts on the physical disk will be unmounted before formatting: {{mounts}}. Close open files; busy mounts are never forced.",
+    "writableHint": "The disk is safely unmounted and mounted in the EveryOS directory for your linked Linux account. Hardware protection and existing Unix file ownership remain unchanged. Filesystem write restrictions cause an error.",
     "protected": "Защищённый диск",
     "busy": "Используется",
     "free": "Свободное место",
@@ -193,6 +199,10 @@
       "install": "Установить зависимость"
     },
     "warnings": {
+      "unmount-family": "Перед форматированием отключаются все тома этого физического диска. Закройте файлы и приложения. Используемые тома не отключаются принудительно.",
+      "read-write-mount": "Том безопасно отключается, затем запрашивается подключение для записи. Аппаратная защита, проверки файловой системы и владельцы Unix не изменяются.",
+      "mount-location-changes": "Диск подключается в каталог EveryOS для связанной учётной записи Linux. Прежний путь не сохраняется; внешние настройки fstab и служб не изменяются.",
+      "external-unmount": "Внешний том отключается обычным способом. Открытые файлы останавливают операцию; постоянные внешние настройки сохраняются.",
       "data-loss": "Данные цели будут изменены или удалены.",
       "backup-required": "Создайте резервную копию нужных данных.",
       "interruption-may-damage": "Прерывание может сделать цель непригодной для использования.",
@@ -204,6 +214,12 @@
       "image-vault-root-owned": "Образ сохраняется в хранилище, принадлежащем root."
     },
     "error": {
+      "DISK_MOUNT_WORKER_PENDING": "The unmount worker could not be confirmed stopped. Disk operations are held for safety; check systemd and agent state.",
+      "DISK_READ_ONLY": "The filesystem remained read-only. Check disk health and filesystem errors; protection is never forced off.",
+      "DISK_MOUNT_FAILED": "The disk could not be mounted. Check filesystem and driver support, disk health and agent access.",
+      "DISK_MOUNT_CHANGED": "The disk's mounts or protection changed. The operation stopped; review the target again.",
+      "DISK_MOUNT_UNSUPPORTED": "This mount cannot be safely unmounted. Ask the system administrator to check nested, bind or subvolume mounts.",
+      "DISK_UNMOUNT_BUSY": "The disk could not be unmounted. Close open files and applications using it, then retry. Some mounts may already be unmounted; formatting did not start.",
       "DISK_ISOLATION_FAILED": "Exclusive disk isolation failed. Check whether another application is using the disk.",
       "DISK_ISOLATION_UNSAFE": "The disk's safe operation identity could not be verified.",
       "DISK_IO_ERROR": "The disk reported an I/O error. Check its connection and health.",

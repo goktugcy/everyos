@@ -1,6 +1,6 @@
 {
   "name": "@everyos-official/disk",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "EveryOS Disk Utility.",
   "type": "module",

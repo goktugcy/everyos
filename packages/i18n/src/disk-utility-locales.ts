@@ -3,6 +3,8 @@ import { diskUtilityEn as en } from "./disk-utility.ts";
 // Keep every key available while localizing the primary controls and safety-critical consent.
 export const diskUtilityDe = {
   ...en,
+  mountWritable: "Schreibbar einbinden",
+  unmountExternal: "Externes Volume aushängen",
   title: "Festplattendienstprogramm",
   devices: "Physische Laufwerke",
   refresh: "Aktualisieren",
@@ -67,6 +69,15 @@ export const diskUtilityDe = {
     install: "Abhängigkeit installieren",
   },
   warnings: {
+    ...en.warnings,
+    "unmount-family":
+      "Vor dem Formatieren werden alle Volumes dieses physischen Laufwerks ausgehängt. Schließe offene Dateien und Programme. Verwendete Volumes werden nicht zwangsweise ausgehängt.",
+    "read-write-mount":
+      "Das Volume wird sicher ausgehängt und schreibbar eingebunden. Hardware-Schutz, Dateisystemprüfungen und vorhandene Unix-Eigentümer bleiben unverändert.",
+    "mount-location-changes":
+      "Das Laufwerk wird für dein verknüpftes Linux-Konto im EveryOS-Laufwerksverzeichnis eingebunden. Der bisherige Pfad sowie externe fstab- und Diensteinstellungen werden nicht übernommen oder geändert.",
+    "external-unmount":
+      "Das externe Volume wird normal ausgehängt. Offene Dateien stoppen den Vorgang; dauerhafte externe Einstellungen bleiben erhalten.",
     "data-loss": "Zieldaten werden verändert oder gelöscht.",
     "backup-required": "Sichere die benötigten Daten.",
     "interruption-may-damage": "Eine Unterbrechung kann das Ziel unbrauchbar machen.",
@@ -80,6 +91,8 @@ export const diskUtilityDe = {
 };
 export const diskUtilityEs = {
   ...en,
+  mountWritable: "Montar con escritura",
+  unmountExternal: "Desmontar volumen externo",
   title: "Utilidad de Discos",
   devices: "Discos físicos",
   refresh: "Actualizar",
@@ -144,6 +157,15 @@ export const diskUtilityEs = {
     install: "Instalar dependencia",
   },
   warnings: {
+    ...en.warnings,
+    "unmount-family":
+      "Antes de formatear se desmontan todos los volúmenes de este disco físico. Cierra archivos y aplicaciones. Nunca se fuerza un volumen en uso.",
+    "read-write-mount":
+      "El volumen se desmonta de forma segura y se solicita acceso de escritura. No se cambian la protección del dispositivo, las comprobaciones del sistema de archivos ni los propietarios Unix.",
+    "mount-location-changes":
+      "El disco se monta para tu cuenta Linux vinculada en el directorio de discos de EveryOS. No se conserva la ruta anterior ni se modifican fstab o servicios externos.",
+    "external-unmount":
+      "El volumen externo se desmonta normalmente. Los archivos abiertos detienen la operación; se conservan los ajustes externos permanentes.",
     "data-loss": "Los datos del destino se modificarán o borrarán.",
     "backup-required": "Haz una copia de los datos necesarios.",
     "interruption-may-damage": "Una interrupción puede dejar el destino inutilizable.",
@@ -157,6 +179,8 @@ export const diskUtilityEs = {
 };
 export const diskUtilityFr = {
   ...en,
+  mountWritable: "Monter en écriture",
+  unmountExternal: "Démonter le volume externe",
   title: "Utilitaire de disque",
   devices: "Disques physiques",
   refresh: "Actualiser",
@@ -221,6 +245,15 @@ export const diskUtilityFr = {
     install: "Installer une dépendance",
   },
   warnings: {
+    ...en.warnings,
+    "unmount-family":
+      "Tous les volumes de ce disque physique sont démontés avant le formatage. Fermez les fichiers et applications. Aucun démontage forcé des volumes utilisés.",
+    "read-write-mount":
+      "Le volume est démonté en sécurité, puis un montage en écriture est demandé. La protection matérielle, les contrôles du système de fichiers et les propriétaires Unix restent inchangés.",
+    "mount-location-changes":
+      "Le disque est monté dans le répertoire EveryOS pour votre compte Linux lié. Le chemin précédent est remplacé ; fstab et les services externes restent inchangés.",
+    "external-unmount":
+      "Le volume externe est démonté normalement. Les fichiers ouverts arrêtent l’opération ; les paramètres externes permanents sont conservés.",
     "data-loss": "Les données de la cible seront modifiées ou effacées.",
     "backup-required": "Sauvegardez les données nécessaires.",
     "interruption-may-damage": "Une interruption peut rendre la cible inutilisable.",
@@ -234,6 +267,8 @@ export const diskUtilityFr = {
 };
 export const diskUtilityIt = {
   ...en,
+  mountWritable: "Monta in scrittura",
+  unmountExternal: "Smonta volume esterno",
   title: "Utility Disco",
   devices: "Dischi fisici",
   refresh: "Aggiorna",
@@ -298,6 +333,15 @@ export const diskUtilityIt = {
     install: "Installa dipendenza",
   },
   warnings: {
+    ...en.warnings,
+    "unmount-family":
+      "Prima della formattazione vengono smontati tutti i volumi di questo disco fisico. Chiudi file e applicazioni. I volumi in uso non vengono smontati forzatamente.",
+    "read-write-mount":
+      "Il volume viene smontato in sicurezza e montato richiedendo la scrittura. Protezione hardware, controlli del file system e proprietari Unix rimangono invariati.",
+    "mount-location-changes":
+      "Il disco viene montato nella directory EveryOS per il tuo account Linux collegato. Il percorso precedente cambia; fstab e servizi esterni non vengono modificati.",
+    "external-unmount":
+      "Il volume esterno viene smontato normalmente. I file aperti fermano l’operazione; le impostazioni esterne permanenti vengono conservate.",
     "data-loss": "I dati di destinazione verranno modificati o cancellati.",
     "backup-required": "Esegui il backup dei dati necessari.",
     "interruption-may-damage": "Un’interruzione può rendere inutilizzabile la destinazione.",
@@ -311,6 +355,8 @@ export const diskUtilityIt = {
 };
 export const diskUtilityJa = {
   ...en,
+  mountWritable: "書き込み可能でマウント",
+  unmountExternal: "外部ボリュームを解除",
   title: "ディスクユーティリティ",
   devices: "物理ディスク",
   refresh: "更新",
@@ -375,6 +421,15 @@ export const diskUtilityJa = {
     install: "依存パッケージをインストール",
   },
   warnings: {
+    ...en.warnings,
+    "unmount-family":
+      "フォーマット前に、この物理ディスクの全ボリュームを解除します。ファイルやアプリを閉じてください。使用中のボリュームを強制解除しません。",
+    "read-write-mount":
+      "安全に解除してから書き込み可能なマウントを要求します。ハードウェア保護、ファイルシステムの安全確認、Unixの所有権は変更しません。",
+    "mount-location-changes":
+      "連携したLinuxアカウント用にEveryOSのディスクディレクトリへマウントします。以前のパスは使われません。外部のfstabやサービス設定は変更しません。",
+    "external-unmount":
+      "外部ボリュームを通常の方法で解除します。開いているファイルがあると停止します。外部の永続設定は削除しません。",
     "data-loss": "対象のデータが変更または消去されます。",
     "backup-required": "必要なデータをバックアップしてください。",
     "interruption-may-damage": "中断すると対象が使用できなくなる場合があります。",
@@ -388,6 +443,8 @@ export const diskUtilityJa = {
 };
 export const diskUtilityKo = {
   ...en,
+  mountWritable: "쓰기 가능으로 마운트",
+  unmountExternal: "외부 볼륨 마운트 해제",
   title: "디스크 유틸리티",
   devices: "물리 디스크",
   refresh: "새로 고침",
@@ -452,6 +509,15 @@ export const diskUtilityKo = {
     install: "의존성 설치",
   },
   warnings: {
+    ...en.warnings,
+    "unmount-family":
+      "포맷 전에 이 물리 디스크의 모든 볼륨을 해제합니다. 파일과 앱을 닫으세요. 사용 중인 볼륨은 강제로 해제하지 않습니다.",
+    "read-write-mount":
+      "안전하게 해제한 뒤 쓰기 가능한 마운트를 요청합니다. 하드웨어 보호, 파일 시스템 안전 검사 및 기존 Unix 소유권은 변경하지 않습니다.",
+    "mount-location-changes":
+      "연결된 Linux 계정으로 EveryOS 디스크 디렉터리에 마운트합니다. 이전 외부 경로는 유지되지 않습니다. 외부 fstab 및 서비스 설정은 변경하지 않습니다.",
+    "external-unmount":
+      "외부 볼륨을 정상적으로 해제합니다. 열린 파일이 있으면 중지하며 외부 영구 설정은 삭제하지 않습니다.",
     "data-loss": "대상 데이터가 변경되거나 삭제됩니다.",
     "backup-required": "필요한 데이터를 백업하세요.",
     "interruption-may-damage": "중단하면 대상을 사용할 수 없게 될 수 있습니다.",
@@ -465,6 +531,8 @@ export const diskUtilityKo = {
 };
 export const diskUtilityRu = {
   ...en,
+  mountWritable: "Подключить для записи",
+  unmountExternal: "Отключить внешний том",
   title: "Дисковая утилита",
   devices: "Физические диски",
   refresh: "Обновить",
@@ -529,6 +597,15 @@ export const diskUtilityRu = {
     install: "Установить зависимость",
   },
   warnings: {
+    ...en.warnings,
+    "unmount-family":
+      "Перед форматированием отключаются все тома этого физического диска. Закройте файлы и приложения. Используемые тома не отключаются принудительно.",
+    "read-write-mount":
+      "Том безопасно отключается, затем запрашивается подключение для записи. Аппаратная защита, проверки файловой системы и владельцы Unix не изменяются.",
+    "mount-location-changes":
+      "Диск подключается в каталог EveryOS для связанной учётной записи Linux. Прежний путь не сохраняется; внешние настройки fstab и служб не изменяются.",
+    "external-unmount":
+      "Внешний том отключается обычным способом. Открытые файлы останавливают операцию; постоянные внешние настройки сохраняются.",
     "data-loss": "Данные цели будут изменены или удалены.",
     "backup-required": "Создайте резервную копию нужных данных.",
     "interruption-may-damage": "Прерывание может сделать цель непригодной для использования.",
@@ -542,6 +619,8 @@ export const diskUtilityRu = {
 };
 export const diskUtilityZh = {
   ...en,
+  mountWritable: "以可写方式挂载",
+  unmountExternal: "卸载外部卷",
   title: "磁盘工具",
   devices: "物理磁盘",
   refresh: "刷新",
@@ -604,6 +683,14 @@ export const diskUtilityZh = {
     install: "安装依赖项",
   },
   warnings: {
+    ...en.warnings,
+    "unmount-family":
+      "格式化前将卸载此物理磁盘上的所有卷。请关闭文件和应用。不会强制卸载正在使用的卷。",
+    "read-write-mount":
+      "安全卸载后请求可写挂载。不会更改硬件保护、文件系统安全检查或现有 Unix 所有权。",
+    "mount-location-changes":
+      "磁盘将以关联的 Linux 账户挂载到 EveryOS 磁盘目录。原外部路径不再保留；不会修改外部 fstab 或服务设置。",
+    "external-unmount": "正常卸载外部卷。存在打开的文件时操作会停止；不会删除外部永久挂载设置。",
     "data-loss": "目标数据将被更改或擦除。",
     "backup-required": "请备份所需数据。",
     "interruption-may-damage": "中断可能导致目标无法使用。",

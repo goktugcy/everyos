@@ -1,3 +1,21 @@
+EveryOS 0.1.58 improves external disk maintenance and keeps application windows stable.
+
+- Disk Utility 1.1.1 can prepare externally mounted disks for formatting after native target
+  confirmation. Every volume on the physical disk must unmount safely before formatting begins.
+  Open files, changed mounts, protected storage and unsupported mount layouts stop the operation.
+- External and soft read-only volumes can be mounted writable through the existing account-aware
+  EveryOS mount manager. Hardware/kernel write protection, filesystem checks and Unix ownership
+  remain enforced. External mount configuration and unrelated services are retained.
+- Refreshing the application catalog no longer reloads an unchanged application iframe. Disk
+  selection, operation drafts and visible errors survive background inventory updates.
+- System and user-home mount protections cover additional critical paths. Native ARM64 disposable
+  loop qualification verifies seven external-mount scenarios, including real linked-user writes.
+- Standalone SDK archives advance together to 1.1.1 because their generator embeds the new host
+  release. Changed app bundles receive their own patch versions; published versions stay immutable.
+
+These host and privileged-agent changes require this EveryOS update. Disk Utility never clears
+hardware/device write protection or forces a busy volume to unmount. See docs/disk-utility.md.
+
 EveryOS 0.1.57 adds protected disk maintenance through the official Disk Utility app.
 
 - Storage lists read-only and write-protected devices, detects external mount/remount changes and

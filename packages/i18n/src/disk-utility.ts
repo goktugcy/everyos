@@ -14,6 +14,8 @@ export const diskUtilityTr = {
       "Başka bir disk aynı dosya sistemi kimliğini kullanıyor. Yanlış diski bağlamamak için mount işlemleri kapalı.",
   },
   reasons: {
+    "mount-recovery-required":
+      "Önceki disk ayırma işleminin durduğu doğrulanana kadar yeni disk işlemleri bekletiliyor. Agent ve systemd durumunu kontrol et.",
     "linux-required": "Disk yönetimi Linux üzerinde kullanılabilir.",
     "root-required": "Disk yönetimi için ayrıcalıklı agent gerekir.",
     "development-mode": "Disk değiştirme işlemleri geliştirme kipinde kapalıdır.",
@@ -32,6 +34,14 @@ export const diskUtilityTr = {
     "Disk değiştirmek için yöneticinin storage:disks.manage yetkisini bu uygulamaya vermesi gerekir. İşlemler ayrıca bağlı Linux hesabı ve sudo yetkilendirmesi ister.",
   readOnly: "Salt okunur",
   writeProtected: "Yazma korumalı",
+  writeProtectedHint:
+    "Cihaz düzeyindeki yazma koruması yazılımla kaldırılmaz. Diskin, adaptörün veya kart okuyucunun fiziksel kilidini ve cihaz sağlığını kontrol et.",
+  mountWritable: "Yazılabilir olarak bağla",
+  unmountExternal: "Harici bağı ayır",
+  formatMounted:
+    "Biçimlendirmeden önce bu fiziksel diskin bağları ayrılacak: {{mounts}}. Açık dosyaları kapat; kullanımda olan bağlar zorla ayrılmaz.",
+  writableHint:
+    "Disk güvenle ayrılıp Linux hesabınla EveryOS dizinine yeniden bağlanır. Donanım koruması ve mevcut Unix dosya sahiplikleri değiştirilmez. Dosya sistemi yazmaya izin vermezse işlem hata verir.",
   protected: "Korunan disk",
   busy: "Kullanımda",
   free: "Boş alan",
@@ -128,6 +138,14 @@ export const diskUtilityTr = {
     install: "Bağımlılık kur",
   },
   warnings: {
+    "unmount-family":
+      "Bu fiziksel diskteki tüm bağlı bölümler biçimlendirmeden önce ayrılır. Açık dosyaları ve bu diski kullanan uygulamaları kapat. Kullanımdaki bağlar zorla ayrılmaz.",
+    "read-write-mount":
+      "Mevcut bağ güvenle ayrılır ve yazılabilir bağlama istenir. Donanım koruması, dosya sistemi güvenlik kontrolleri ve mevcut Unix dosya sahiplikleri değiştirilmez.",
+    "mount-location-changes":
+      "Disk, bağlı Linux hesabınla EveryOS'un disk dizinine bağlanır; önceki harici bağ yolu kullanılmaz. Harici fstab ve servis ayarları değiştirilmez.",
+    "external-unmount":
+      "Harici bağ normal biçimde ayrılır. Kullanılan dosyalar varsa işlem durur; kalıcı harici bağ ayarları silinmez.",
     "data-loss": "Hedefteki veriler değişir veya silinir.",
     "backup-required": "Gerekli verilerin yedeğini al.",
     "interruption-may-damage": "Kesinti hedefi kullanılamaz hale getirebilir.",
@@ -140,6 +158,18 @@ export const diskUtilityTr = {
     "image-vault-root-owned": "İmaj root kullanıcısına ait kasada saklanır.",
   },
   error: {
+    DISK_MOUNT_WORKER_PENDING:
+      "Disk ayırma işleminin durduğu doğrulanamadı. İşlemler güvenlik için bekletiliyor; systemd/agent durumunu kontrol et.",
+    DISK_READ_ONLY:
+      "Dosya sistemi salt okunur kaldı. Disk sağlığını ve dosya sistemi hatalarını kontrol et; koruma zorla kaldırılmaz.",
+    DISK_MOUNT_FAILED:
+      "Disk bağlanamadı. Dosya sistemi ve sürücü desteğini, disk sağlığını ve agent erişimini kontrol et.",
+    DISK_MOUNT_CHANGED:
+      "Diskin bağları veya koruma durumu değişti. İşlem durduruldu; hedefi yeniden gözden geçir.",
+    DISK_MOUNT_UNSUPPORTED:
+      "Bu bağ güvenle ayrılamıyor. İç içe bağları ve bind/subvolume bağlarını sistem yöneticisiyle kontrol et.",
+    DISK_UNMOUNT_BUSY:
+      "Disk ayrılamadı. Açık dosyaları ve diski kullanan uygulamaları kapatıp yeniden dene. Bazı bağlar ayrılmış olabilir; biçimlendirme başlamadı.",
     DISK_ISOLATION_FAILED:
       "Disk özel erişim için ayrılamadı. Başka bir uygulamanın diski kullanmadığını doğrula.",
     DISK_ISOLATION_UNSAFE: "Diskin güvenli işlem kimliği doğrulanamadı.",
@@ -207,6 +237,8 @@ export const diskUtilityEn: Strings<typeof diskUtilityTr> = {
       "Another disk has the same file system UUID. Mount operations are disabled to avoid mounting the wrong disk.",
   },
   reasons: {
+    "mount-recovery-required":
+      "New disk operations wait until the previous unmount worker is confirmed stopped. Check the agent and systemd state.",
     "linux-required": "Disk management is available on Linux.",
     "root-required": "Disk management requires the privileged agent.",
     "development-mode": "Disk modifications are disabled in development mode.",
@@ -225,6 +257,14 @@ export const diskUtilityEn: Strings<typeof diskUtilityTr> = {
     "An administrator must grant storage:disks.manage to this app. Operations also require a linked Linux account with sudo authorization.",
   readOnly: "Read Only",
   writeProtected: "Write Protected",
+  writeProtectedHint:
+    "Device write protection is never cleared by software. Check the physical lock on the drive, adapter or card reader, and the device's health.",
+  mountWritable: "Mount writable",
+  unmountExternal: "Unmount external volume",
+  formatMounted:
+    "These mounts on the physical disk will be unmounted before formatting: {{mounts}}. Close open files; busy mounts are never forced.",
+  writableHint:
+    "The disk is safely unmounted and mounted in the EveryOS directory for your linked Linux account. Hardware protection and existing Unix file ownership remain unchanged. Filesystem write restrictions cause an error.",
   protected: "Protected disk",
   busy: "In use",
   free: "Free space",
@@ -322,6 +362,14 @@ export const diskUtilityEn: Strings<typeof diskUtilityTr> = {
     install: "Install dependency",
   },
   warnings: {
+    "unmount-family":
+      "All mounted volumes on this physical disk are unmounted before formatting. Close files and applications using this disk. Busy mounts are never forced.",
+    "read-write-mount":
+      "The current mount is safely unmounted and a writable mount is requested. Hardware protection, filesystem safety checks and existing Unix file ownership remain unchanged.",
+    "mount-location-changes":
+      "The disk is mounted in the EveryOS disk directory for your linked Linux account; the previous external path is not retained. External fstab and service settings are not changed.",
+    "external-unmount":
+      "The external volume is normally unmounted. Open files stop the operation; persistent external mount settings are not removed.",
     "data-loss": "Target data will change or be erased.",
     "backup-required": "Back up the data you need.",
     "interruption-may-damage": "Interruption can leave the target unusable.",
@@ -333,6 +381,18 @@ export const diskUtilityEn: Strings<typeof diskUtilityTr> = {
     "image-vault-root-owned": "The image is stored in the root-owned vault.",
   },
   error: {
+    DISK_MOUNT_WORKER_PENDING:
+      "The unmount worker could not be confirmed stopped. Disk operations are held for safety; check systemd and agent state.",
+    DISK_READ_ONLY:
+      "The filesystem remained read-only. Check disk health and filesystem errors; protection is never forced off.",
+    DISK_MOUNT_FAILED:
+      "The disk could not be mounted. Check filesystem and driver support, disk health and agent access.",
+    DISK_MOUNT_CHANGED:
+      "The disk's mounts or protection changed. The operation stopped; review the target again.",
+    DISK_MOUNT_UNSUPPORTED:
+      "This mount cannot be safely unmounted. Ask the system administrator to check nested, bind or subvolume mounts.",
+    DISK_UNMOUNT_BUSY:
+      "The disk could not be unmounted. Close open files and applications using it, then retry. Some mounts may already be unmounted; formatting did not start.",
     DISK_ISOLATION_FAILED:
       "Exclusive disk isolation failed. Check whether another application is using the disk.",
     DISK_ISOLATION_UNSAFE: "The disk's safe operation identity could not be verified.",

@@ -89,6 +89,7 @@
       "ambiguous-uuid": "Another disk has the same file system UUID. Mount operations are disabled to avoid mounting the wrong disk."
     },
     "reasons": {
+      "mount-recovery-required": "New disk operations wait until the previous unmount worker is confirmed stopped. Check the agent and systemd state.",
       "linux-required": "Disk management is available on Linux.",
       "root-required": "Disk management requires the privileged agent.",
       "development-mode": "Disk modifications are disabled in development mode.",
@@ -102,6 +103,11 @@
     "permission": "An administrator must grant storage:disks.manage to this app. Operations also require a linked Linux account with sudo authorization.",
     "readOnly": "只读",
     "writeProtected": "写保护",
+    "writeProtectedHint": "Device write protection is never cleared by software. Check the physical lock on the drive, adapter or card reader, and the device's health.",
+    "mountWritable": "以可写方式挂载",
+    "unmountExternal": "卸载外部卷",
+    "formatMounted": "These mounts on the physical disk will be unmounted before formatting: {{mounts}}. Close open files; busy mounts are never forced.",
+    "writableHint": "The disk is safely unmounted and mounted in the EveryOS directory for your linked Linux account. Hardware protection and existing Unix file ownership remain unchanged. Filesystem write restrictions cause an error.",
     "protected": "受保护磁盘",
     "busy": "使用中",
     "free": "可用空间",
@@ -193,6 +199,10 @@
       "install": "安装依赖项"
     },
     "warnings": {
+      "unmount-family": "格式化前将卸载此物理磁盘上的所有卷。请关闭文件和应用。不会强制卸载正在使用的卷。",
+      "read-write-mount": "安全卸载后请求可写挂载。不会更改硬件保护、文件系统安全检查或现有 Unix 所有权。",
+      "mount-location-changes": "磁盘将以关联的 Linux 账户挂载到 EveryOS 磁盘目录。原外部路径不再保留；不会修改外部 fstab 或服务设置。",
+      "external-unmount": "正常卸载外部卷。存在打开的文件时操作会停止；不会删除外部永久挂载设置。",
       "data-loss": "目标数据将被更改或擦除。",
       "backup-required": "请备份所需数据。",
       "interruption-may-damage": "中断可能导致目标无法使用。",
@@ -204,6 +214,12 @@
       "image-vault-root-owned": "映像保存在root所有的存储区中。"
     },
     "error": {
+      "DISK_MOUNT_WORKER_PENDING": "The unmount worker could not be confirmed stopped. Disk operations are held for safety; check systemd and agent state.",
+      "DISK_READ_ONLY": "The filesystem remained read-only. Check disk health and filesystem errors; protection is never forced off.",
+      "DISK_MOUNT_FAILED": "The disk could not be mounted. Check filesystem and driver support, disk health and agent access.",
+      "DISK_MOUNT_CHANGED": "The disk's mounts or protection changed. The operation stopped; review the target again.",
+      "DISK_MOUNT_UNSUPPORTED": "This mount cannot be safely unmounted. Ask the system administrator to check nested, bind or subvolume mounts.",
+      "DISK_UNMOUNT_BUSY": "The disk could not be unmounted. Close open files and applications using it, then retry. Some mounts may already be unmounted; formatting did not start.",
       "DISK_ISOLATION_FAILED": "Exclusive disk isolation failed. Check whether another application is using the disk.",
       "DISK_ISOLATION_UNSAFE": "The disk's safe operation identity could not be verified.",
       "DISK_IO_ERROR": "The disk reported an I/O error. Check its connection and health.",

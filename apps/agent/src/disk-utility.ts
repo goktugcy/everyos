@@ -1,4 +1,5 @@
 import { withUtilityAlias, cleanupUtilityAlias } from "./disk-utility-alias.ts";
+import { unmountUtilityVolume, unmountWorkerInactive } from "./disk-utility-mounts.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import {
@@ -95,6 +96,9 @@ export class DiskUtility {
   #busy = false;
   #hardwarePending = false;
   #active: { job: DiskUtilityJob; controller: AbortController } | null = null;
+  #mountWorkerPending() {
+    return [...this.#jobs.values()].some(({ job }) => typeof job.result.mountWorker === "string");
+  }
 
   constructor(options: DiskUtilityOptions) {
     this.#options = options;
@@ -117,9 +121,11 @@ export class DiskUtility {
       )
         fail("DISK_STATE_UNSAFE");
     }
-    for (const name of (await readdir(join(this.#root, "jobs")))
-      .filter((n) => /^[a-f0-9-]{36}\.json$/.test(n))
-      .slice(-64)) {
+    const jobFiles = (await readdir(join(this.#root, "jobs"))).filter((n) =>
+      /^[a-f0-9-]{36}\.json$/.test(n),
+    );
+    if (jobFiles.length > 128) fail("DISK_STATE_UNSAFE");
+    for (const name of jobFiles) {
       const value = JSON.parse(await readFile(join(this.#root, "jobs", name), "utf8")) as StoredJob;
       const job = DiskUtilityJobSchema.parse(value.job);
       if (typeof value.userId !== "string" || value.userId.length > 64) fail("DISK_STATE_UNSAFE");
@@ -270,6 +276,18 @@ export class DiskUtility {
   }
   async inspect(actor: Actor, targetId?: string): Promise<DiskUtilitySnapshot> {
     const { tools, nodes, isolationAvailable } = await this.#inventory();
+    for (const record of this.#jobs.values()) {
+      const unit = record.job.result.mountWorker;
+      if (
+        record.job.state !== "running" &&
+        typeof unit === "string" &&
+        unit.startsWith(`everyos-disk-unmount-${record.job.id}-`) &&
+        (await unmountWorkerInactive(tools, unit))
+      ) {
+        delete record.job.result.mountWorker;
+        await this.#persist(record);
+      }
+    }
     if (targetId) {
       const node = nodes.find((n) => n.id === targetId);
       if (!node) deny("DISK_TARGET_CHANGED");
@@ -281,20 +299,22 @@ export class DiskUtility {
       available: process.platform === "linux" && tools.has("lsblk"),
       reason: this.#hardwarePending
         ? "sanitize-recovery-required"
-        : (this.#reason() ??
-          (nodes.some(
-            (node) =>
-              node.protection.includes("storage-protection-unknown") ||
-              node.protection.includes("docker-protection-unknown"),
-          )
-            ? "storage-protection-unknown"
-            : !isolationAvailable
-              ? "isolation-required"
-              : null)),
+        : this.#mountWorkerPending() && !this.#busy
+          ? "mount-recovery-required"
+          : (this.#reason() ??
+            (nodes.some(
+              (node) =>
+                node.protection.includes("storage-protection-unknown") ||
+                node.protection.includes("docker-protection-unknown"),
+            )
+              ? "storage-protection-unknown"
+              : !isolationAvailable
+                ? "isolation-required"
+                : null)),
       architecture: process.arch,
       devices: nodes.map((n) => ({
         ...utilityView(n),
-        actions: this.#busy || this.#hardwarePending ? [] : n.actions,
+        actions: this.#busy || this.#hardwarePending || this.#mountWorkerPending() ? [] : n.actions,
       })),
       images: await this.#images(),
       dependencies: utilityDependencies(
@@ -323,6 +343,7 @@ export class DiskUtility {
           n.uuid,
           n.table,
           n.mountpoints,
+          n.mounts,
           n.protection,
           n.busy,
           n.readOnly,
@@ -331,7 +352,9 @@ export class DiskUtility {
     );
   }
   async plan(request: DiskUtilityRequest, actor: Actor): Promise<DiskUtilityPlan> {
-    if (!this.#enabled() || this.#hardwarePending) deny("DISK_HOST_UNAVAILABLE");
+    await this.#ready;
+    if (!this.#enabled() || this.#hardwarePending || this.#mountWorkerPending())
+      deny("DISK_HOST_UNAVAILABLE");
     const owner = user(actor);
     if (!owner.sessionId) deny("DISK_USER_REQUIRED");
     const { nodes, tools } = await this.#inventory();
@@ -368,6 +391,16 @@ export class DiskUtility {
           : []),
         ...(request.action === "check" && target?.fsType === "ntfs" ? ["ntfs-limited-check"] : []),
         ...(request.action === "image-create" ? ["image-vault-root-owned"] : []),
+        ...(request.action === "format" &&
+        nodes.some((n) => n.rootKernel === target?.rootKernel && n.mountpoints.length)
+          ? ["unmount-family"]
+          : []),
+        ...(request.action === "mount" &&
+        target?.mountpoints.length &&
+        (!target.managed || (target.readOnly && !target.writeProtected))
+          ? ["read-write-mount", "mount-location-changes"]
+          : []),
+        ...(request.action === "unmount" && !target?.managed ? ["external-unmount"] : []),
       ],
     };
     this.#plans.set(plan.id, {
@@ -543,7 +576,9 @@ export class DiskUtility {
   }
   /** Settings mount/unmount use the same root-agent writer lock as long-running utility jobs. */
   async exclusive<T>(run: () => Promise<T>): Promise<T> {
-    if (this.#busy || this.#hardwarePending) throw new OperationError("busy", "DISK_BUSY");
+    await this.#ready;
+    if (this.#busy || this.#hardwarePending || this.#mountWorkerPending())
+      throw new OperationError("busy", "DISK_BUSY");
     this.#busy = true;
     try {
       return await run();
@@ -565,7 +600,8 @@ export class DiskUtility {
       params.confirmation !== plan.confirmation
     )
       deny("DISK_CONFIRMATION_REQUIRED");
-    if (this.#busy || this.#hardwarePending) throw new OperationError("busy", "DISK_BUSY");
+    if (this.#busy || this.#hardwarePending || this.#mountWorkerPending())
+      throw new OperationError("busy", "DISK_BUSY");
     this.#busy = true;
     try {
       const { nodes, tools } = await this.#inventory();
@@ -618,18 +654,28 @@ export class DiskUtility {
               ? "cancelled"
               : "failed";
           job.error =
-            error instanceof Error && /^[A-Z][A-Z0-9_]+$/.test(error.message)
-              ? error.message
-              : ((
+            error instanceof DiskError
+              ? ((
                   {
-                    ENODEV: "DISK_TARGET_CHANGED",
-                    ENXIO: "DISK_TARGET_CHANGED",
-                    EIO: "DISK_IO_ERROR",
-                    EACCES: "DISK_PERMISSION_DENIED",
-                    EPERM: "DISK_PERMISSION_DENIED",
-                    ENOSPC: "DISK_IMAGE_SPACE_REQUIRED",
+                    busy: "DISK_UNMOUNT_BUSY",
+                    "mounted-elsewhere": "DISK_MOUNT_CHANGED",
+                    "system-disk": "DISK_PROTECTED",
+                    "mount-failed": "DISK_MOUNT_FAILED",
+                    "not-found": "DISK_TARGET_CHANGED",
                   } as Record<string, string>
-                )[(error as NodeJS.ErrnoException)?.code ?? ""] ?? "DISK_OPERATION_FAILED");
+                )[error.kind] ?? "DISK_OPERATION_FAILED")
+              : error instanceof Error && /^[A-Z][A-Z0-9_]+$/.test(error.message)
+                ? error.message
+                : ((
+                    {
+                      ENODEV: "DISK_TARGET_CHANGED",
+                      ENXIO: "DISK_TARGET_CHANGED",
+                      EIO: "DISK_IO_ERROR",
+                      EACCES: "DISK_PERMISSION_DENIED",
+                      EPERM: "DISK_PERMISSION_DENIED",
+                      ENOSPC: "DISK_IMAGE_SPACE_REQUIRED",
+                    } as Record<string, string>
+                  )[(error as NodeJS.ErrnoException)?.code ?? ""] ?? "DISK_OPERATION_FAILED");
           const output = (error as { output?: unknown })?.output;
           if (typeof output === "string")
             job.output.push(
@@ -664,9 +710,19 @@ export class DiskUtility {
             }),
           );
           if (this.#jobs.size > 64) {
-            const oldest = [...this.#jobs.keys()][0]!;
-            this.#jobs.delete(oldest);
-            await rm(join(this.#root, "jobs", `${oldest}.json`), { force: true });
+            const oldest = [...this.#jobs.values()]
+              .filter(
+                ({ job }) =>
+                  job.finishedAt !== null &&
+                  !job.result.mountWorker &&
+                  !job.result.hardwarePending &&
+                  !Object.keys(job.result).some((key) => key.startsWith("alias:")),
+              )
+              .sort((a, b) => a.job.startedAt - b.job.startedAt)[0]?.job.id;
+            if (oldest) {
+              this.#jobs.delete(oldest);
+              await rm(join(this.#root, "jobs", `${oldest}.json`), { force: true });
+            }
           }
         });
       return structuredClone(job);
@@ -794,16 +850,56 @@ export class DiskUtility {
     try {
       if (["mount", "unmount", "eject"].includes(request.action)) {
         job.stage = request.action;
-        if (request.action === "mount")
+        if (request.action === "mount") {
+          const writable = !target.writeProtected && (!target.managed || target.readOnly);
+          if (
+            target.mountpoints.length &&
+            (!target.managed || (target.readOnly && !target.writeProtected))
+          ) {
+            await this.#detach([target], nodes, tools, job, combined);
+            const fresh = await this.#inventory();
+            this.#validate(
+              request,
+              fresh.nodes.find((n) => n.id === target.id) ?? null,
+              null,
+              null,
+              fresh.nodes,
+              fresh.tools,
+            );
+          }
           await this.#options.disks.mount(target.uuid!, request.persistent!, owner, combined);
-        else if (request.action === "unmount")
-          await this.#options.disks.unmount(target.uuid!, combined);
+          const mounted = (await this.#inventory()).nodes.find((n) => n.id === target.id);
+          if (!mounted?.managed || !mounted.mountpoints.length) fail("DISK_MOUNT_FAILED");
+          if (writable && mounted.readOnly) fail("DISK_READ_ONLY");
+        } else if (request.action === "unmount")
+          await this.#detach([target], nodes, tools, job, combined);
         else
           for (const node of nodes.filter((n) => n.rootKernel === target.rootKernel && n.managed)) {
             await verify();
             await this.#options.disks.unmount(node.uuid!, combined);
           }
         return;
+      }
+      if (
+        request.action === "format" &&
+        nodes.some((n) => n.rootKernel === target.rootKernel && n.mountpoints.length)
+      ) {
+        await this.#detach(
+          nodes.filter((n) => n.rootKernel === target.rootKernel),
+          nodes,
+          tools,
+          job,
+          combined,
+        );
+        const fresh = await this.#inventory();
+        this.#validate(
+          request,
+          fresh.nodes.find((n) => n.id === target.id) ?? null,
+          null,
+          null,
+          fresh.nodes,
+          fresh.tools,
+        );
       }
       if (
         request.action === "benchmark" ||
@@ -1022,6 +1118,60 @@ export class DiskUtility {
     }
     await handle.sync();
   }
+  async #detach(
+    selected: InternalDevice[],
+    original: InternalDevice[],
+    tools: UtilityTools,
+    job: DiskUtilityJob,
+    signal: AbortSignal,
+  ) {
+    const roots = new Set(selected.map((n) => n.rootKernel));
+    const family = original.filter((n) => roots.has(n.rootKernel));
+    const geometry = (nodes: InternalDevice[]) =>
+      fingerprint(
+        nodes.map((n) => [n.id, n.identity, n.sizeBytes, n.startBytes, n.fsType, n.uuid, n.table]),
+      );
+    const check = async () => {
+      signal.throwIfAborted();
+      const live = (await this.#inventory()).nodes.filter((n) => roots.has(n.rootKernel));
+      if (
+        geometry(live) !== geometry(family) ||
+        live.some((n) => n.protected || n.busy) ||
+        live.some((n) =>
+          n.mounts.some((m) => !family.some((old) => old.mounts.some((p) => p.line === m.line))),
+        )
+      )
+        fail("DISK_MOUNT_CHANGED");
+      return live;
+    };
+    job.stage = "unmounting";
+    for (const node of selected) {
+      let live = (await check()).find((n) => n.id === node.id)!;
+      if (live.managed && live.uuid) {
+        await this.#options.disks.unmount(live.uuid, signal);
+        job.result.mountsChanged = true;
+        live = (await check()).find((n) => n.id === node.id)!;
+      }
+      for (const mount of live.mounts) {
+        await check();
+        await unmountUtilityVolume(mount, tools, {
+          jobId: job.id,
+          signal,
+          fixture: Boolean(this.#options.fixture),
+          remember: async (unit) => {
+            if (unit) job.result.mountWorker = unit;
+            else delete job.result.mountWorker;
+            await this.#persist(this.#jobs.get(job.id)!);
+          },
+        });
+        job.result.mountsChanged = true;
+      }
+    }
+    const live = await check();
+    if (live.some((n) => selected.some((s) => s.id === n.id) && n.mountpoints.length))
+      fail("DISK_UNMOUNT_BUSY");
+  }
+
   async #notifyDevice(
     node: InternalDevice,
     tools: UtilityTools,

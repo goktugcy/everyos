@@ -1280,3 +1280,21 @@ even when a particular app's behavior is unchanged. Compare candidate hashes wit
 published index before release. Give changed rebuilds patch versions instead of overwriting
 published versions or relaxing the immutable-artifact guard. Disk Utility 1.1.0 explicitly requires
 EveryOS 0.1.57 because its privileged-agent operations need the new host implementation.
+
+## Confirmed external disk preparation and stable app sessions (2026-11-29)
+
+Storage keeps external mounts informational. Disk Utility's elevated, native-confirmed workflow
+may now normally unmount explicitly reviewed external volumes before formatting or mounting them
+writable. Bind/subvolume, nested and overmounted paths fail closed. Match complete host mount
+records inside a bounded PID 1 transient service, keep the existing storage writer lock, recheck
+family identity/protection after preparation, and acquire the existing exclusive alias before
+formatting. Never force/lazily unmount, clear device RO or edit external fstab/services.
+
+A writable mount uses the existing UUID manager and linked Linux account at the EveryOS mount
+root. Its path change is explicit; existing Unix ownership and filesystem health checks stay in
+force. Verify the resulting host mount mode before reporting writable success. Temporary mount
+changes can remain after a later failure; report these instead of attempting implicit rollback.
+
+Catalog refreshes replace installation objects even when runtime bytes are unchanged. Bind iframe
+lifetime to app ID, version, runtime URL, entry and actual permission grants, and read fresh descriptive metadata through a
+ref. Refreshing catalog metadata must preserve the existing document, bridge and user drafts.

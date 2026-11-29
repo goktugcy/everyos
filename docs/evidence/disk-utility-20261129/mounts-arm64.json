@@ -1,0 +1,16 @@
+{
+  "format": "everyos-disk-mount-qualification/1",
+  "status": "passed",
+  "architecture": "arm64",
+  "verifiedAt": "2026-11-29T20:46:59.536Z",
+  "source": "real native Linux operations on newly allocated disposable loops; no owner disk targets accepted",
+  "cases": [
+    "busy-external-volume-stops-before-format-and-preserves-files-and-uuid",
+    "soft-read-only-external-volume-is-unmounted-before-real-exfat-format",
+    "changed-mount-record-is-rejected-without-unmounting-the-volume",
+    "host-namespace-transient-service-unmounts-only-the-exact-confirmed-mount",
+    "soft-read-only-volume-mounts-writable-for-linked-account-with-real-user-write",
+    "managed-volume-unmount-reuses-owned-systemd-unit-lifecycle",
+    "device-read-only-is-never-cleared-and-format-is-denied-while-safe-unmount-works"
+  ]
+}

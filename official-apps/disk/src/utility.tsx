@@ -22,7 +22,7 @@ import {
   type Translate,
 } from "@everyos/app-ui";
 import { HardDrive, RefreshCw, ShieldCheck, Usb } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const MIB = 1024 ** 2;
 export function freeRanges(device: UtilityDevice, devices: UtilityDevice[]) {
@@ -57,6 +57,8 @@ export function DiskUtilityPane({ canRead, canManage }: { canRead: boolean; canM
   const bytes = (n: number) => formatBytes(n, i18n.tag);
   const [snapshot, setSnapshot] = useState<DiskUtilitySnapshot | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [inventoryError, setInventoryError] = useState<unknown>(null);
+  const refreshSequence = useRef(0);
   const [selected, setSelected] = useState("");
   const [action, setAction] = useState<DiskUtilityAction | "">("");
   const [filesystem, setFilesystem] = useState<UtilityFilesystem>("ext4");
@@ -73,8 +75,10 @@ export function DiskUtilityPane({ canRead, canManage }: { canRead: boolean; canM
   const refresh = useCallback(
     async (targetId?: string) => {
       if (!canRead) return;
+      const sequence = ++refreshSequence.current;
       try {
         const next = await app.host.call("disk.utility.inspect", targetId ? { targetId } : {});
+        if (sequence !== refreshSequence.current) return;
         setSnapshot((previous) => ({
           ...next,
           devices: next.devices.map((node) => ({
@@ -83,9 +87,15 @@ export function DiskUtilityPane({ canRead, canManage }: { canRead: boolean; canM
               node.health ?? previous?.devices.find((old) => old.id === node.id)?.health ?? null,
           })),
         }));
-        setError(null);
+        setSelected(
+          (current) =>
+            current ||
+            (next.devices.find((d) => d.kind === "disk" && !d.protected) ?? next.devices[0])?.id ||
+            "",
+        );
+        setInventoryError(null);
       } catch (caught) {
-        setError(caught);
+        if (sequence === refreshSequence.current) setInventoryError(caught);
       }
     },
     [app, canRead],
@@ -95,7 +105,10 @@ export function DiskUtilityPane({ canRead, canManage }: { canRead: boolean; canM
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
     }, 10_000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      refreshSequence.current++;
+    };
   }, [refresh]);
   useEffect(() => {
     if (!canManage) {
@@ -134,6 +147,13 @@ export function DiskUtilityPane({ canRead, canManage }: { canRead: boolean; canM
     : (devices.find((d) => d.kind === "disk" && !d.protected) ?? devices[0] ?? null);
   const roots = devices.filter((d) => d.kind === "disk");
   const parent = target?.parentId ? devices.find((d) => d.id === target.parentId) : target;
+  const familyMounts = devices
+    .filter((d) => d.id === parent?.id || d.parentId === parent?.id)
+    .flatMap((d) => d.mountpoints);
+  const writableMount =
+    target &&
+    target.mountpoints.length > 0 &&
+    (!target.managed || (target.readOnly && !target.writeProtected));
   const sources = target
     ? devices.filter(
         (d) =>
@@ -230,7 +250,8 @@ export function DiskUtilityPane({ canRead, canManage }: { canRead: boolean; canM
         </Button>
       </header>
       {error ? <p role="alert">{utilityError(t, error)}</p> : null}
-      {!snapshot && !error ? <LoadingState /> : null}
+      {inventoryError ? <p role="alert">{utilityError(t, inventoryError)}</p> : null}
+      {!snapshot && !error && !inventoryError ? <LoadingState /> : null}
       {snapshot?.reason ? (
         <p role="status" className="disk-warning">
           {t(`utility.reasons.${snapshot.reason}`)} · {snapshot.architecture}
@@ -346,6 +367,9 @@ export function DiskUtilityPane({ canRead, canManage }: { canRead: boolean; canM
               ) : null}
               {target.busy ? <Badge tone="warning">{t("utility.busy")}</Badge> : null}
             </div>
+            {target.writeProtected ? (
+              <p className="disk-hint">{t("utility.writeProtectedHint")}</p>
+            ) : null}
             {target.limitations.map((limitation) => (
               <p key={limitation} role="status" className="disk-warning">
                 {t(`utility.limitations.${limitation}`)}
@@ -381,8 +405,24 @@ export function DiskUtilityPane({ canRead, canManage }: { canRead: boolean; canM
                   label={t("utility.actions")}
                   value={operation}
                   onChange={(v) => setAction(v)}
-                  options={actions.map((a) => ({ value: a, label: t(`utility.operation.${a}`) }))}
+                  options={actions.map((a) => ({
+                    value: a,
+                    label:
+                      a === "mount" && writableMount
+                        ? t("utility.mountWritable")
+                        : a === "unmount" && !target.managed
+                          ? t("utility.unmountExternal")
+                          : t(`utility.operation.${a}`),
+                  }))}
                 />
+                {operation === "format" && familyMounts.length ? (
+                  <p className="disk-warning">
+                    {t("utility.formatMounted", { mounts: familyMounts.join(", ") })}
+                  </p>
+                ) : null}
+                {operation === "mount" && writableMount ? (
+                  <p className="disk-hint">{t("utility.writableHint")}</p>
+                ) : null}
                 {operation === "format" ? (
                   <Select
                     label={t("utility.filesystem")}

@@ -20,6 +20,7 @@ import {
 } from "@everyos/shared";
 import { CommandError, findExecutable, runCommand } from "../exec.ts";
 import { parseDiskMounts, resolveDiskMountSources } from "./mounts.ts";
+import { verifiedDiskLoops } from "./fixtures.ts";
 
 export class DiskError extends Error {
   readonly kind: DiskRefusal | "unavailable";
@@ -95,8 +96,27 @@ const mounts = (entry: LsblkEntry): string[] =>
 export function isSystemMount(path: string): boolean {
   return (
     path === "[SWAP]" ||
-    ["/", "/usr", "/var", "/home", "/opt", "/etc", "/root", "/tmp", "/srv"].includes(path) ||
-    /^\/(?:boot|usr|var)\//.test(path) ||
+    [
+      "/",
+      "/usr",
+      "/var",
+      "/home",
+      "/opt",
+      "/etc",
+      "/root",
+      "/tmp",
+      "/srv",
+      "/run",
+      "/dev",
+      "/proc",
+      "/sys",
+      "/bin",
+      "/sbin",
+      "/lib",
+      "/lib64",
+    ].includes(path) ||
+    /^\/(?:boot|usr|var|home|root|opt|etc|bin|sbin|lib|lib64|dev|proc|sys)\//.test(path) ||
+    (path.startsWith("/run/") && !path.startsWith("/run/media/")) ||
     path === "/boot"
   );
 }
@@ -123,6 +143,7 @@ export function parseLsblk(
     persistent: ReadonlySet<string>;
     mountinfo?: string;
     resolvedSources?: ReadonlyMap<string, string>;
+    fixtureLoops?: ReadonlySet<string>;
   },
 ): DiskDevice[] {
   const devices = (json as { blockdevices?: unknown } | null)?.blockdevices;
@@ -182,7 +203,11 @@ export function parseLsblk(
       : []),
   ];
   return (devices as LsblkEntry[])
-    .filter((entry) => entry.type === "disk" && !IGNORED.test(text(entry.name) ?? ""))
+    .filter(
+      (entry) =>
+        (entry.type === "disk" && !IGNORED.test(text(entry.name) ?? "")) ||
+        (entry.type === "loop" && options.fixtureLoops?.has(text(entry.name) ?? "")),
+    )
     .slice(0, 64)
     .map((entry): DiskDevice => {
       const children = Array.isArray(entry.children) ? (entry.children as LsblkEntry[]) : [];
@@ -406,6 +431,8 @@ export function createDiskManager(options: {
   devDir?: string;
   /** PID 1's view avoids read-only mounts introduced by the agent's sandbox. */
   mountTable?: string;
+  /** Internal native qualification, subject to the same root-owned image guard as the utility. */
+  fixture?: { root: string; devices: string[] };
 }): DiskManager {
   const mountRoot = options.mountRoot.replace(/\/$/, "");
   const unitDir = options.unitDir ?? "/etc/systemd/system";
@@ -449,6 +476,7 @@ export function createDiskManager(options: {
       for (const [uuid] of stale) await systemctl(["enable", unit(uuid)]).catch(() => undefined);
     })().catch(() => undefined));
   const list = async (signal?: AbortSignal): Promise<DiskList> => {
+    const fixtureLoops = await verifiedDiskLoops(options.fixture);
     const output = await runCommand(
       await tool("lsblk"),
       ["--json", "--bytes", "--output", LSBLK_COLUMNS],
@@ -465,6 +493,7 @@ export function createDiskManager(options: {
     );
     const disks = parseLsblk(JSON.parse(output) as unknown, {
       mountRoot,
+      fixtureLoops,
       persistent: new Set(units.keys()),
       ...(mountinfo === undefined
         ? {}

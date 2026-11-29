@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import { findExecutable, runCommand, isSystemMount, type DiskManager } from "@everyos/system";
 import { UTILITY_DEPENDENCIES } from "@everyos/shared";
 export { UTILITY_DEPENDENCIES } from "@everyos/shared";
@@ -14,6 +14,8 @@ import {
   parseDiskMounts,
   resolveDiskMountSources,
 } from "../../../packages/system/src/disks/mounts.ts";
+import { verifiedDiskLoops } from "../../../packages/system/src/disks/fixtures.ts";
+import { utilityMounts, type UtilityMount } from "./disk-utility-mounts.ts";
 
 export type UtilityDependencyId = keyof typeof UTILITY_DEPENDENCIES;
 export type UtilityTools = Map<string, string>;
@@ -27,6 +29,7 @@ export interface InternalDevice extends UtilityDevice {
   identity: string;
   secureErase: boolean;
   uuidAmbiguous: boolean;
+  mounts: UtilityMount[];
 }
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 256) : null);
 const number = (v: unknown) =>
@@ -45,6 +48,7 @@ export const utilityView = (node: InternalDevice): UtilityDevice => {
     identity: _identity,
     secureErase: _erase,
     uuidAmbiguous: _ambiguous,
+    mounts: _mounts,
     ...view
   } = node;
   return view;
@@ -58,6 +62,9 @@ export async function utilityTools(): Promise<UtilityTools> {
       "apt-cache",
       "dpkg-query",
       "systemctl",
+      "systemd-run",
+      "python3",
+      "umount",
     ]),
   ];
   const paths = await Promise.all(names.map((name) => findExecutable(name, { refresh: true })));
@@ -173,6 +180,7 @@ export function parseUtilityDevices(
   const devices = (json as { blockdevices?: unknown })?.blockdevices;
   if (!Array.isArray(devices)) return [];
   const mounts = parseDiskMounts(mountinfo);
+  const mountRecords = utilityMounts(mountinfo);
   const result: InternalDevice[] = [];
   const visit = (raw: Record<string, unknown>, parent: InternalDevice | null) => {
     const kernel = basename(text(raw.kname) ?? text(raw.name) ?? "");
@@ -217,6 +225,7 @@ export function parseUtilityDevices(
       uuid: text(raw.uuid),
       label: text(raw.label),
       mountpoints: points.map((m) => m.mountpoint),
+      mounts: mountRecords.filter((m) => points.some((p) => p.mountpoint === m.path)),
       managed: false,
       persistent: false,
       writeProtected,
@@ -271,13 +280,23 @@ export function utilityActions(
     const children = nodes.filter((n) => n.parentId === node.id);
     const offline = family.every((n) => n.mountpoints.length === 0);
     const writable = family.every((n) => !n.writeProtected && !n.readOnly);
-    if (!writable && !node.readOnly) node.limitations.push("family-read-only");
+    const hardwareWritable = family.every((n) => !n.writeProtected);
+    const detachAvailable =
+      mountAvailable && ["python3", "umount", "systemd-run"].every((tool) => tools.has(tool));
+    const detachable = family.every(
+      (n) =>
+        !n.mountpoints.length ||
+        (n.managed && n.uuid && !n.uuidAmbiguous) ||
+        (detachAvailable &&
+          n.mounts.length === n.mountpoints.length &&
+          n.mounts.every((m) => m.safe)),
+    );
+    if (!hardwareWritable && !node.readOnly) node.limitations.push("family-read-only");
     const fs = node.fsType as UtilityFilesystem;
     node.actions.push("benchmark");
     if (offline) node.actions.push("image-create");
-    if (writable && isolationAvailable) {
+    if (hardwareWritable && isolationAvailable && (offline || detachable)) {
       if (
-        offline &&
         tools.has("wipefs") &&
         (node.kind === "disk" ||
           (node.table !== null && tools.has("sfdisk") && tools.has("partprobe")))
@@ -290,6 +309,8 @@ export function utilityActions(
         );
         if (node.formats.length) node.actions.push("format");
       }
+    }
+    if (writable && isolationAvailable) {
       if (offline && tools.has("wipefs")) node.actions.push("clone", "image-restore");
       if (offline && node.kind === "disk" && tools.has("sfdisk") && tools.has("partprobe")) {
         node.actions.push("table");
@@ -346,6 +367,24 @@ export function utilityActions(
       if (drivers.has(fs === "ntfs" ? "ntfs3" : fs)) node.actions.push("mount");
     }
     if (
+      detachAvailable &&
+      node.mountpoints.length &&
+      node.mounts.every((m) => m.safe) &&
+      node.mounts.length === node.mountpoints.length
+    ) {
+      if (!node.actions.includes("unmount")) node.actions.push("unmount");
+      if (
+        hardwareWritable &&
+        detachable &&
+        node.uuid &&
+        !node.uuidAmbiguous &&
+        !children.length &&
+        drivers.has(fs === "ntfs" ? "ntfs3" : fs) &&
+        !node.actions.includes("mount")
+      )
+        node.actions.push("mount");
+    }
+    if (
       mountAvailable &&
       node.kind === "disk" &&
       family.some((n) => n.managed) &&
@@ -380,30 +419,7 @@ export async function collectUtilityDevices(options: {
     readFile("/proc/1/mountinfo", "utf8"),
     options.disks.list(),
   ]);
-  const allowedLoops = new Set<string>();
-  if (options.fixture) {
-    const root = await realpath(options.fixture.root);
-    const rootInfo = await lstat(root);
-    if (
-      root !== options.fixture.root ||
-      !root.startsWith("/tmp/everyos-disk-utility-") ||
-      rootInfo.uid !== 0 ||
-      (rootInfo.mode & 0o077) !== 0 ||
-      (await readFile(join(root, ".disposable-disk-fixture"), "utf8")).trim() !==
-        "EveryOS disposable disk images"
-    )
-      throw new Error("DISK_FIXTURE_UNSAFE");
-    for (const path of options.fixture.devices) {
-      if (!/^\/dev\/loop\d+$/.test(path)) throw new Error("DISK_FIXTURE_UNSAFE");
-      const kernel = basename(path);
-      const backing = await readFile(`/sys/class/block/${kernel}/loop/backing_file`, "utf8");
-      const actual = await realpath(backing.trim());
-      const info = await lstat(actual);
-      if (!actual.startsWith(root + "/") || !info.isFile() || info.uid !== 0 || info.nlink !== 1)
-        throw new Error("DISK_FIXTURE_UNSAFE");
-      allowedLoops.add(kernel);
-    }
-  }
+  const allowedLoops = await verifiedDiskLoops(options.fixture);
   const sources = await resolveDiskMountSources(table);
   const nodes = parseUtilityDevices(JSON.parse(output) as unknown, table, allowedLoops, sources);
   const resolvedSources = sources;

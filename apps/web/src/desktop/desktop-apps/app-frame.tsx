@@ -52,6 +52,12 @@ export function AppFrame({
   className?: string;
 }) {
   const { t } = useTranslation();
+  const { appId, version, runtimeUrl } = app;
+  const grantsKey = app.permissions
+    .filter((permission) => permission.granted)
+    .map((permission) => permission.capability)
+    .sort()
+    .join("\n");
   const name = useDesktopApps((state) => state.names[app.appId] ?? app.name);
   const frame = useRef<HTMLIFrameElement>(null);
   const [phase, setPhase] = useState<Phase>("connecting");
@@ -63,6 +69,7 @@ export function AppFrame({
   } | null>(null);
   const bridgeRef = useRef<AppBridge | null>(null);
   const hostRef = useRef(host);
+  const appRef = useRef(app);
   // The window state the app knows: what it was started with or saved itself.
   const knownState = useRef<unknown>(undefined);
   const resolveStateRef = useRef<((state: unknown) => Promise<unknown>) | null>(null);
@@ -70,7 +77,8 @@ export function AppFrame({
   // Declared before the frame effect, so it runs first in every commit.
   useEffect(() => {
     hostRef.current = host;
-  }, [host]);
+    appRef.current = app;
+  }, [host, app]);
   // Opened again with new state (a widget opening a note …): the running app hears it.
   const appState = host?.appState;
   useEffect(() => {
@@ -148,7 +156,7 @@ export function AppFrame({
         const bridge = new AppBridge(
           channel.port1,
           createHandlers({
-            app,
+            app: appRef.current,
             kind,
             token,
             granted: new Set(granted),
@@ -207,9 +215,9 @@ export function AppFrame({
           kind: "hello",
           protocol: PROTOCOL,
           app: {
-            id: app.appId,
-            version: app.version,
-            name: useDesktopApps.getState().names[app.appId] ?? app.name,
+            id: appId,
+            version,
+            name: useDesktopApps.getState().names[appId] ?? appRef.current.name,
           },
           instance: { id: randomId(), kind, widgetId },
           granted,
@@ -236,7 +244,7 @@ export function AppFrame({
     let listener: (() => void) | null = null;
     void api<{ token: string; granted: string[] }>("/app-sdk/instances", {
       method: "POST",
-      body: { appId: app.appId, kind, ...(widgetId ? { widgetId } : {}) },
+      body: { appId, kind, ...(widgetId ? { widgetId } : {}) },
     })
       .then((opened) => {
         if (disposed) {
@@ -253,7 +261,7 @@ export function AppFrame({
             ? resolveFileLaunch(
                 state,
                 windowId,
-                app.appId,
+                appId,
                 async (location) =>
                   (
                     await api<{ handles: FileHandle[] }>("/app-sdk/files/grants", {
@@ -268,7 +276,7 @@ export function AppFrame({
         listener = onLoad(opened.granted);
         element.addEventListener("load", listener);
         // The source is set only once the listener is in place, so the first load is never missed.
-        element.src = `${app.runtimeUrl}${entry}`;
+        element.src = `${runtimeUrl}${entry}`;
       })
       .catch(() => {
         if (!disposed) setPhase("failed");
@@ -307,7 +315,7 @@ export function AppFrame({
         lastVisible = state.visible;
         bridgeRef.current?.emit(state.visible ? "lifecycle.resume" : "lifecycle.suspend", null);
       }
-      if (state.focused) useAppBadges.getState().acknowledge(app.appId);
+      if (state.focused) useAppBadges.getState().acknowledge(appId);
     };
     const unsubscribeWindows = windowManager.subscribe(onWindow);
     document.addEventListener("visibilitychange", onWindow);
@@ -326,7 +334,7 @@ export function AppFrame({
       i18next.off("languageChanged", onLanguage);
       document.removeEventListener("visibilitychange", onWindow);
       if (windowId) setCloseGuard(windowId, null);
-      useAppBadges.getState().clear(app.appId, windowId);
+      useAppBadges.getState().clear(appId, windowId);
       for (const resolve of decisions.values()) resolve(true);
       // What the app saved on its way out (pagehide) is still carried out, then the instance ends.
       retireLater(() => {
@@ -340,8 +348,19 @@ export function AppFrame({
           }).catch(() => undefined);
       });
     };
-    // A new version (runtime URL) or a retry starts a fresh instance.
-  }, [app, kind, widgetId, entry, attempt, showDialog, showPicker]);
+    // Catalog object replacement preserves the document; real runtime/grant changes reconnect.
+  }, [
+    appId,
+    version,
+    runtimeUrl,
+    grantsKey,
+    kind,
+    widgetId,
+    entry,
+    attempt,
+    showDialog,
+    showPicker,
+  ]);
 
   return (
     <div className={className ?? "relative h-full w-full overflow-hidden"}>

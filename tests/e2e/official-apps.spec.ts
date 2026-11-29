@@ -1213,6 +1213,66 @@ test.describe("Disk Utility", () => {
     await api(page, "DELETE", `/api/desktop-apps/installed/${diskApp.id}`, { confirm: true });
   });
 
+  test("keeps the selected volume and format draft when the desktop refreshes app metadata", async ({
+    page,
+  }) => {
+    await install(page, diskApp);
+    const part = {
+      ...utilityDevice,
+      id: "b".repeat(32),
+      parentId: utilityDevice.id,
+      kind: "part",
+      path: "/dev/sdb1",
+      name: "sdb1",
+      fsType: "ext4",
+      mountpoints: ["/media/external-fixture"],
+      readOnly: true,
+      writeProtected: false,
+      actions: ["format", "mount", "unmount"],
+      formats: ["ext4", "exfat"],
+    };
+    await page.route("**/api/app-sdk/host/disk.utility.inspect", (route) =>
+      route.fulfill({
+        json: {
+          result: { ...utilitySnapshot, devices: [{ ...utilityDevice, actions: [] }, part] },
+        },
+      }),
+    );
+    const opened = await open(page, diskApp.name, diskApp.id);
+    await opened.frame.locator(".utility-partition").click();
+    await opened.frame.getByRole("combobox", { name: "İşlem", exact: true }).selectOption("format");
+    const label = opened.frame.getByRole("textbox", { name: "Disk etiketi", exact: true });
+    await label.fill("KEEP THIS DRAFT");
+    await expect(
+      opened.frame.getByText(/\/media\/external-fixture.*Açık dosyaları kapat/),
+    ).toBeVisible();
+    await opened.frame
+      .locator(".utility")
+      .evaluate((element) => element.setAttribute("data-session-marker", "same-document"));
+    const element = opened.window.getByTestId("desktop-app-frame");
+    const url = await element.getAttribute("src");
+    expect(url).toBeTruthy();
+    const localeUrl = new URL("locales/tr.json", new URL(url!, page.url())).href;
+    await page.route(localeUrl, async (route) => {
+      const response = await route.fetch();
+      const messages = (await response.json()) as { app: { name: string } };
+      messages.app.name = "Disk İzlencesi · metadata refreshed";
+      await route.fulfill({ json: messages });
+    });
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(element).toHaveAttribute("title", "Disk İzlencesi · metadata refreshed");
+    await expect(opened.frame.locator(".utility")).toHaveAttribute(
+      "data-session-marker",
+      "same-document",
+    );
+    await expect(label).toHaveValue("KEEP THIS DRAFT");
+    await expect(opened.frame.getByRole("combobox", { name: "İşlem", exact: true })).toHaveValue(
+      "format",
+    );
+    await opened.frame.getByRole("button", { name: "Yenile", exact: true }).click();
+    await expect(label).toHaveValue("KEEP THIS DRAFT");
+  });
+
   test("shows unavailable development mutations and renders protected partition fixtures responsively", async ({
     page,
   }) => {

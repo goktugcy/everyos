@@ -1,5 +1,7 @@
 import type * as FsPromises from "node:fs/promises";
 import type * as Inventory from "./disk-utility-inventory.ts";
+import type * as UtilityMounts from "./disk-utility-mounts.ts";
+import type * as UtilityRunner from "./disk-utility-runner.ts";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,10 +15,15 @@ import { parseUtilityDevices, type InternalDevice } from "./disk-utility-invento
 
 const mock = vi.hoisted(() => ({
   inventory: vi.fn(),
-  tool: vi.fn(),
+  tool: vi.fn<typeof UtilityRunner.runUtilityTool>(),
   pin: vi.fn(),
   benchmark: vi.fn(),
   install: vi.fn(),
+  unmount: vi.fn<typeof UtilityMounts.unmountUtilityVolume>(),
+}));
+vi.mock("./disk-utility-mounts.ts", async (original) => ({
+  ...(await original<typeof UtilityMounts>()),
+  unmountUtilityVolume: mock.unmount,
 }));
 vi.mock("node:fs/promises", async (original) => {
   const actual = await original<typeof FsPromises>();
@@ -44,6 +51,8 @@ vi.mock("./disk-utility-inventory.ts", async (original) => ({
           "e2fsck",
           "wipefs",
           "mkfs.ext4",
+          "sfdisk",
+          "partprobe",
         ].map((name) => [name, `/unused/${name}`]),
       ),
     ),
@@ -148,6 +157,169 @@ async function plan(engine: DiskUtility) {
 }
 
 describe("disk utility plans and execution guards", () => {
+  function external() {
+    const node = nodes[1]!;
+    node.mountpoints = ["/media/external"];
+    node.mounts = [
+      {
+        id: "20",
+        path: "/media/external",
+        line: "20 1 8:1 / /media/external ro - ext4 /dev/sda1 ro",
+        safe: true,
+      },
+    ];
+    node.readOnly = true;
+    node.uuid = "fixture-uuid";
+    node.actions.push("unmount", "mount");
+    return node;
+  }
+  function detach() {
+    nodes[1]!.mountpoints = [];
+    nodes[1]!.mounts = [];
+    nodes[1]!.readOnly = false;
+    return Promise.resolve();
+  }
+  it("unbinds approved external mounts before starting a format", async () => {
+    const target = external();
+    mock.unmount.mockImplementation(detach);
+    const { engine } = await fixture();
+    const prepared = await engine.plan(
+      { action: "format", targetId: target.id, filesystem: "ext4" },
+      actor,
+    );
+    expect(prepared.warnings).toContain("unmount-family");
+    const started = await engine.start(
+      { id: prepared.id, confirmation: prepared.confirmation, acknowledged: true },
+      actor,
+      null,
+    );
+    expect((await terminal(engine, started.id)).state).toBe("succeeded");
+    expect(mock.unmount).toHaveBeenCalledOnce();
+    const mkfs = mock.tool.mock.calls.findIndex((call) => call[1] === "mkfs.ext4");
+    expect(mkfs).toBeGreaterThan(-1);
+    expect(mock.unmount.mock.invocationCallOrder[0]).toBeLessThan(
+      mock.tool.mock.invocationCallOrder[mkfs]!,
+    );
+  });
+  it("does not write or format when a mounted disk is busy", async () => {
+    const target = external();
+    mock.unmount.mockRejectedValue(new Error("DISK_UNMOUNT_BUSY"));
+    const { engine } = await fixture();
+    const prepared = await engine.plan(
+      { action: "format", targetId: target.id, filesystem: "ext4" },
+      actor,
+    );
+    const started = await engine.start(
+      { id: prepared.id, confirmation: prepared.confirmation, acknowledged: true },
+      actor,
+      null,
+    );
+    expect(await terminal(engine, started.id)).toMatchObject({
+      state: "failed",
+      error: "DISK_UNMOUNT_BUSY",
+      partial: false,
+    });
+    expect(mock.tool.mock.calls.some((call) => ["wipefs", "mkfs.ext4"].includes(call[1]))).toBe(
+      false,
+    );
+  });
+  it("rejects replacement or new mounts during format preparation", async () => {
+    const target = external();
+    mock.unmount.mockImplementation(() => {
+      target.identity = "replaced";
+      return detach();
+    });
+    const { engine } = await fixture();
+    const prepared = await engine.plan(
+      { action: "format", targetId: target.id, filesystem: "ext4" },
+      actor,
+    );
+    const started = await engine.start(
+      { id: prepared.id, confirmation: prepared.confirmation, acknowledged: true },
+      actor,
+      null,
+    );
+    expect(await terminal(engine, started.id)).toMatchObject({
+      state: "failed",
+      error: "DISK_MOUNT_CHANGED",
+      partial: false,
+    });
+    expect(mock.tool.mock.calls.some((call) => call[1] === "mkfs.ext4")).toBe(false);
+  });
+  it("keeps uncertain unmount workers quarantined across restart until systemd confirms termination", async () => {
+    const target = external();
+    mock.unmount.mockImplementation(async (mount, _tools, options) => {
+      await options.remember?.(`everyos-disk-unmount-${options.jobId}-${mount.id}`);
+      throw new Error("DISK_MOUNT_WORKER_PENDING");
+    });
+    const { engine, options } = await fixture();
+    const prepared = await engine.plan(
+      { action: "format", targetId: target.id, filesystem: "ext4" },
+      actor,
+    );
+    const started = await engine.start(
+      { id: prepared.id, confirmation: prepared.confirmation, acknowledged: true },
+      actor,
+      null,
+    );
+    expect(await terminal(engine, started.id)).toMatchObject({
+      state: "failed",
+      error: "DISK_MOUNT_WORKER_PENDING",
+      partial: false,
+    });
+    await expect(engine.exclusive(() => Promise.resolve())).rejects.toThrow("DISK_BUSY");
+    const restarted = new DiskUtility(options);
+    await expect(restarted.exclusive(() => Promise.resolve())).rejects.toThrow("DISK_BUSY");
+    expect((await restarted.inspect(actor)).reason).toBe("mount-recovery-required");
+    await expect(
+      restarted.plan({ action: "format", targetId: target.id, filesystem: "ext4" }, actor),
+    ).rejects.toThrow("DISK_HOST_UNAVAILABLE");
+    mock.tool.mockImplementation((_tools, name) =>
+      Promise.resolve({
+        code: 0,
+        output: name === "systemctl" ? "LoadState=not-found\nActiveState=inactive\n" : "",
+      }),
+    );
+    expect((await restarted.inspect(actor)).reason).not.toBe("mount-recovery-required");
+    await expect(
+      restarted.plan({ action: "format", targetId: target.id, filesystem: "ext4" }, actor),
+    ).resolves.toMatchObject({ action: "format" });
+  });
+  it("remounts a soft read-only external volume through the account-aware managed mount", async () => {
+    const target = external();
+    mock.unmount.mockImplementation(detach);
+    const { engine, options } = await fixture();
+    const mounted = vi.fn(() => {
+      target.managed = true;
+      target.mountpoints = ["/srv/everyos/disks/fixture-uuid"];
+      return Promise.resolve({
+        source: "host" as const,
+        mountRoot: "/srv/everyos/disks",
+        disks: [],
+        remembered: [],
+      });
+    });
+    options.disks.mount = mounted;
+    const prepared = await engine.plan(
+      { action: "mount", targetId: target.id, persistent: false },
+      actor,
+    );
+    expect(prepared.warnings).toEqual(
+      expect.arrayContaining(["read-write-mount", "mount-location-changes"]),
+    );
+    const started = await engine.start(
+      { id: prepared.id, confirmation: prepared.confirmation, acknowledged: true },
+      actor,
+      { uid: 1000, gid: 1000 },
+    );
+    expect((await terminal(engine, started.id)).state).toBe("succeeded");
+    expect(mounted).toHaveBeenCalledWith(
+      "fixture-uuid",
+      false,
+      { uid: 1000, gid: 1000 },
+      expect.any(AbortSignal),
+    );
+  });
   it("binds immutable plans to both the person and session, with expiry", async () => {
     const { engine } = await fixture();
     const original = await plan(engine);

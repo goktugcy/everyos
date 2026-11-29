@@ -89,6 +89,7 @@
       "ambiguous-uuid": "Another disk has the same file system UUID. Mount operations are disabled to avoid mounting the wrong disk."
     },
     "reasons": {
+      "mount-recovery-required": "New disk operations wait until the previous unmount worker is confirmed stopped. Check the agent and systemd state.",
       "linux-required": "Disk management is available on Linux.",
       "root-required": "Disk management requires the privileged agent.",
       "development-mode": "Disk modifications are disabled in development mode.",
@@ -102,6 +103,11 @@
     "permission": "An administrator must grant storage:disks.manage to this app. Operations also require a linked Linux account with sudo authorization.",
     "readOnly": "Sola lettura",
     "writeProtected": "Protetto da scrittura",
+    "writeProtectedHint": "Device write protection is never cleared by software. Check the physical lock on the drive, adapter or card reader, and the device's health.",
+    "mountWritable": "Monta in scrittura",
+    "unmountExternal": "Smonta volume esterno",
+    "formatMounted": "These mounts on the physical disk will be unmounted before formatting: {{mounts}}. Close open files; busy mounts are never forced.",
+    "writableHint": "The disk is safely unmounted and mounted in the EveryOS directory for your linked Linux account. Hardware protection and existing Unix file ownership remain unchanged. Filesystem write restrictions cause an error.",
     "protected": "Disco protetto",
     "busy": "In uso",
     "free": "Spazio libero",
@@ -193,6 +199,10 @@
       "install": "Installa dipendenza"
     },
     "warnings": {
+      "unmount-family": "Prima della formattazione vengono smontati tutti i volumi di questo disco fisico. Chiudi file e applicazioni. I volumi in uso non vengono smontati forzatamente.",
+      "read-write-mount": "Il volume viene smontato in sicurezza e montato richiedendo la scrittura. Protezione hardware, controlli del file system e proprietari Unix rimangono invariati.",
+      "mount-location-changes": "Il disco viene montato nella directory EveryOS per il tuo account Linux collegato. Il percorso precedente cambia; fstab e servizi esterni non vengono modificati.",
+      "external-unmount": "Il volume esterno viene smontato normalmente. I file aperti fermano l’operazione; le impostazioni esterne permanenti vengono conservate.",
       "data-loss": "I dati di destinazione verranno modificati o cancellati.",
       "backup-required": "Esegui il backup dei dati necessari.",
       "interruption-may-damage": "Un’interruzione può rendere inutilizzabile la destinazione.",
@@ -204,6 +214,12 @@
       "image-vault-root-owned": "L’immagine viene conservata nell’archivio di proprietà di root."
     },
     "error": {
+      "DISK_MOUNT_WORKER_PENDING": "The unmount worker could not be confirmed stopped. Disk operations are held for safety; check systemd and agent state.",
+      "DISK_READ_ONLY": "The filesystem remained read-only. Check disk health and filesystem errors; protection is never forced off.",
+      "DISK_MOUNT_FAILED": "The disk could not be mounted. Check filesystem and driver support, disk health and agent access.",
+      "DISK_MOUNT_CHANGED": "The disk's mounts or protection changed. The operation stopped; review the target again.",
+      "DISK_MOUNT_UNSUPPORTED": "This mount cannot be safely unmounted. Ask the system administrator to check nested, bind or subvolume mounts.",
+      "DISK_UNMOUNT_BUSY": "The disk could not be unmounted. Close open files and applications using it, then retry. Some mounts may already be unmounted; formatting did not start.",
       "DISK_ISOLATION_FAILED": "Exclusive disk isolation failed. Check whether another application is using the disk.",
       "DISK_ISOLATION_UNSAFE": "The disk's safe operation identity could not be verified.",
       "DISK_IO_ERROR": "The disk reported an I/O error. Check its connection and health.",
