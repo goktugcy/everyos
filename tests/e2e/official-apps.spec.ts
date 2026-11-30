@@ -355,9 +355,12 @@ test.describe("PDF Viewer", () => {
   }) => {
     test.setTimeout(120_000);
     await api(page, "DELETE", `/api/desktop-apps/installed/${pdf.id}`, { confirm: true });
+    const suffix = Date.now();
+    const firstName = `default-first-${suffix}.pdf`;
+    const secondName = `default-second-${suffix}.pdf`;
     for (const [name, title] of [
-      ["default-first.pdf", "First selected PDF"],
-      ["default-second.pdf", "Second selected PDF"],
+      [firstName, "First selected PDF"],
+      [secondName, "Second selected PDF"],
     ]) {
       const bytes = makePdf({ pages: [[title!]] });
       expect(
@@ -391,7 +394,7 @@ test.describe("PDF Viewer", () => {
       .click();
     const downloads: string[] = [];
     page.on("download", (download) => downloads.push(download.suggestedFilename()));
-    await files.locator('[data-name="default-first.pdf"]').dblclick();
+    await files.locator(`[data-name="${firstName}"]`).dblclick();
     const dialog = page.getByRole("dialog").filter({ has: page.getByTestId("desktop-app-dialog") });
     await expect(dialog).toContainText("PDF Viewer");
     const before = JSON.parse((await api(page, "GET", "/api/desktop-apps/installed")).text) as {
@@ -403,12 +406,12 @@ test.describe("PDF Viewer", () => {
     await expect(dialog.getByRole("button", { name: "Aç", exact: true })).toBeEnabled();
     await dialog.getByRole("button", { name: "Kapat", exact: true }).first().click();
     await showFiles();
-    await files.locator('[data-name="default-first.pdf"]').dblclick();
+    await files.locator(`[data-name="${firstName}"]`).dblclick();
     const window = page.locator(`[data-app-id="everyos.desktop.${pdf.id}"]`);
     const frame = window.frameLocator('[data-testid="desktop-app-frame"]');
     await expect(frame.locator(".textLayer")).toContainText("First selected PDF");
     await showFiles();
-    await files.locator('[data-name="default-second.pdf"]').dblclick();
+    await files.locator(`[data-name="${secondName}"]`).dblclick();
     await expect(window).toHaveCount(1);
     await expect(frame.locator(".textLayer")).toContainText("Second selected PDF");
     await expect(page.getByTestId("desktop-app-file-picker")).toHaveCount(0);
@@ -1311,8 +1314,13 @@ test.describe("Disk Utility", () => {
       }),
     );
     await opened.frame.getByRole("button", { name: "Yenile", exact: true }).click();
-    await expect(opened.frame.locator(".utility-partition")).toBeVisible();
-    await opened.frame.locator(".utility-partition").click();
+    const fixturePartition = opened.frame
+      .getByTestId("utility-disk")
+      .filter({ hasText: utilityDevice.model! })
+      .locator(".utility-partition")
+      .filter({ hasText: partition.label });
+    await expect(fixturePartition).toBeVisible();
+    await fixturePartition.click();
     await expect(opened.frame.getByText("Yazma korumalı", { exact: true })).toBeVisible();
     await expect(
       opened.frame.getByRole("combobox", { name: "İşlem", exact: true }),
@@ -1329,7 +1337,13 @@ test.describe("Disk Utility", () => {
     const mobileFrame = page.frameLocator(
       `[data-testid="desktop-app-frame"][data-app-id="${diskApp.id}"]`,
     );
-    await expect(mobileFrame.locator(".utility-partition")).toBeVisible();
+    await expect(
+      mobileFrame
+        .getByTestId("utility-disk")
+        .filter({ hasText: utilityDevice.model! })
+        .locator(".utility-partition")
+        .filter({ hasText: partition.label }),
+    ).toBeVisible();
     const overflows = await mobileFrame
       .locator(".disk-main")
       .evaluate((body) => body.scrollWidth > body.clientWidth + 1);
