@@ -1,3 +1,4 @@
+import { Dialog as DialogPrimitive } from "radix-ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert } from "../../components/ui/alert.tsx";
@@ -45,49 +46,55 @@ export function LockScreen() {
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal
-      aria-labelledby="lock-title"
-      className="fixed inset-0 z-[10000] flex items-center justify-center"
-      data-testid="lock-screen"
-    >
-      <WallpaperView spec={theme.wallpaper} className="scale-105 blur-md" />
-      <div className="absolute inset-0 bg-black/25" aria-hidden />
-      <div className="everyos-enter relative flex w-[min(92vw,380px)] flex-col items-center gap-6">
-        <p className="text-4xl font-light tracking-tight text-white drop-shadow-lg">
-          <Clock seconds={clockSeconds} />
-        </p>
-        <form
-          onSubmit={(event) => void submit(event)}
-          className="glass-strong flex w-full flex-col gap-4 rounded-everyos-lg p-6"
+    <DialogPrimitive.Root open>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          aria-modal
+          onEscapeKeyDown={(event) => event.preventDefault()}
+          onInteractOutside={(event) => event.preventDefault()}
+          className="fixed inset-0 z-[10000] flex items-center justify-center"
+          data-testid="lock-screen"
         >
-          <div className="flex flex-col items-center gap-2 text-center">
-            <span className="grid size-14 place-items-center rounded-full button-accent text-lg font-bold">
-              {user ? initials(user.displayName, user.locale, 1) : null}
-            </span>
-            <h1 id="lock-title" className="text-lg font-semibold">
-              {user?.displayName}
-            </h1>
-            <p className="text-sm text-fg-muted">{t("lock.subtitle")}</p>
+          <WallpaperView spec={theme.wallpaper} className="scale-105 blur-md" />
+          <div className="absolute inset-0 bg-black/25" aria-hidden />
+          <div className="everyos-enter relative flex w-[min(92vw,380px)] flex-col items-center gap-6">
+            <p className="text-4xl font-light tracking-tight text-white drop-shadow-lg">
+              <Clock seconds={clockSeconds} />
+            </p>
+            <form
+              onSubmit={(event) => void submit(event)}
+              className="glass-strong flex w-full flex-col gap-4 rounded-everyos-lg p-6"
+            >
+              <div className="flex flex-col items-center gap-2 text-center">
+                <span className="grid size-14 place-items-center rounded-full button-accent text-lg font-bold">
+                  {user ? initials(user.displayName, user.locale, 1) : null}
+                </span>
+                <DialogPrimitive.Title className="text-lg font-semibold">
+                  {user?.displayName}
+                </DialogPrimitive.Title>
+                <DialogPrimitive.Description className="text-sm text-fg-muted">
+                  {t("lock.subtitle")}
+                </DialogPrimitive.Description>
+              </div>
+              <PasswordField
+                label={t("lock.password")}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+                autoFocus
+                required
+              />
+              {error ? <Alert tone="danger">{errorMessage(t, error)}</Alert> : null}
+              <Button type="submit" size="lg" loading={busy} disabled={!password}>
+                {t("lock.unlock")}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+                {t("lock.signOutInstead")}
+              </Button>
+            </form>
           </div>
-          <PasswordField
-            label={t("lock.password")}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
-            autoFocus
-            required
-          />
-          {error ? <Alert tone="danger">{errorMessage(t, error)}</Alert> : null}
-          <Button type="submit" size="lg" loading={busy} disabled={!password}>
-            {t("lock.unlock")}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => void signOut()}>
-            {t("lock.signOutInstead")}
-          </Button>
-        </form>
-      </div>
-    </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

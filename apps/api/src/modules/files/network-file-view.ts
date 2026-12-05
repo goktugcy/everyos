@@ -69,6 +69,12 @@ export class NetworkFileView {
   async list(root: string, path: string, hidden: boolean) {
     return (await this.#files(root)).list(root, path, hidden);
   }
+  async directoryPath(root: string, path: string) {
+    const files = await this.#files(root);
+    if (!("directoryPath" in files))
+      throw new ApiError(400, "VALIDATION_FAILED", "A local directory is required");
+    return files.directoryPath(root, path);
+  }
   async properties(root: string, path: string) {
     return (await this.#files(root)).properties(root, path);
   }

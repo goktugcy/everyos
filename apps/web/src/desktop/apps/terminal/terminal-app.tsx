@@ -111,7 +111,10 @@ function Sessions({ onClose }: { onClose: () => void }) {
 
 function TerminalPane({ restart }: { restart: () => void }) {
   const { t } = useTranslation();
-  const { windowId } = useAppHost();
+  const { windowId, appState } = useAppHost();
+  const location = (appState as { location?: { root?: unknown; path?: unknown } } | null)?.location;
+  const root = typeof location?.root === "string" ? location.root : undefined;
+  const path = typeof location?.path === "string" ? location.path : undefined;
   const userId = useSessionStore((state) => state.session?.user.id);
   const container = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal | null>(null);
@@ -155,6 +158,7 @@ function TerminalPane({ restart }: { restart: () => void }) {
     const connect = () => {
       connection = new TerminalConnection({
         key: sessionKey(userId, windowId),
+        location: root !== undefined && path !== undefined ? { root, path } : undefined,
         size: () => ({ cols: xterm.cols, rows: xterm.rows }),
         state: (next) => {
           setState(next);
@@ -163,6 +167,7 @@ function TerminalPane({ restart }: { restart: () => void }) {
         output: (bytes) => xterm.write(bytes),
         reset: () => xterm.reset(),
       });
+      connection.setLocked(useSessionStore.getState().locked);
       connection.start();
     };
     const input = xterm.onData((data) => connection?.input(data));
@@ -206,6 +211,9 @@ function TerminalPane({ restart }: { restart: () => void }) {
     const unsubscribe = windowManager.subscribe((next, previous) => {
       if (previous.windows[windowId] && !next.windows[windowId]) connection?.dispose(true);
     });
+    const unsubscribeSession = useSessionStore.subscribe((next, previous) => {
+      if (next.locked !== previous.locked) connection?.setLocked(next.locked);
+    });
     const unregister = registerBeforeSignOut(() => connection?.end() ?? Promise.resolve());
     // Defer opening the socket so StrictMode's setup/cleanup probe creates no shell.
     queueMicrotask(() => {
@@ -224,6 +232,7 @@ function TerminalPane({ restart }: { restart: () => void }) {
             currentUser !== userId),
       );
       unsubscribe();
+      unsubscribeSession();
       unregister();
       window.removeEventListener("pagehide", onHide);
       window.removeEventListener("pageshow", onShow);
@@ -235,7 +244,7 @@ function TerminalPane({ restart }: { restart: () => void }) {
       xterm.dispose();
       terminal.current = null;
     };
-  }, [userId, windowId]);
+  }, [userId, windowId, root, path]);
 
   return (
     <div
@@ -289,7 +298,7 @@ export default function TerminalApp() {
   const [generation, setGeneration] = useState(0);
   const [sessions, setSessions] = useState(false);
   useEffect(() => {
-    if (!userId || (!status.loading && !status.error && status.data?.enabled)) return;
+    if (!userId || status.data?.enabled) return;
     // A restored window can be closed before status loads and the pane mounts.
     return windowManager.subscribe((next, previous) => {
       if (!previous.windows[windowId] || next.windows[windowId]) return;
@@ -301,7 +310,9 @@ export default function TerminalApp() {
         () => undefined,
       );
     });
-  }, [windowId, userId, status.loading, status.error, status.data?.enabled]);
+  }, [windowId, userId, status.data?.enabled]);
+  if (status.data?.enabled)
+    return <TerminalPane key={generation} restart={() => setGeneration((value) => value + 1)} />;
   if (status.loading) return <LoadingBlock />;
   if (status.error)
     return (
@@ -312,8 +323,7 @@ export default function TerminalApp() {
         </Button>
       </div>
     );
-  if (!status.data) return null;
-  if (!status.data.enabled)
+  if (status.data)
     return (
       <div
         className="flex h-full flex-col items-center justify-center gap-4 overflow-y-auto p-6 text-center"
@@ -336,5 +346,5 @@ export default function TerminalApp() {
         {sessions ? <Sessions onClose={() => setSessions(false)} /> : null}
       </div>
     );
-  return <TerminalPane key={generation} restart={() => setGeneration((value) => value + 1)} />;
+  return null;
 }

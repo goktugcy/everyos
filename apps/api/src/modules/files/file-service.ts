@@ -608,6 +608,12 @@ export class FileService {
 
   /* -------------------------------- reading -------------------------------- */
 
+  async directoryPath(rootId: string, path: string): Promise<string> {
+    const { real } = await this.#follow(rootId, path);
+    if (!(await stat(real).catch(fsError)).isDirectory()) throw invalid("Not a folder");
+    return real;
+  }
+
   async list(rootId: string, path: string, hidden: boolean): Promise<FileListing> {
     const { real, rootReal } = await this.#follow(rootId, path);
     const directory = await stat(real).catch(fsError);

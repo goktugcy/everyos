@@ -10,6 +10,7 @@ import { api } from "../../../lib/api.ts";
 import { cn } from "../../../lib/cn.ts";
 import { errorMessage } from "../../../lib/errors.ts";
 import { formatClock, formatDateTime } from "../../../lib/format.ts";
+import { useSessionStore } from "../../../stores/session-store.ts";
 import { useAppHost } from "../app-context.ts";
 import { SimulatedBadge } from "../system/parts.tsx";
 
@@ -105,6 +106,7 @@ export default function LogsApp() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [live, setLive] = useState(false);
+  const locked = useSessionStore((state) => state.locked);
   const [streamState, setStreamState] = useState<"idle" | "open" | "reconnecting">("idle");
   const seen = useRef(new Set<string>());
 
@@ -140,7 +142,8 @@ export default function LogsApp() {
   }, [key]);
 
   useEffect(() => {
-    if (!live) return;
+    if (!live || locked) return;
+    const controller = new AbortController();
     const events = new EventSource(`/api/logs/stream?${key}`);
     events.addEventListener("ready", () => setStreamState("open"));
     events.addEventListener("entry", (event) => {
@@ -153,19 +156,22 @@ export default function LogsApp() {
     events.onerror = () => {
       setStreamState("reconnecting");
       if (events.readyState === EventSource.CLOSED) {
-        // Refused (locked, signed out, no journald): surface it through a normal request.
-        api(`/logs?${queryString(readFilters(host.appState), { limit: "1" })}`).catch(
-          (caught: unknown) => setError(caught),
-        );
-        setLive(false);
+        // A lock pauses the tail and preserves the user's choice to follow it.
+        void api(`/logs?${key ? `${key}&` : ""}limit=1`, { signal: controller.signal })
+          .catch((caught: unknown) => {
+            if (!controller.signal.aborted) setError(caught);
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setLive(false);
+          });
       }
     };
     return () => {
+      controller.abort();
       events.close();
       setStreamState("idle");
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` captures the applied filters
-  }, [live, key]);
+  }, [live, key, locked]);
 
   const apply = (event: FormEvent) => {
     event.preventDefault();

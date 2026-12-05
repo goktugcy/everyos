@@ -1,3 +1,4 @@
+import { TERMINAL_LOCKED_CLOSE } from "@everyos/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setCsrfToken } from "../../../lib/api.ts";
 import { TerminalConnection } from "./connection.ts";
@@ -42,7 +43,7 @@ function setup() {
   });
   connection.start();
   const socket = Socket.instances.at(-1)!;
-  const ready = () =>
+  const ready = (replayFrom?: number) =>
     socket.message(
       JSON.stringify({
         type: "ready",
@@ -50,6 +51,7 @@ function setup() {
         account: "regular",
         shell: "/bin/sh",
         resumed: false,
+        replayFrom,
       }),
     );
   return { connection, socket, state, output, reset, ready };
@@ -123,6 +125,48 @@ it("resumes the same shell after a drop and resets replay without opening a new 
     request.mock.calls.some(([path]) => typeof path === "string" && path.includes("/sessions/")),
   ).toBe(false);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it("retains the shell through a lock longer than reconnect grace", async () => {
+  const { connection, socket, state, ready, output, reset } = setup();
+  ready(0);
+  const before = new TextEncoder().encode("önce");
+  socket.message(before.buffer);
+  connection.setLocked(true);
+  connection.input("ignored");
+  connection.resize({ type: "resize", cols: 90, rows: 25 });
+  socket.message(new Uint8Array([1]).buffer);
+  socket.drop(TERMINAL_LOCKED_CLOSE);
+  await vi.advanceTimersByTimeAsync(70_000);
+  expect(socket.send).not.toHaveBeenCalled();
+  expect(output).toHaveBeenCalledExactlyOnceWith(before);
+  expect(reset).toHaveBeenCalledOnce();
+  expect(request).not.toHaveBeenCalled();
+  expect(Socket.instances).toHaveLength(1);
+  expect(storage.get("window")).toBe(id);
+  expect(state).toHaveBeenLastCalledWith({ phase: "reconnecting" });
+
+  connection.setLocked(false);
+  expect(Socket.instances).toHaveLength(2);
+  const next = Socket.instances[1]!;
+  const query = new URL(next.url).searchParams;
+  expect(query.get("session")).toBe(id);
+  expect(query.get("offset")).toBe(String(before.byteLength));
+  next.message(
+    JSON.stringify({
+      type: "ready",
+      sessionId: id,
+      account: "regular",
+      shell: "/bin/sh",
+      resumed: true,
+      replayFrom: before.byteLength,
+    }),
+  );
+  const after = new TextEncoder().encode("sonra");
+  next.message(after.buffer);
+  expect(output).toHaveBeenLastCalledWith(after);
+  expect(reset).toHaveBeenCalledOnce();
+  connection.dispose(false);
 });
 
 it.each([4000, 4403, 4404, 4409, 4429])(

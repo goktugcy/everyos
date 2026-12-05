@@ -1,8 +1,11 @@
 import { statSync } from "node:fs";
-import { userInfo } from "node:os";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir, userInfo } from "node:os";
+import { join } from "node:path";
 import { silentLogger } from "@everyos/logger";
 import type { Actor } from "@everyos/agent-protocol";
-import { describe, expect, it } from "vitest";
+import { TERMINAL_DIRECTORY_UNAVAILABLE } from "@everyos/shared";
+import { describe, expect, it, vi } from "vitest";
 import { TerminalManager } from "./terminal.ts";
 
 const python = ["/usr/bin/python3", "/opt/homebrew/bin/python3", "/usr/local/bin/python3"].find(
@@ -38,7 +41,7 @@ async function collect(
       if (event.type === "exit") code = event.code;
     }
   })();
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await vi.waitFor(() => expect(started).toBe(true), { timeout: 10_000 });
   await script((text) => manager.input(sessionId, Buffer.from(text).toString("base64"), me));
   await Promise.race([
     reader,
@@ -68,6 +71,41 @@ describe("terminal manager", () => {
     });
     expect(missing.status()).toEqual({ enabled: false, reason: "user-missing" });
   });
+
+  it.skipIf(!python || process.getuid?.() === 0)(
+    "does not fall back to the home directory when the requested folder is missing",
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), "everyos-terminal-"));
+      try {
+        const manager = new TerminalManager({
+          config: {
+            user: userInfo().username,
+            shell: "/bin/sh",
+            allowRoot: false,
+            python: python!,
+          },
+          logger: silentLogger,
+        });
+        const sessionId = "6c4b7c2e-0a8e-4f43-9c66-2f8f1f6f6d00";
+        const controller = new AbortController();
+        try {
+          await expect(
+            manager
+              .open(
+                { sessionId, cols: 80, rows: 24, directory: join(directory, "missing") },
+                me,
+                controller.signal,
+              )
+              .next(),
+          ).rejects.toThrow(TERMINAL_DIRECTORY_UNAVAILABLE);
+        } finally {
+          controller.abort();
+        }
+      } finally {
+        await rm(directory, { recursive: true });
+      }
+    },
+  );
 
   it.skipIf(!python || process.getuid?.() === 0)(
     "runs a shell in a pseudo-terminal with resize, ownership and exit codes",

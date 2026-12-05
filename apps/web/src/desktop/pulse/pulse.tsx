@@ -27,7 +27,7 @@ import {
 import { api } from "../../lib/api.ts";
 import { cn } from "../../lib/cn.ts";
 import { formatPercent } from "../../lib/format.ts";
-import { usePermissions } from "../../stores/session-store.ts";
+import { usePermissions, useSessionStore } from "../../stores/session-store.ts";
 import { FILES_DRAG_TYPE } from "../apps/files/lib.ts";
 import { ContextMenuArea } from "../menus/menus.tsx";
 import type { MenuEntry } from "../menus/menu-model.ts";
@@ -96,6 +96,7 @@ const isFileDrag = (event: DragEvent) => {
 /** Running backup or update jobs, polled lightly (faster while one runs). */
 function useActivity(): { backup: BackupJobView | null; update: UpdateJobView | null } {
   const permissions = usePermissions();
+  const locked = useSessionStore((state) => state.locked);
   const canBackups = permissions.includes("backups:manage");
   const canUpdates = permissions.includes("system:read");
   const [state, setState] = useState<{
@@ -104,31 +105,32 @@ function useActivity(): { backup: BackupJobView | null; update: UpdateJobView | 
   }>({ backup: null, update: null });
   const busy = state.backup !== null || state.update !== null;
   useEffect(() => {
-    if (!canBackups && !canUpdates) return;
-    let cancelled = false;
+    if (locked || (!canBackups && !canUpdates)) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     const poll = async () => {
       if (document.visibilityState !== "visible") return;
       const [backup, update] = await Promise.all([
         canBackups
-          ? api<{ job: BackupJobView | null }>("/backups/job")
+          ? api<{ job: BackupJobView | null }>("/backups/job", { signal })
               .then((r) => r.job)
               .catch(() => null)
           : null,
         canUpdates
-          ? api<{ jobs: UpdateJobView[] }>("/updates/jobs")
+          ? api<{ jobs: UpdateJobView[] }>("/updates/jobs", { signal })
               .then((r) => r.jobs.find((job) => job.status === "running") ?? null)
               .catch(() => null)
           : null,
       ]);
-      if (!cancelled) setState({ backup, update });
+      if (!signal.aborted) setState({ backup, update });
     };
     void poll();
     const timer = setInterval(() => void poll(), busy ? 2_000 : 15_000);
     return () => {
-      cancelled = true;
+      controller.abort();
       clearInterval(timer);
     };
-  }, [canBackups, canUpdates, busy]);
+  }, [canBackups, canUpdates, busy, locked]);
   return state;
 }
 

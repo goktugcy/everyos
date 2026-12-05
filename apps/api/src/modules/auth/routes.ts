@@ -207,6 +207,7 @@ export function authRoutes(services: Services): Hono<AppEnv> {
     if ((await c.req.text()).length > 0)
       throw new ApiError(400, "VALIDATION_FAILED", "Lock request does not accept a body");
     services.sessions.lock(auth.session.id);
+    services.terminals.suspend(auth.session.id);
     if (services.config.mode === "production")
       await services.agent
         .call("identity.lock", { scope: "session" }, agentActor(auth, c.get("client").ip))

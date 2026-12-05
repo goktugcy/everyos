@@ -1030,6 +1030,8 @@ export const fr: LocaleMessages = {
       missing: "La session est introuvable ou le délai de reconnexion a expiré.",
       elsewhere: "Cette session a été ouverte dans une autre fenêtre.",
       limit: "La limite de sessions de terminal a été atteinte. Fermez une session détachée.",
+      directory:
+        "Le terminal n’a pas pu accéder à ce dossier. Vérifiez les autorisations du compte Linux associé.",
       "reconnect-timeout": "Le délai de reconnexion a expiré. Le serveur va fermer l’ancien shell.",
     },
     sessions: {

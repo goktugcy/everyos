@@ -5,7 +5,7 @@ import type { LinuxIdentities } from "./linux-identities.ts";
 import { spawnAccount } from "./account-process.ts";
 import { OperationError, type Actor } from "@everyos/agent-protocol";
 import type { Logger } from "@everyos/logger";
-import type { TerminalStatus } from "@everyos/shared";
+import { TERMINAL_DIRECTORY_UNAVAILABLE, type TerminalStatus } from "@everyos/shared";
 
 /** agent.yaml `terminal:` — the terminal stays disabled until an account is configured. */
 export interface TerminalConfig {
@@ -50,12 +50,14 @@ env = {
     "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": cfg["lang"],
     "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 }
+try:
+    os.chdir(cfg.get("directory", cfg["home"]))
+except OSError:
+    if "directory" in cfg:
+        sys.exit(125)
+    os.chdir("/")
 pid, fd = pty.fork()
 if pid == 0:
-    try:
-        os.chdir(cfg["home"])
-    except OSError:
-        os.chdir("/")
     os.execve(cfg["shell"], ["-" + os.path.basename(cfg["shell"])], env)
 def winsize(rows, cols):
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
@@ -160,7 +162,7 @@ export class TerminalManager {
   }
 
   async *open(
-    params: { sessionId: string; cols: number; rows: number },
+    params: { sessionId: string; cols: number; rows: number; directory?: string | undefined },
     actor: Actor,
     signal: AbortSignal,
   ): AsyncGenerator<
@@ -188,6 +190,7 @@ export class TerminalManager {
         uid: account.uid,
         gid: account.gid,
         home: account.home,
+        directory: params.directory,
         shell: account.shell,
         lang: this.#lang,
         cols: params.cols,
@@ -253,6 +256,8 @@ export class TerminalManager {
       } finally {
         clearTimeout(startup);
       }
+      if (params.directory !== undefined && exited === 125 && queue.length === 0)
+        throw new OperationError("policy_denied", TERMINAL_DIRECTORY_UNAVAILABLE);
       if (exited !== undefined && queue.length === 0)
         throw new OperationError("failed", "Terminal account could not start");
       yield { type: "started", user: account.name, shell: account.shell };

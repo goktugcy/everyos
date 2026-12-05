@@ -272,6 +272,7 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
     },
     "ai.snapshot": filesDisabled,
     "files.roots": filesDisabled,
+    "files.directory": filesDisabled,
     "files.share.inspect": filesDisabled,
     "files.list": filesDisabled,
     "files.properties": filesDisabled,

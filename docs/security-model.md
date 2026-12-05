@@ -119,6 +119,12 @@ out remains possible. Public health/bootstrap, session probing, preference reads
 wallpaper images are the explicit read exceptions needed to render the lock screen after reload.
 The client's inactivity timer is a convenience, not a replacement for server session expiry.
 
+On unlock the desktop refreshes protected views and resumes reads blocked by the lock in the
+same session. The lock dialog takes keyboard focus even when an app dialog is open. The API
+client does not replay blocked mutations. Terminal sockets are detached
+synchronously on lock. A running shell retains its idle limit and can be resumed by its owning
+browser session after unlock. Terminal authorization is checked again before reattachment.
+
 Wallpaper uploads stream under a hard size limit, inspect supported raster headers and dimensions,
 enforce per-user quotas, and never accept SVG/HTML. Theme files are parsed as bounded data, never
 executed or dynamically imported. Security preference changes and wallpaper deletion are audited

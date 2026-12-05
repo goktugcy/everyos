@@ -1,5 +1,6 @@
 import type { Permission } from "@everyos/shared";
 import { SquareTerminal } from "lucide-react";
+import type { FileLocation } from "../apps/files/lib.ts";
 import { getApp, isAppAllowed } from "../apps/registry.ts";
 import { desktop } from "../state/controller.ts";
 import type { MenuEntry } from "./menu-model.ts";
@@ -8,6 +9,7 @@ import type { MenuEntry } from "./menu-model.ts";
 export function openTerminalEntries(
   label: string,
   permissions: readonly Permission[],
+  location: FileLocation | null,
 ): MenuEntry[] {
   const manifest = getApp("everyos.terminal");
   if (!manifest || !isAppAllowed(manifest, permissions)) return [];
@@ -17,7 +19,10 @@ export function openTerminalEntries(
       id: "open-terminal",
       label,
       icon: <SquareTerminal />,
-      onSelect: () => desktop.openWindow("everyos.terminal"),
+      disabled: location === null,
+      onSelect: () => {
+        if (location) desktop.openWindow("everyos.terminal", { location });
+      },
     },
   ];
 }

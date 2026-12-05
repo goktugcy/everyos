@@ -1,4 +1,5 @@
 import type { TerminalClientMessage, TerminalServerMessage } from "@everyos/shared";
+import type { FileLocation } from "../files/lib.ts";
 
 export type EndReason =
   | "exited"
@@ -8,6 +9,7 @@ export type EndReason =
   | "error"
   | "disabled"
   | "missing"
+  | "directory"
   | "elsewhere"
   | "limit"
   | "reconnect-timeout";
@@ -16,6 +18,7 @@ const FINAL_CLOSES: Readonly<Record<number, EndReason>> = {
   4000: "closed",
   4403: "disabled",
   4404: "missing",
+  4410: "directory",
   4409: "elsewhere",
   4429: "limit",
 };
@@ -53,13 +56,26 @@ export function debounceResize(send: (size: TerminalClientMessage) => void, dela
   };
 }
 
-export function terminalUrl(origin: string, cols: number, rows: number, session: string | null) {
+export function terminalUrl(
+  origin: string,
+  cols: number,
+  rows: number,
+  session: string | null,
+  offset: number | null = null,
+  location?: FileLocation,
+) {
   const url = new URL("/api/terminal/ws", origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   const size = terminalSize(cols, rows);
   url.searchParams.set("cols", String(size.cols));
   url.searchParams.set("rows", String(size.rows));
-  if (session) url.searchParams.set("session", session);
+  if (session) {
+    url.searchParams.set("session", session);
+    if (offset !== null) url.searchParams.set("offset", String(offset));
+  } else if (location) {
+    url.searchParams.set("root", location.root);
+    url.searchParams.set("path", location.path);
+  }
   return url.href;
 }
 
@@ -102,12 +118,18 @@ export function serverMessage(text: string): TerminalServerMessage | null {
     UUID.test(message["sessionId"]) &&
     typeof message["account"] === "string" &&
     typeof message["shell"] === "string" &&
-    typeof message["resumed"] === "boolean"
+    typeof message["resumed"] === "boolean" &&
+    (message["replayFrom"] === undefined ||
+      (typeof message["replayFrom"] === "number" &&
+        Number.isSafeInteger(message["replayFrom"]) &&
+        message["replayFrom"] >= 0))
   )
     return message as unknown as Extract<TerminalServerMessage, { type: "ready" }>;
   if (
     message["type"] === "exit" &&
-    ["exited", "idle", "closed", "revoked", "error"].includes(String(message["reason"])) &&
+    ["exited", "idle", "closed", "revoked", "error", "directory"].includes(
+      String(message["reason"]),
+    ) &&
     (message["code"] === null ||
       (typeof message["code"] === "number" && Number.isInteger(message["code"])))
   )

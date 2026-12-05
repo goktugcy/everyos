@@ -19,7 +19,7 @@ import { useApiResource } from "../../../features/system/use-api-resource.ts";
 import { api, ApiRequestError } from "../../../lib/api.ts";
 import { cn } from "../../../lib/cn.ts";
 import { formatBytes, formatClock, formatDateTime, formatPercent } from "../../../lib/format.ts";
-import { usePermissions } from "../../../stores/session-store.ts";
+import { usePermissions, useSessionStore } from "../../../stores/session-store.ts";
 import { requestConfirm } from "../../menus/confirm.tsx";
 import {
   DefinitionRows,
@@ -348,6 +348,7 @@ const TAILS = ["100", "500", "2000"] as const;
 
 function Logs({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
+  const locked = useSessionStore((state) => state.locked);
   const [tail, setTail] = useState<(typeof TAILS)[number]>("100");
   const [follow, setFollow] = useState(true);
   const [lines, setLines] = useState<ContainerLogLine[]>([]);
@@ -365,10 +366,16 @@ function Logs({ id }: { id: string }) {
   }
 
   useEffect(() => {
+    if (locked) return;
     const events = new EventSource(
       `/api/docker/containers/${id}/logs?tail=${tail}&follow=${follow}`,
     );
-    events.addEventListener("ready", () => setError(null));
+    events.addEventListener("ready", () => {
+      // Each connection starts with a fresh tail from the server.
+      setLines([]);
+      setEnded(false);
+      setError(null);
+    });
     events.addEventListener("line", (event) => {
       const line = JSON.parse((event as MessageEvent<string>).data) as ContainerLogLine;
       setLines((existing) => [...existing, line].slice(-MAX_LOG_LINES));
@@ -396,7 +403,7 @@ function Logs({ id }: { id: string }) {
       if (events.readyState === EventSource.CLOSED) setEnded(true);
     };
     return () => events.close();
-  }, [id, tail, follow, attempt]);
+  }, [id, tail, follow, attempt, locked]);
 
   useEffect(() => {
     if (follow) bottom.current?.scrollIntoView({ block: "end" });

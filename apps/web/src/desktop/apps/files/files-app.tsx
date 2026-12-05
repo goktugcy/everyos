@@ -888,6 +888,12 @@ export default function FilesApp() {
         disabled: !single,
         onSelect: () => open(entry),
       },
+      ...(single && folder
+        ? openTerminalEntries(t("desktop.menu.openTerminal"), permissions, {
+            root: location.root,
+            path: paths[0]!,
+          })
+        : []),
       {
         kind: "item",
         id: "compress",
@@ -1095,7 +1101,7 @@ export default function FilesApp() {
       onCheckedChange: () => setView("list"),
     },
     { kind: "separator", id: "s2" },
-    ...openTerminalEntries(t("desktop.menu.openTerminal"), permissions),
+    ...openTerminalEntries(t("desktop.menu.openTerminal"), permissions, location),
     {
       kind: "item",
       id: "refresh",

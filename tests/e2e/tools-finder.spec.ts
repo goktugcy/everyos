@@ -17,6 +17,22 @@ test("Files looks like Finder: fixed favourites, icon and list views, terminal a
   const files = page.locator('[data-app-id="everyos.files"]');
   const sidebar = files.getByTestId("files-sidebar");
   const row = (name: string) => files.getByTestId("file-row").filter({ hasText: name });
+  const terminal = page.locator('[data-app-id="everyos.terminal"]');
+  const checkTerminalDirectory = async (folder: RegExp) => {
+    await page.getByRole("menuitem", { name: "Terminal aç" }).click();
+    await expect(terminal.getByTestId("terminal-app")).toHaveAttribute(
+      "data-terminal-phase",
+      "connected",
+    );
+    await terminal.getByRole("textbox", { name: "Terminal girdisi" }).focus();
+    await page.keyboard.type('basename "$PWD"');
+    await page.keyboard.press("Enter");
+    await expect(
+      terminal.locator(".xterm-accessibility-tree > div").filter({ hasText: folder }),
+    ).toHaveCount(1);
+    await terminal.locator('button[data-kind="close"]').click();
+    await expect(terminal).toHaveCount(0);
+  };
 
   // The home opens first, with its fixed standard folders as icons.
   await expect(sidebar).toContainText("Favoriler");
@@ -31,6 +47,8 @@ test("Files looks like Finder: fixed favourites, icon and list views, terminal a
   await page.getByRole("alertdialog").getByRole("button", { name: "Çöp kutusuna taşı" }).click();
   await expect(files).toContainText("Standart klasörler yeniden adlandırılamaz");
   await expect(row("Resimler")).toBeVisible();
+  await row("Resimler").click({ button: "right" });
+  await checkTerminalDirectory(/^Resimler\s*$/);
 
   // Pictures get thumbnails in the icon view; the list view shows details.
   await sidebar.getByRole("button", { name: "Resimler", exact: true }).click();
@@ -49,11 +67,7 @@ test("Files looks like Finder: fixed favourites, icon and list views, terminal a
 
   // "Open Terminal" from the folder's context menu.
   await files.getByTestId("file-list").click({ button: "right", position: { x: 300, y: 200 } });
-  await page.getByRole("menuitem", { name: "Terminal aç" }).click();
-  const terminal = page.locator('[data-app-id="everyos.terminal"]');
-  await expect(terminal).toHaveCount(1);
-  await terminal.locator('button[data-kind="close"]').click();
-  await expect(terminal).toHaveCount(0);
+  await checkTerminalDirectory(/^Resimler\s*$/);
   await expect
     .poll(
       async () =>
@@ -81,8 +95,7 @@ test("Files looks like Finder: fixed favourites, icon and list views, terminal a
   await page
     .getByTestId("desktop-surface")
     .click({ button: "right", position: { x: 550, y: 250 } });
-  await expect(page.getByRole("menuitem", { name: "Terminal aç" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await checkTerminalDirectory(/^Masaüstü\s*$/);
 });
 
 test("files drag between Files windows and the desktop, which is the Desktop folder", async ({

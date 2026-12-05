@@ -112,6 +112,8 @@ export function accountFiles(options: {
           actor.kind === "user" && roleHasPermission(actor.role, "files:write"),
         ),
       ),
+    "files.directory": (p, { actor }) =>
+      safe(() => service(p, actor).directoryPath(p.root, p.path)),
     "files.list": (p, { actor }) =>
       safe(() => service(p, actor).list(p.root, p.path, p.hidden === "true")),
     "files.properties": (p, { actor }) => safe(() => service(p, actor).properties(p.root, p.path)),

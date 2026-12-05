@@ -149,9 +149,9 @@ The **Files** app (`everyos.files`) looks like the macOS Finder and provides:
   Escape clears selection; keyboard actions
   (arrows, Enter, Backspace, Delete, F2, Ctrl+A/C/X/V).
 - **Context menus:** open, download, cut, copy, paste, rename, duplicate, copy path, properties,
-  delete; on the background also the view and **Open Terminal** (with `terminal:access`, a new
-  Terminal window; it does not start in the folder yet). The desktop's context menu has Open
-  Terminal too.
+  delete, and view controls on the background. **Open Terminal** starts a shell in the selected
+  folder or on the desktop or folder shown behind the menu, subject to the linked Linux account's
+  directory permissions. See [Terminal](terminal.md).
 - **Drag and drop** onto folders, the path bar or sidebar places: move, or copy with Alt/Ctrl.
 - **Uploads:** files dropped from the operating system or chosen in a picker upload with progress,
   and ask before replacing an existing file.

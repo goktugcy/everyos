@@ -1,11 +1,12 @@
 import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 import { PassThrough } from "node:stream";
-import type { TerminalServerMessage } from "@everyos/shared";
-import { describe, expect, it } from "vitest";
+import { TERMINAL_LOCKED_CLOSE, type TerminalServerMessage } from "@everyos/shared";
+import { describe, expect, it, vi } from "vitest";
 import { attachTerminalGateway, authorizeUpgrade } from "./modules/terminal/gateway.ts";
 import { TerminalService, type TerminalViewer } from "./modules/terminal/terminal-service.ts";
 import {
+  STRONG_PASSWORD,
   TEST_HOST,
   TEST_ORIGIN,
   withRoles,
@@ -85,6 +86,8 @@ function fakeShell(
       });
     }
   });
+  return (id: string, text: string) =>
+    sessions.get(id)?.push({ type: "output", data: Buffer.from(text).toString("base64") });
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -173,6 +176,66 @@ describe("terminal gateway", () => {
     });
     expect(await (await admin.get("/api/terminal/sessions")).json()).toEqual({ sessions: [] });
   });
+
+  it("detaches immediately on lock and reattaches only under the unlocked owning session", async () => {
+    const { ctx, admin } = await withRoles();
+    const emitOutput = fakeShell(ctx);
+    const terminals = ctx.services.terminals;
+    const request = upgradeRequest(admin);
+    const { viewer } = authorizeUpgrade(ctx.services, request) as { viewer: TerminalViewer };
+    const socket = new FakeSocket();
+    await terminals.connect(socket as never, viewer, { cols: 80, rows: 24 });
+    try {
+      await settle();
+      const id = terminals.sessions()[0]!.id;
+      socket.type("before lock");
+      await settle();
+      expect((await admin.post("/api/auth/lock")).status).toBe(204);
+      expect(socket.closed?.code).toBe(TERMINAL_LOCKED_CLOSE);
+      expect(terminals.sessions()).toEqual([expect.objectContaining({ id, attached: false })]);
+      expect(authorizeUpgrade(ctx.services, request)).toEqual({ status: 423 });
+      socket.type("while locked");
+      socket.control({ type: "resize", cols: 90, rows: 30 });
+      expect(ctx.agent.calls.filter((call) => call.op === "terminal.input")).toHaveLength(1);
+      expect(ctx.agent.calls.some((call) => call.op === "terminal.resize")).toBe(false);
+      expect(ctx.agent.calls.some((call) => call.op === "terminal.close")).toBe(false);
+      emitOutput(id, "output while locked");
+      await settle();
+      expect(socket.output()).toBe("$ before lock");
+
+      const other = new FakeSocket();
+      await terminals.connect(
+        other as never,
+        { ...viewer, sessionId: "other" },
+        {
+          resume: id,
+          cols: 80,
+          rows: 24,
+        },
+      );
+      expect(other.closed?.code).toBe(4404);
+      expect((await admin.post("/api/auth/unlock", { password: STRONG_PASSWORD })).status).toBe(
+        200,
+      );
+      const resumed = new FakeSocket();
+      const offset = Buffer.byteLength("$ before lock");
+      await terminals.connect(resumed as never, viewer, { resume: id, offset, cols: 80, rows: 24 });
+      expect(resumed.messages()[0]).toMatchObject({
+        type: "ready",
+        sessionId: id,
+        resumed: true,
+        replayFrom: offset,
+      });
+      expect(resumed.output()).toBe("output while locked");
+
+      expect((await admin.post("/api/auth/lock")).status).toBe(204);
+      terminals.revalidate(() => "revoked");
+      expect(terminals.sessions()).toEqual([]);
+      expect(ctx.agent.calls.some((call) => call.op === "terminal.close")).toBe(true);
+    } finally {
+      terminals.stop();
+    }
+  });
 });
 
 describe("terminal sessions", () => {
@@ -209,6 +272,50 @@ describe("terminal sessions", () => {
       expect(ctx.agent.calls.some((call) => call.op === "terminal.open")).toBe(false);
     } finally {
       terminals.stop();
+    }
+  });
+
+  it("does not start a shell if the browser session locks while status is pending", async () => {
+    const { ctx, terminals, admin } = await service();
+    const { promise, resolve } = Promise.withResolvers<unknown>();
+    ctx.agent.handlers.set("terminal.status", () => promise);
+    const socket = new FakeSocket();
+    let locked = false;
+    const pending = terminals.connect(socket as never, admin, {
+      cols: 80,
+      rows: 24,
+      checkAccess: () => (locked ? "locked" : "allowed"),
+    });
+    try {
+      locked = true;
+      resolve({ enabled: true, user: "pi", shell: "/bin/bash" });
+      await pending;
+      expect(socket.closed?.code).toBe(TERMINAL_LOCKED_CLOSE);
+      expect(terminals.sessions()).toEqual([]);
+      expect(ctx.agent.calls.some((call) => call.op === "terminal.open")).toBe(false);
+    } finally {
+      terminals.stop();
+    }
+  });
+
+  it("suspends disconnect grace during a lock while preserving the idle limit", async () => {
+    const { terminals, admin } = await service({ graceMs: 60_000, idleMs: 90_000 });
+    vi.useFakeTimers();
+    try {
+      const socket = new FakeSocket();
+      await terminals.connect(socket as never, admin, { cols: 80, rows: 24 });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(socket.messages()[0]?.type).toBe("ready");
+      socket.close(1006, "disconnected");
+      terminals.suspend(admin.sessionId);
+
+      await vi.advanceTimersByTimeAsync(70_000);
+      expect(terminals.sessions()).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(terminals.sessions()).toEqual([]);
+    } finally {
+      terminals.stop();
+      vi.useRealTimers();
     }
   });
 
@@ -355,7 +462,7 @@ describe("terminal sessions", () => {
     await terminals.connect(three as never, admin, { cols: 80, rows: 24 });
     expect(three.closed?.code).toBe(4429);
 
-    terminals.revalidate(() => false);
+    terminals.revalidate(() => "revoked");
     expect(one.messages().at(-1)).toMatchObject({ type: "exit", reason: "revoked" });
     expect(terminals.sessions()).toEqual([]);
 

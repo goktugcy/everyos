@@ -984,6 +984,8 @@ export const tr = {
       missing: "Oturum bulunamadı veya yeniden bağlanma süresi doldu.",
       elsewhere: "Bu oturum başka bir pencerede açıldı.",
       limit: "Terminal oturum sınırına ulaşıldı. Ayrılmış bir oturumu sonlandırın.",
+      directory:
+        "Terminal bu klasöre erişemedi. Bağlı Linux hesabının klasör izinlerini kontrol edin.",
       "reconnect-timeout": "Yeniden bağlanma süresi doldu. Eski kabuk sunucu tarafından kapatılır.",
     },
     sessions: {

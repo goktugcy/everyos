@@ -6,7 +6,7 @@ import { Alert } from "../../components/ui/alert.tsx";
 import { api } from "../../lib/api.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDateTime } from "../../lib/format.ts";
-import { usePermissions } from "../../stores/session-store.ts";
+import { usePermissions, useSessionStore } from "../../stores/session-store.ts";
 import { requestConfirm } from "../../desktop/menus/confirm.tsx";
 import { subscribeTopic } from "../../lib/event-stream.ts";
 
@@ -27,6 +27,7 @@ const FAILURE_MESSAGES = {
 export function SelfUpdatePanel() {
   const { t, i18n } = useTranslation();
   const canManage = usePermissions().includes("system:manage");
+  const locked = useSessionStore((state) => state.locked);
   const [status, setStatus] = useState<SelfUpdateStatus | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [connectionError, setConnectionError] = useState<unknown>(null);
@@ -43,6 +44,7 @@ export function SelfUpdatePanel() {
     setConnectionError(null);
   }, []);
   useEffect(() => {
+    if (locked) return;
     let disposed = false;
     const refresh = async () => {
       readController.current?.abort();
@@ -73,7 +75,7 @@ export function SelfUpdatePanel() {
       unsubscribe();
       clearInterval(timer);
     };
-  }, [acceptStatus]);
+  }, [acceptStatus, locked]);
   const check = async () => {
     setBusy(true);
     setError(null);

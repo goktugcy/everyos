@@ -93,6 +93,11 @@ host mutations or instance configuration rights. Security preference edits and w
 are audited. Session locking is enforced by the API, with explicit read exceptions needed to
 render the lock screen after a reload.
 
+Desktop resources pause while locked and refresh after the server confirms unlock. The shared
+API client can resume a blocked GET within the same browser session. Terminal sockets detach
+immediately, keeping the shell and bounded replay buffer within the existing idle limit.
+Suspended shells can reattach only from the unlocked session that owned the socket.
+
 Preference writes are serialized per document and debounced. Logout waits for in-flight writes;
 failed writes are retried only within the same signed-in session. UI resets save defaults through
 that queue rather than racing a DELETE against an earlier PUT. A failed load shows an error and

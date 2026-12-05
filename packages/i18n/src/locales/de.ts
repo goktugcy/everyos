@@ -1024,6 +1024,8 @@ export const de: LocaleMessages = {
       elsewhere: "Diese Sitzung wurde in einem anderen Fenster geöffnet.",
       limit:
         "Die maximale Anzahl an Terminalsitzungen ist erreicht. Beende eine getrennte Sitzung.",
+      directory:
+        "Das Terminal konnte diesen Ordner nicht öffnen. Prüfen Sie die Ordnerberechtigungen des verknüpften Linux-Kontos.",
       "reconnect-timeout":
         "Die Wartezeit für die Wiederverbindung ist abgelaufen. Der Server schließt die alte Shell.",
     },

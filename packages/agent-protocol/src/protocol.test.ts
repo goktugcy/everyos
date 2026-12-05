@@ -100,6 +100,7 @@ function handlers(overrides: Partial<OperationHandlers> = {}): OperationHandlers
     "ai.discover": notUsed,
     "ai.snapshot": notUsed,
     "files.roots": notUsed,
+    "files.directory": notUsed,
     "files.list": notUsed,
     "files.properties": notUsed,
     "files.search": notUsed,

@@ -429,6 +429,39 @@ test("locking is enforced by the API and survives reload without losing windows"
   expect((await page.request.get("/api/system/info")).status()).toBe(200);
 });
 
+test("a desktop read blocked by the lock recovers automatically after unlock", async ({ page }) => {
+  const session = await signIn(page);
+  await page
+    .getByTestId("dock")
+    .getByRole("button", { name: "Sistem İzleyici", exact: true })
+    .click();
+  const app = page.locator('[data-app-id="everyos.system"]');
+  const storage = app.getByRole("tab", { name: "Depolama", exact: true });
+  await expect(storage).toBeVisible();
+  // Lock on the server first so the open tab learns of it from the protected read.
+  expect(
+    (
+      await page.request.post("/api/auth/lock", {
+        headers: { [CSRF_HEADER]: session.csrfToken },
+      })
+    ).status(),
+  ).toBe(204);
+  const denied = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/system/storage" && response.status() === 423,
+  );
+  await storage.click();
+  await denied;
+
+  const lock = page.getByTestId("lock-screen");
+  await expect(lock).toBeVisible();
+  await lock.getByLabel("Parola", { exact: true }).fill(PASSWORD);
+  await lock.getByRole("button", { name: "Kilidi aç", exact: true }).click();
+  await expect(lock).toBeHidden();
+  await expect(storage).toHaveAttribute("aria-selected", "true");
+  await expect(app.getByRole("meter").first()).toBeVisible();
+});
+
 test("desktop and mobile transitions preserve windows and mobile settings are saved", async ({
   page,
 }) => {

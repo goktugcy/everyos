@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
+import { useSessionStore } from "../../stores/session-store.ts";
 
 export interface ApiResource<T> {
   data: T | null;
@@ -13,8 +14,8 @@ export interface ApiResource<T> {
 
 /**
  * Fetches `path` and refreshes it every `refreshMs` while the tab is
- * visible. Changing `path` refetches immediately and keeps showing the
- * previous data until the new response arrives.
+ * visible. Locking pauses requests. Unlocking or changing `path` refetches
+ * while keeping the previous data until the new response arrives.
  */
 export function useApiResource<T>(
   path: string | null,
@@ -24,6 +25,7 @@ export function useApiResource<T>(
   /** Stop interval requests after a terminal response (visibility/manual reloads still work). */
   continuePolling?: (data: T) => boolean,
 ): ApiResource<T> {
+  const locked = useSessionStore((session) => session.locked);
   const [state, setState] = useState<Omit<ApiResource<T>, "reload">>({
     data: null,
     error: null,
@@ -34,26 +36,27 @@ export function useApiResource<T>(
   const reload = useCallback(() => setGeneration((value) => value + 1), []);
 
   useEffect(() => {
-    if (path === null) return;
+    if (path === null || locked) return;
     let controller: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
     let latest: T | null = null;
 
     const load = async () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || useSessionStore.getState().locked) return;
       controller?.abort();
-      controller = new AbortController();
+      const request = new AbortController();
+      controller = request;
       setState((previous) => ({ ...previous, refreshing: previous.data !== null }));
       try {
-        const data = await api<T>(path, { signal: controller.signal });
-        if (!disposed) {
+        const data = await api<T>(path, { signal: request.signal });
+        if (!request.signal.aborted) {
           latest = data;
           setState({ data, error: null, loading: false, refreshing: false });
         }
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
-        if (!disposed)
+        if (!request.signal.aborted)
           setState((previous) => ({ ...previous, error, loading: false, refreshing: false }));
       }
     };
@@ -78,7 +81,7 @@ export function useApiResource<T>(
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [path, refreshMs, generation, refreshKey, continuePolling]);
+  }, [path, refreshMs, generation, refreshKey, continuePolling, locked]);
 
   return { ...state, reload };
 }

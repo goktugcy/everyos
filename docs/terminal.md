@@ -32,6 +32,12 @@ and fixed environment are used, and the UI shows the real account/shell from the
 Root and service accounts cannot be linked. The interactive shell has ordinary Linux permissions;
 its ability to use sudo and installed tools is determined by the host's policy.
 
+**Open Terminal** on the desktop background, in a Files directory, or on a folder opens a new
+shell in that directory. Files resolves the location within the current user's allowed roots.
+The PTY changes directory as the linked Linux account. A missing folder, an SFTP-only location,
+or a folder inaccessible to that account (including private EveryOS storage on production
+installations) displays an error. Launch Terminal from the app menu to start in the Linux home.
+
 In development, `EVERYOS_DEV_TERMINAL=1 pnpm dev` enables a real PTY as the developer's own
 unprivileged account. The e2e stack enables this flag in its disposable state directory. This is
 not a terminal simulator and does not grant root access.
@@ -46,9 +52,13 @@ Disabled status reasons are `not-configured`, `user-missing`, `root-refused`, an
 - The API authenticates the WebSocket with the session cookie. Upgrades require a matching
   `Origin` (or a configured public origin) and an unlocked, enabled user with the permission.
   Origin checks prevent cross-site WebSocket hijacking; HTTP deletion also requires CSRF.
-- Every 15 seconds the gateway revalidates the session, lock state, account and permission.
-  Revoked access ends the shell. Reconnection probes the ordinary protected status endpoint,
-  so HTTP 401/403/423 also stops retries and invokes the client's session handling.
+- Locking immediately disconnects every terminal socket owned by that browser session. The API
+  stops accepting input and resize frames and buffers output for replay. The shell can keep running
+  within its existing idle limit. A lock suspends the ordinary disconnect grace period; only the
+  same browser session, after unlocking, can reattach a shell that was detached by the lock.
+- Every 15 seconds the gateway revalidates session expiry, lock state, account and permissions,
+  including for detached shells. Revoked access ends the shell. Reconnection probes the ordinary
+  protected status endpoint, so HTTP 401/403 ends retries and 423 pauses them until unlock.
 - Limits are four sessions per user and twelve overall, with a 30-minute input idle timeout.
 - A dropped connection has a 60-second reconnect grace period. The API retains at most 256 KiB
   of output for replay. A newer attachment replaces the older socket.
@@ -60,12 +70,12 @@ Disabled status reasons are `not-configured`, `user-missing`, `root-refused`, an
 
 All paths below include the `/api` prefix:
 
-| Endpoint                                          | Result                                                                          |
-| ------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `GET /terminal/status`                            | `{ enabled: true, user, shell }` or `{ enabled: false, reason }`                |
-| `GET /terminal/sessions`                          | `{ sessions: TerminalSessionView[] }`; own sessions, or all with `users:manage` |
-| `DELETE /terminal/sessions/:id`                   | End an owned session (or any with `users:manage`); `204`                        |
-| `GET /terminal/ws?cols=80&rows=24&session=<uuid>` | WebSocket upgrade; omit `session` for a new shell                               |
+| Endpoint                                          | Result                                                                                                                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /terminal/status`                            | `{ enabled: true, user, shell }` or `{ enabled: false, reason }`                                                                                                                |
+| `GET /terminal/sessions`                          | `{ sessions: TerminalSessionView[] }`; own sessions, or all with `users:manage`                                                                                                 |
+| `DELETE /terminal/sessions/:id`                   | End an owned session (or any with `users:manage`); `204`                                                                                                                        |
+| `GET /terminal/ws?cols=80&rows=24&session=<uuid>` | WebSocket upgrade; omit `session` for a new shell. Optional `offset` is the next output byte to replay. For a new shell, `root` and `path` specify the initial Files directory. |
 
 Client keystrokes/paste are UTF-8 **binary** frames, each at most 64 KiB. Client controls are
 JSON **text** frames: `{ "type": "resize", "cols": 80, "rows": 24 }`. Columns range from 2 to
@@ -73,21 +83,24 @@ JSON **text** frames: `{ "type": "resize", "cols": 80, "rows": 24 }`. Columns ra
 UTF-8 decoding works across frame boundaries. Server text frames are:
 
 ```json
-{ "type": "ready", "sessionId": "<uuid>", "account": "server-operator", "shell": "/bin/bash", "resumed": false }
+{ "type": "ready", "sessionId": "<uuid>", "account": "server-operator", "shell": "/bin/bash", "resumed": false, "replayFrom": 0 }
 { "type": "exit", "reason": "exited", "code": 0 }
 ```
 
 Exit reasons: `exited`, `idle`, `closed`, `revoked`, `error`; `code` can be `null`.
 Final close codes: `4000` ended, `4403` disabled/agent unavailable, `4404` session missing,
-`4409` opened elsewhere, `4429` session limit. The app localizes them and offers an explicit
+`4409` opened elsewhere, `4410` directory unavailable, `4429` session limit. The app localizes them and offers an explicit
 new-session action. It never automatically creates a replacement after a final close or exit.
+Close code `4423` means the browser session is locked and the connection can resume after unlock.
 
 ## Client lifecycle
 
 Unexpected drops retry with exponential delays from 500 ms up to 5 seconds, stopping before
-55 seconds. Retries carry the same session ID. Before replay the local terminal is reset so
-output is not duplicated. Only the bounded server replay is recoverable; a full terminal screen
-or history beyond that buffer is not guaranteed after a long output stream.
+55 seconds. During a lock the client pauses retries and retains the terminal session ID, then
+reattaches automatically after the password is accepted. The client asks for output from the last
+byte it received. When the API still has that offset, the client appends the missing bytes to the
+existing terminal screen. When a reload discards the local screen or a long gap exceeds the
+server buffer, the client rebuilds from the remaining bounded replay.
 
 The session ID is stored in `sessionStorage`, scoped by user and window, so a page reload can
 reattach within the grace period. IDs are not stored in synchronized desktop preferences. If

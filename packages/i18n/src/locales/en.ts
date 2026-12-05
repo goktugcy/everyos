@@ -957,6 +957,8 @@ export const en: Messages = {
       missing: "The session was not found or the reconnect grace period expired.",
       elsewhere: "This session was opened in another window.",
       limit: "The terminal session limit was reached. End a detached session.",
+      directory:
+        "Terminal could not enter this folder. Check the linked Linux account’s folder permissions.",
       "reconnect-timeout":
         "The reconnect grace period expired. The server will close the old shell.",
     },

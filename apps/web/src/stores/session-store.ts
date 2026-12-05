@@ -7,6 +7,7 @@ import {
   onSessionLocked,
   onTwoFactorRequired,
   onUnauthenticated,
+  resumeSessionReads,
   setCsrfToken,
 } from "../lib/api.ts";
 
@@ -68,8 +69,15 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   },
 
   setSession: (session) => {
+    const previous = get();
     setCsrfToken(session.csrfToken);
     applyLocale(session.user.locale);
+    if (
+      previous.locked &&
+      !session.session.locked &&
+      previous.session?.session.id === session.session.id
+    )
+      resumeSessionReads();
     set({ session, phase: "authenticated", locked: session.session.locked });
   },
 
@@ -82,14 +90,15 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 
   lock: async () => {
     if (get().locked) return;
+    const session = get().session?.session;
     await api("/auth/lock", { method: "POST" });
-    set({ locked: true });
+    if (get().session?.session === session) get().markLocked();
   },
 
   unlock: async (password) => {
-    get().setSession(
-      await api<SessionInfo>("/auth/unlock", { method: "POST", body: { password } }),
-    );
+    const id = get().session?.session.id;
+    const session = await api<SessionInfo>("/auth/unlock", { method: "POST", body: { password } });
+    if (get().session?.session.id === id) get().setSession(session);
   },
 
   markLocked: () => {
@@ -97,8 +106,11 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   },
 
   refresh: async () => {
-    if (get().phase !== "authenticated") return;
-    get().setSession(await api<SessionInfo>("/auth/session"));
+    const previous = get();
+    if (previous.phase !== "authenticated") return;
+    const session = await api<SessionInfo>("/auth/session");
+    if (get().session === previous.session && get().locked === previous.locked)
+      get().setSession(session);
   },
 
   signOut: async () => {

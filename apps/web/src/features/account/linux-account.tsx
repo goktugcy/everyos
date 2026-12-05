@@ -15,6 +15,7 @@ import { Select } from "../../components/ui/select.tsx";
 import { api } from "../../lib/api.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDateTime } from "../../lib/format.ts";
+import { useSessionStore } from "../../stores/session-store.ts";
 
 export function LinuxBindingDialog({
   user,
@@ -135,17 +136,19 @@ export function LinuxBindingDialog({
 
 export function LinuxAccountSection() {
   const { t, i18n } = useTranslation();
+  const locked = useSessionStore((state) => state.locked);
   const [status, setStatus] = useState<LinuxAccountStatus | null>(null);
   const [password, setPassword] = useState("");
   const [duration, setDuration] = useState<LinuxPrivilegeDuration>("15m");
   const [editing, setEditing] = useState(false);
   const pending = useRef(false);
   const revision = useRef(0);
+  const initialized = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   useEffect(() => {
+    if (locked) return;
     const abort = new AbortController();
-    let initial = true;
     const load = () => {
       if (pending.current) return;
       const atRevision = revision.current;
@@ -153,9 +156,9 @@ export function LinuxAccountSection() {
         (value) => {
           if (abort.signal.aborted || atRevision !== revision.current) return;
           setStatus(value);
-          if (initial) {
+          if (!initialized.current) {
             setDuration(value.privilegeDuration ?? "15m");
-            initial = false;
+            initialized.current = true;
           }
         },
         (caught: unknown) => {
@@ -169,7 +172,7 @@ export function LinuxAccountSection() {
       abort.abort();
       clearInterval(timer);
     };
-  }, []);
+  }, [locked]);
   const run = async (unlock: boolean) => {
     if (pending.current) return;
     pending.current = true;

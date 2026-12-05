@@ -961,6 +961,7 @@ export const zh: LocaleMessages = {
       missing: "未找到会话，或重新连接的宽限期已过。",
       elsewhere: "此会话已在另一个窗口中打开。",
       limit: "已达到终端会话数量上限。请结束一个已分离的会话。",
+      directory: "终端无法进入此文件夹。请检查关联的 Linux 账户对此文件夹的访问权限。",
       "reconnect-timeout": "重新连接的宽限期已过。服务器将关闭旧的 Shell。",
     },
     sessions: {

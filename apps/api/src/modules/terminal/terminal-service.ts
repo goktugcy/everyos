@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
-import type { Actor } from "@everyos/agent-protocol";
+import { AgentClientError, type Actor } from "@everyos/agent-protocol";
 import type { Logger } from "@everyos/logger";
-import type {
-  Role,
-  TerminalServerMessage,
-  TerminalSessionView,
-  TerminalStatus,
+import {
+  TERMINAL_LOCKED_CLOSE,
+  TERMINAL_DIRECTORY_UNAVAILABLE,
+  type Role,
+  type TerminalServerMessage,
+  type TerminalSessionView,
+  type TerminalStatus,
 } from "@everyos/shared";
 import { TerminalClientMessageSchema } from "@everyos/shared/schemas";
 import type { WebSocket } from "ws";
@@ -22,6 +24,8 @@ export interface TerminalViewer {
   ip: string;
 }
 
+export type TerminalAccess = "allowed" | "locked" | "revoked";
+
 interface Session {
   id: string;
   owner: TerminalViewer;
@@ -32,11 +36,13 @@ interface Session {
   socket: WebSocket | null;
   scrollback: Buffer[];
   scrollbackBytes: number;
+  outputBytes: number;
   controller: AbortController;
   graceTimer: NodeJS.Timeout | null;
   idleTimer: NodeJS.Timeout | null;
   ended: boolean;
   ready: boolean;
+  suspended: boolean;
 }
 
 export interface TerminalLimits {
@@ -61,6 +67,7 @@ export const DEFAULT_TERMINAL_LIMITS: TerminalLimits = {
 export const TERMINAL_CLOSE = {
   disabled: 4403,
   notFound: 4404,
+  directory: 4410,
   limit: 4429,
   replaced: 4409,
   ended: 4000,
@@ -117,16 +124,28 @@ export class TerminalService {
   async connect(
     socket: WebSocket,
     viewer: TerminalViewer,
-    options: { resume?: string | undefined; cols: number; rows: number },
+    options: {
+      resume?: string | undefined;
+      offset?: number | undefined;
+      cols: number;
+      rows: number;
+      checkAccess?: () => TerminalAccess;
+      resolveDirectory?: () => Promise<string>;
+    },
   ): Promise<void> {
     if (options.resume) {
       const session = this.#sessions.get(options.resume);
-      if (!session || session.ended || session.owner.userId !== viewer.userId) {
+      if (
+        !session ||
+        session.ended ||
+        session.owner.userId !== viewer.userId ||
+        (session.suspended && session.owner.sessionId !== viewer.sessionId)
+      ) {
         socket.close(TERMINAL_CLOSE.notFound, "session not found");
         return;
       }
       session.owner = viewer;
-      this.#attach(session, socket, true);
+      this.#attach(session, socket, true, options.offset);
       this.#resize(session, options.cols, options.rows);
       return;
     }
@@ -135,20 +154,37 @@ export class TerminalService {
       socket.close(TERMINAL_CLOSE.limit, "too many sessions");
       return;
     }
-    let status: TerminalStatus;
-    try {
-      status = await this.status(viewer);
-    } catch {
-      socket.close(TERMINAL_CLOSE.disabled, "agent unavailable");
-      return;
-    }
-    if (!status.enabled) {
-      socket.close(TERMINAL_CLOSE.disabled, status.reason);
-      return;
-    }
+    const status = await this.status(viewer).catch(() => null);
     // Status awaits the agent: the browser can leave and other openings can
-    // consume the quota before it returns. Check both before creating a shell.
+    // consume the quota or the session can lose access before it returns.
     if (socket.readyState !== 1) return;
+    const access = options.checkAccess?.() ?? "allowed";
+    if (access !== "allowed") {
+      if (access === "locked") socket.close(TERMINAL_LOCKED_CLOSE, "session locked");
+      else socket.close(TERMINAL_CLOSE.disabled, "access revoked");
+      return;
+    }
+    if (!status?.enabled) {
+      socket.close(TERMINAL_CLOSE.disabled, status?.reason ?? "agent unavailable");
+      return;
+    }
+    let directory: string | undefined;
+    if (options.resolveDirectory) {
+      try {
+        directory = await options.resolveDirectory();
+      } catch {
+        if (socket.readyState === 1)
+          socket.close(TERMINAL_CLOSE.directory, "directory unavailable");
+        return;
+      }
+      if (socket.readyState !== 1) return;
+      const current = options.checkAccess?.() ?? "allowed";
+      if (current !== "allowed") {
+        if (current === "locked") socket.close(TERMINAL_LOCKED_CLOSE, "session locked");
+        else socket.close(TERMINAL_CLOSE.disabled, "access revoked");
+        return;
+      }
+    }
     if (
       this.sessions(viewer.userId).length >= this.#limits.perUser ||
       this.sessions().length >= this.#limits.total
@@ -166,11 +202,13 @@ export class TerminalService {
       socket: null,
       scrollback: [],
       scrollbackBytes: 0,
+      outputBytes: 0,
       controller: new AbortController(),
       graceTimer: null,
       idleTimer: null,
       ended: false,
       ready: false,
+      suspended: false,
     };
     this.#sessions.set(session.id, session);
     this.#audit.record({
@@ -181,7 +219,7 @@ export class TerminalService {
       target: session.account,
       details: { sessionId: session.id },
     });
-    void this.#run(session, options.cols, options.rows);
+    void this.#run(session, options.cols, options.rows, directory);
     this.#attach(session, socket, false);
   }
 
@@ -197,22 +235,43 @@ export class TerminalService {
     return true;
   }
 
-  /** Re-checks access of connected browsers; `allowed` answers for a browser session. */
-  revalidate(allowed: (viewer: TerminalViewer) => boolean): void {
-    for (const session of this.#sessions.values())
-      if (!session.ended && !allowed(session.owner)) this.#end(session, "revoked", null);
+  /** Disconnects this browser session immediately when the API locks it. */
+  suspend(browserSessionId: string): void {
+    for (const session of this.#sessions.values()) {
+      if (session.owner.sessionId === browserSessionId) this.#suspend(session);
+    }
+  }
+
+  revalidate(checkAccess: (viewer: TerminalViewer) => TerminalAccess): void {
+    for (const session of this.#sessions.values()) {
+      const access = checkAccess(session.owner);
+      if (access === "revoked") this.#end(session, "revoked", null);
+      else if (access === "locked") this.#suspend(session);
+    }
   }
 
   stop(): void {
     for (const session of this.#sessions.values()) this.#end(session, "closed", null);
   }
 
-  async #run(session: Session, cols: number, rows: number): Promise<void> {
+  #suspend(session: Session): void {
+    if (session.suspended) return;
+    session.suspended = true;
+    if (session.graceTimer) clearTimeout(session.graceTimer);
+    session.graceTimer = null;
+    const socket = session.socket;
+    session.socket = null;
+    socket?.close(TERMINAL_LOCKED_CLOSE, "session locked");
+    // A shell that has not sent its ID cannot be reattached by the browser.
+    if (!session.ready) this.#end(session, "closed", null);
+  }
+
+  async #run(session: Session, cols: number, rows: number, directory?: string): Promise<void> {
     let code: number | null = null;
     try {
       for await (const event of this.#agent.stream(
         "terminal.open",
-        { sessionId: session.id, cols, rows },
+        { sessionId: session.id, cols, rows, ...(directory !== undefined ? { directory } : {}) },
         this.#actor(session.owner),
         { signal: session.controller.signal },
       )) {
@@ -228,21 +287,35 @@ export class TerminalService {
       this.#end(session, "exited", code);
     } catch (error) {
       if (!session.ended) {
+        if (error instanceof AgentClientError && error.message === TERMINAL_DIRECTORY_UNAVAILABLE) {
+          this.#end(session, "directory", null);
+          return;
+        }
         this.#logger.warn("Terminal stream ended with an error", { sessionId: session.id, error });
         this.#end(session, "error", null);
       }
     }
   }
 
-  #attach(session: Session, socket: WebSocket, resumed: boolean): void {
+  #attach(session: Session, socket: WebSocket, resumed: boolean, offset?: number): void {
+    session.suspended = false;
     if (session.graceTimer) clearTimeout(session.graceTimer);
     session.graceTimer = null;
     // One browser per session: a newer tab takes over.
     if (session.socket && session.socket !== socket)
       session.socket.close(TERMINAL_CLOSE.replaced, "opened elsewhere");
     session.socket = socket;
-    if (session.ready) this.#ready(session, resumed);
-    for (const chunk of session.scrollback) socket.send(chunk, { binary: true });
+    const firstByte = session.outputBytes - session.scrollbackBytes;
+    const replayFrom =
+      offset !== undefined && offset >= firstByte && offset <= session.outputBytes
+        ? offset
+        : firstByte;
+    if (session.ready) this.#ready(session, resumed, replayFrom);
+    let skip = replayFrom - firstByte;
+    for (const chunk of session.scrollback) {
+      if (skip < chunk.length) socket.send(chunk.subarray(skip), { binary: true });
+      skip = Math.max(0, skip - chunk.length);
+    }
     this.#touch(session);
 
     socket.on("message", (data, binary) => {
@@ -285,17 +358,19 @@ export class TerminalService {
     });
   }
 
-  #ready(session: Session, resumed: boolean): void {
+  #ready(session: Session, resumed: boolean, replayFrom = 0): void {
     this.#send(session, {
       type: "ready",
       sessionId: session.id,
       account: session.account,
       shell: session.shell,
       resumed,
+      replayFrom,
     });
   }
 
   #output(session: Session, chunk: Buffer): void {
+    session.outputBytes += chunk.length;
     session.scrollback.push(chunk);
     session.scrollbackBytes += chunk.length;
     while (session.scrollbackBytes > this.#limits.scrollbackBytes && session.scrollback.length > 1)

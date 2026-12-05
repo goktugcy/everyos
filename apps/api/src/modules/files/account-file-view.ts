@@ -106,6 +106,11 @@ export class AccountFileView {
           hidden: hidden ? "true" : "false",
         });
   }
+  directoryPath(root: string, path: string) {
+    return root === "home"
+      ? this.personal.directoryPath(root, path)
+      : this.#call("files.directory", { ...this.#params(), root, path });
+  }
   properties(root: string, path: string) {
     return root === "home"
       ? this.personal.properties(root, path)

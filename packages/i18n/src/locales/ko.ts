@@ -996,6 +996,8 @@ export const ko: LocaleMessages = {
       missing: "세션을 찾을 수 없거나 재연결 유예 시간이 만료되었습니다.",
       elsewhere: "이 세션이 다른 창에서 열렸습니다.",
       limit: "터미널 세션 한도에 도달했습니다. 분리된 세션을 종료하세요.",
+      directory:
+        "터미널에서 이 폴더에 들어갈 수 없습니다. 연결된 Linux 계정의 폴더 권한을 확인하세요.",
       "reconnect-timeout": "재연결 유예 시간이 만료되었습니다. 서버가 이전 셸을 닫습니다.",
     },
     sessions: {

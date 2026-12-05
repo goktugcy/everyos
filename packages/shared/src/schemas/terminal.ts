@@ -1,9 +1,14 @@
 import { z } from "zod";
 import { TERMINAL_DISABLED_REASONS } from "../terminal.ts";
+import { FileLocationQuerySchema } from "./files.ts";
 
 const SessionIdSchema = z.string().uuid();
 const Cols = z.number().int().min(2).max(500);
 const Rows = z.number().int().min(2).max(300);
+export const TerminalDirectorySchema = z
+  .string()
+  .max(4096)
+  .refine((path) => path.startsWith("/") && !path.includes("\0"));
 /** Base64, at most 64 KiB of raw bytes per message. */
 const Base64Schema = z
   .string()
@@ -19,6 +24,7 @@ export const TerminalOpenSchema = z.strictObject({
   sessionId: SessionIdSchema,
   cols: Cols,
   rows: Rows,
+  directory: TerminalDirectorySchema.optional(),
 });
 
 export const TerminalEventSchema = z.discriminatedUnion("type", [
@@ -48,9 +54,15 @@ export const TerminalClientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("resize"), cols: Cols, rows: Rows }),
 ]);
 
-/** `GET /api/terminal/ws?session=&cols=&rows=` */
-export const TerminalConnectQuerySchema = z.strictObject({
-  session: SessionIdSchema.optional(),
-  cols: z.coerce.number().int().min(2).max(500).default(80),
-  rows: z.coerce.number().int().min(2).max(300).default(24),
-});
+/** `GET /api/terminal/ws`; the initial location is only accepted for a new shell. */
+export const TerminalConnectQuerySchema = z
+  .strictObject({
+    session: SessionIdSchema.optional(),
+    offset: z.coerce.number().int().nonnegative().optional(),
+    cols: z.coerce.number().int().min(2).max(500).default(80),
+    rows: z.coerce.number().int().min(2).max(300).default(24),
+    ...FileLocationQuerySchema.partial().shape,
+  })
+  .refine(({ session, root, path }) =>
+    root === undefined ? path === undefined : path !== undefined && session === undefined,
+  );

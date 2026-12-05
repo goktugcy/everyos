@@ -1027,6 +1027,8 @@ export const it: LocaleMessages = {
       elsewhere: "Questa sessione è stata aperta in un'altra finestra.",
       limit:
         "È stato raggiunto il limite di sessioni del terminale. Termina una sessione scollegata.",
+      directory:
+        "Il terminale non ha potuto accedere a questa cartella. Controlla i permessi dell’account Linux collegato.",
       "reconnect-timeout":
         "Il periodo di tolleranza per la riconnessione è scaduto. Il server chiuderà la vecchia shell.",
     },

@@ -962,7 +962,7 @@ export function DesktopSurface() {
             },
           ]
         : []),
-      ...openTerminalEntries(t("desktop.menu.openTerminal"), permissions),
+      ...openTerminalEntries(t("desktop.menu.openTerminal"), permissions, location),
       { kind: "separator", id: "s0" },
       {
         kind: "item",
@@ -1050,6 +1050,9 @@ export function DesktopSurface() {
         icon: <FolderOpen />,
         onSelect: () => openEntry(entry),
       },
+      ...(folderEntry
+        ? openTerminalEntries(t("desktop.menu.openTerminal"), permissions, target)
+        : []),
       {
         kind: "item",
         id: "compress",

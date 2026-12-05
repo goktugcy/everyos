@@ -6,7 +6,9 @@ import { WebSocketServer } from "ws";
 import { resolveClientInfo } from "../../http/client-info.ts";
 import { SECURE_SESSION_COOKIE, SESSION_COOKIE } from "../auth/session-cookie.ts";
 import type { Services } from "../../services.ts";
-import type { TerminalViewer } from "./terminal-service.ts";
+import { needsTwoFactorSetup } from "../auth/two-factor-policy.ts";
+import { fileViewFor } from "../files/file-view.ts";
+import type { TerminalAccess, TerminalViewer } from "./terminal-service.ts";
 
 export const TERMINAL_PATH = "/api/terminal/ws";
 const ACCESS_CHECK_MS = 15_000;
@@ -61,7 +63,8 @@ export function authorizeUpgrade(
   const user = session ? services.users.findById(session.userId) : null;
   if (!session || !user || user.disabled) return { status: 401 };
   if (session.lockedAt !== null) return { status: 423 };
-  if (!ROLE_PERMISSIONS[user.role].has("terminal:access")) return { status: 403 };
+  if (!ROLE_PERMISSIONS[user.role].has("terminal:access") || needsTwoFactorSetup(services.db, user))
+    return { status: 403 };
   return {
     viewer: {
       userId: user.id,
@@ -73,17 +76,18 @@ export function authorizeUpgrade(
   };
 }
 
-/** Whether a terminal's browser session may still use it (locked, revoked or demoted ends it). */
-function stillAllowed(services: Services, viewer: TerminalViewer): boolean {
+function terminalAccess(services: Services, viewer: TerminalViewer): TerminalAccess {
   const session = services.sessions.peek(viewer.sessionId);
   const user = services.users.findById(viewer.userId);
-  return Boolean(
-    session &&
-    session.lockedAt === null &&
-    user &&
-    !user.disabled &&
-    ROLE_PERMISSIONS[user.role].has("terminal:access"),
-  );
+  if (
+    session?.userId !== viewer.userId ||
+    !user ||
+    user.disabled ||
+    !ROLE_PERMISSIONS[user.role].has("terminal:access") ||
+    needsTwoFactorSetup(services.db, user)
+  )
+    return "revoked";
+  return session.lockedAt === null ? "allowed" : "locked";
 }
 
 /** Serves `GET /api/terminal/ws` upgrades on the API's HTTP server. */
@@ -112,17 +116,39 @@ export function attachTerminalGateway(server: Server, services: Services): () =>
     if ("status" in decision) return reject(socket, decision.status);
     const query = TerminalConnectQuerySchema.safeParse(Object.fromEntries(url.searchParams));
     if (!query.success) return reject(socket, 403);
+    const { root, path } = query.data;
+    const { viewer } = decision;
     wss.handleUpgrade(request, socket, head, (ws) => {
-      void services.terminals.connect(ws, decision.viewer, {
+      void services.terminals.connect(ws, viewer, {
         resume: query.data.session,
+        offset: query.data.offset,
         cols: query.data.cols,
         rows: query.data.rows,
+        checkAccess: () => terminalAccess(services, viewer),
+        ...(root !== undefined && path !== undefined
+          ? {
+              resolveDirectory: () => {
+                const user = services.users.findById(viewer.userId);
+                const permissions = ROLE_PERMISSIONS[viewer.role];
+                if (!user || !permissions.has("files:read"))
+                  throw new Error("Terminal folder access denied");
+                const files = fileViewFor(
+                  services,
+                  { user, permissions, actor: { kind: "user", ...viewer } },
+                  { signal: AbortSignal.timeout(6000), logger: services.logger },
+                );
+                return services.files.withAccess(viewer.userId, () =>
+                  files.directoryPath(root, path),
+                );
+              },
+            }
+          : {}),
       });
     });
   };
   server.on("upgrade", onUpgrade);
   const timer = setInterval(
-    () => services.terminals.revalidate((viewer) => stillAllowed(services, viewer)),
+    () => services.terminals.revalidate((viewer) => terminalAccess(services, viewer)),
     ACCESS_CHECK_MS,
   );
   timer.unref();

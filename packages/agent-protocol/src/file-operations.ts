@@ -16,6 +16,7 @@ import {
   FileNameSchema,
   TrashEntrySchema,
   ArchiveStageLocationSchema,
+  TerminalDirectorySchema,
 } from "@everyos/shared/schemas";
 
 const number = z.number().nonnegative();
@@ -68,6 +69,7 @@ const roots = z.array(
 const transferId = z.string().uuid();
 export const AGENT_FILE_OPERATIONS = {
   "files.roots": file(z.strictObject({}), roots),
+  "files.directory": file(FileLocationQuerySchema, TerminalDirectorySchema),
   "files.list": file(
     FileListQuerySchema,
     z.strictObject({

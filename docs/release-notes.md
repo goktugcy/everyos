@@ -1,3 +1,12 @@
+EveryOS 0.1.59 improves Terminal and session recovery.
+
+- Open Terminal from the desktop background, a Files window, or a folder's context menu to start
+  in that directory, subject to the linked Linux account's filesystem permissions.
+- Lock keeps the current Terminal shell available for reattachment by the same browser session.
+  Reconnecting restores output from the last received byte where it is still buffered.
+- Requests paused by a session lock can retry after unlocking without clearing the desktop session.
+- The standalone SDK packages ship together as version 1.1.2.
+
 EveryOS 0.1.58 improves external disk maintenance and keeps application windows stable.
 
 - Disk Utility 1.1.1 can prepare externally mounted disks for formatting after native target

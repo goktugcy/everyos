@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers.ts";
+import { PASSWORD, signIn } from "./helpers.ts";
 
 /*
  * Phase 3 host integration. The e2e stack runs the agent with
@@ -125,6 +125,19 @@ test("logs open filtered from a service and follow new entries live", async ({ p
   await logs.getByTestId("logs-live").click();
   await expect(logs.getByTestId("logs-live")).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => rows.count(), { timeout: 15_000 }).toBeGreaterThan(before);
+
+  await page.keyboard.press("Control+Alt+l");
+  const lock = page.getByTestId("lock-screen");
+  await expect(lock).toBeVisible();
+  const resumed = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/logs/stream" && response.status() === 200,
+  );
+  await lock.getByLabel("Parola", { exact: true }).fill(PASSWORD);
+  await lock.getByRole("button", { name: "Kilidi aç", exact: true }).click();
+  await resumed;
+  await expect(lock).toBeHidden();
+  await expect(logs.getByTestId("logs-live")).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: test.info().outputPath("logs.png"), animations: "disabled" });
 });
 

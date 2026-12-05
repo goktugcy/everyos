@@ -23,12 +23,35 @@ export class ApiRequestError extends Error {
 }
 
 let csrfToken: string | null = null;
+let sessionChange = new AbortController();
 let unauthenticatedHandler: (() => void) | null = null;
 let lockedHandler: (() => void) | null = null;
 let twoFactorHandler: (() => void) | null = null;
 
 export function setCsrfToken(token: string | null): void {
+  if (token === csrfToken) return;
   csrfToken = token;
+  resumeSessionReads();
+}
+
+/** Wake reads waiting for a confirmed unlock or cancel them when the session changes. */
+export function resumeSessionReads(): void {
+  const previous = sessionChange;
+  sessionChange = new AbortController();
+  previous.abort();
+}
+
+function reportSessionLocked(requestSession: AbortSignal): void {
+  if (requestSession === sessionChange.signal) lockedHandler?.();
+}
+
+async function waitForUnlock(requestSession: AbortSignal, signal?: AbortSignal): Promise<void> {
+  const wait = signal ? AbortSignal.any([requestSession, signal]) : requestSession;
+  if (!wait.aborted)
+    await new Promise<void>((resolve) =>
+      wait.addEventListener("abort", () => resolve(), { once: true }),
+    );
+  signal?.throwIfAborted();
 }
 
 /** Called when an authenticated request reports that the session ended. */
@@ -62,6 +85,8 @@ export interface ApiOptions {
 
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const method = options.method ?? "GET";
+  const requestToken = csrfToken;
+  const requestSession = sessionChange.signal;
   const headers: Record<string, string> = { ...options.headers, Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.raw) headers["Content-Type"] = options.raw.contentType;
@@ -116,7 +141,15 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   const code: ClientErrorCode = isErrorCode(error?.code) ? error.code : "UNKNOWN";
   if (response.status === 401 && code === "UNAUTHENTICATED" && !options.quiet401)
     unauthenticatedHandler?.();
-  if (response.status === 423 && code === "SESSION_LOCKED") lockedHandler?.();
+  if (response.status === 423 && code === "SESSION_LOCKED") {
+    reportSessionLocked(requestSession);
+    // A 423 is returned before the route runs. Only reads can resume automatically,
+    // and only under the same credentials that sent the original request.
+    if (method === "GET" && requestToken !== null && requestToken === csrfToken) {
+      await waitForUnlock(requestSession, options.signal);
+      if (requestToken === csrfToken) return api(path, options);
+    }
+  }
   if (response.status === 403 && code === "TWO_FACTOR_REQUIRED") twoFactorHandler?.();
   throw new ApiRequestError(
     response.status,
@@ -133,6 +166,7 @@ export async function postApiEvents(
   signal: AbortSignal,
   onEvent: (event: string, data: unknown) => void,
 ): Promise<void> {
+  const requestSession = sessionChange.signal;
   const headers: Record<string, string> = {
     Accept: "text/event-stream",
     "Content-Type": "application/json",
@@ -149,7 +183,7 @@ export async function postApiEvents(
     const payload = (await response.json().catch(() => null)) as ApiErrorBody | null;
     const code = isErrorCode(payload?.error?.code) ? payload.error.code : "UNKNOWN";
     if (response.status === 401 && code === "UNAUTHENTICATED") unauthenticatedHandler?.();
-    if (response.status === 423 && code === "SESSION_LOCKED") lockedHandler?.();
+    if (response.status === 423 && code === "SESSION_LOCKED") reportSessionLocked(requestSession);
     if (response.status === 403 && code === "TWO_FACTOR_REQUIRED") twoFactorHandler?.();
     throw new ApiRequestError(
       response.status,
@@ -207,6 +241,7 @@ export function uploadWithProgress<T = unknown>(
   signal?: AbortSignal,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
+    const requestSession = sessionChange.signal;
     const xhr = new XMLHttpRequest();
     const finish = traceApiRequest("POST", path, file.size);
     xhr.open("POST", `/api${path}`);
@@ -240,7 +275,7 @@ export function uploadWithProgress<T = unknown>(
       }
       const code: ClientErrorCode = isErrorCode(error?.code) ? error.code : "UNKNOWN";
       if (xhr.status === 401 && code === "UNAUTHENTICATED") unauthenticatedHandler?.();
-      if (xhr.status === 423 && code === "SESSION_LOCKED") lockedHandler?.();
+      if (xhr.status === 423 && code === "SESSION_LOCKED") reportSessionLocked(requestSession);
       if (xhr.status === 403 && code === "TWO_FACTOR_REQUIRED") twoFactorHandler?.();
       reject(
         new ApiRequestError(xhr.status, code, error?.message ?? xhr.statusText, error?.details),

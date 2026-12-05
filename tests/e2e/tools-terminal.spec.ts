@@ -184,6 +184,43 @@ test("terminal supports multiple windows, seven themes and explicit restart afte
   await expect.poll(async () => (await sessions(page)).length).toBe(0);
 });
 
+test("unlock automatically reattaches the same running terminal and its output", async ({
+  page,
+}) => {
+  await signInTerminal(page);
+  const app = await openTerminal(page);
+  const [initial] = await sessions(page);
+  expect(initial).toBeDefined();
+  const input = app.getByRole("textbox", { name: "Terminal girdisi" });
+  await input.focus();
+  await page.keyboard.type("export EVERYOS_LOCK_TEST=preserved; echo before-lock");
+  await page.keyboard.press("Enter");
+  const lines = app.locator(".xterm-accessibility-tree > div");
+  await expect(lines.filter({ hasText: /^before-lock\s*$/ })).toHaveCount(1);
+
+  await app.getByRole("button", { name: "Oturumlar", exact: true }).click();
+  const sessionDialog = page.getByRole("dialog", { name: "Oturumlar", exact: true });
+  await expect(sessionDialog).toBeVisible();
+  await page.keyboard.press("Control+Alt+l");
+  const lock = page.getByTestId("lock-screen");
+  await expect(lock).toBeVisible();
+  expect(await page.evaluate(async () => (await fetch("/api/terminal/status")).status)).toBe(423);
+  await lock.getByLabel("Parola", { exact: true }).fill(PASSWORD);
+  await lock.getByRole("button", { name: "Kilidi aç", exact: true }).click();
+  await expect(lock).toBeHidden();
+  await expect(sessionDialog).toBeVisible();
+  await sessionDialog.getByRole("button", { name: "Kapat", exact: true }).click();
+  await expect(app.getByTestId("terminal-app")).toHaveAttribute("data-terminal-phase", "connected");
+  await expect(app).toContainText("Oturuma yeniden bağlandı");
+  await expect(lines.filter({ hasText: /^before-lock\s*$/ })).toHaveCount(1);
+  expect((await sessions(page)).map((session) => session.id)).toEqual([initial!.id]);
+
+  await input.focus();
+  await page.keyboard.type('echo "$EVERYOS_LOCK_TEST"');
+  await page.keyboard.press("Enter");
+  await expect(lines.filter({ hasText: /^preserved\s*$/ })).toHaveCount(1);
+});
+
 test("detached sessions require confirmation before ending", async ({ page }) => {
   await signInTerminal(page);
   const app = await openTerminal(page);

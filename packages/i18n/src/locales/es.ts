@@ -1025,6 +1025,8 @@ export const es: LocaleMessages = {
       missing: "No se encontró la sesión o expiró el período de gracia para reconectar.",
       elsewhere: "Esta sesión se abrió en otra ventana.",
       limit: "Se alcanzó el límite de sesiones del terminal. Finaliza una sesión desconectada.",
+      directory:
+        "El terminal no pudo entrar en esta carpeta. Comprueba los permisos de la cuenta de Linux vinculada.",
       "reconnect-timeout":
         "Expiró el período de gracia para reconectar. El servidor cerrará el shell anterior.",
     },
