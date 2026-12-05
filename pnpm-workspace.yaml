@@ -7,8 +7,8 @@ packages:
 # Centralized dependency versions. Workspace packages reference these with
 # "catalog:" so every package resolves the exact same version.
 catalog:
-  hono: 4.13.13
-  "@hono/node-server": 2.1.4
+  hono: 4.13.16
+  "@hono/node-server": 2.1.6
   zod: 4.6.6
   yaml: 2.9.1
   re2js: 2.8.7
@@ -33,7 +33,7 @@ catalog:
   "@dnd-kit/core": 6.3.1
   "@dnd-kit/sortable": 10.0.0
   "@dnd-kit/utilities": 3.2.2
-  ws: 8.22.0
+  ws: 8.23.0
   "@types/ws": 8.18.2
   "@xterm/xterm": 6.0.0
   "@xterm/addon-fit": 0.11.0
@@ -46,7 +46,7 @@ catalog:
   mysql2: 3.24.5
   # Markdown for official desktop apps (Notes, Markdown Editor): rendered, then sanitized.
   markdown-it: 15.0.3
-  dompurify: 3.4.17
+  dompurify: 3.5.0
   # Official desktop apps. Editors: CodeMirror 6 (MIT).
   "@codemirror/state": 6.7.6
   "@codemirror/view": 6.43.13
@@ -92,7 +92,10 @@ patchedDependencies:
 # Keep security fixes across direct and transitive consumers, preserving each nanoid major.
 overrides:
   "zod@>=4 <4.6.6": 4.6.6
-  "dompurify@<3.4.17": 3.4.17
+  "dompurify@<3.5.0": 3.5.0
+  "ws@>=8 <8.23.0": 8.23.0
+  "cross-spawn@>=7 <7.1.1": 7.1.1
+  "minimatch@>=7 <11.0.10": 11.0.10
   "nanoid@<4": 3.3.18
   "nanoid@>=4 <5.1.16": 5.1.16
   "undici@>=7 <7.30.1": 7.30.1

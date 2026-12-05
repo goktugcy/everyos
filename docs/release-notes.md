@@ -6,6 +6,8 @@ EveryOS 0.1.59 improves Terminal and session recovery.
   Reconnecting restores output from the last received byte where it is still buffered.
 - Requests paused by a session lock can retry after unlocking without clearing the desktop session.
 - The standalone SDK packages ship together as version 1.1.2.
+- Update security-sensitive dependencies. Notes, Markdown Editor, and Whiteboard receive patch
+  releases containing the updated HTML sanitizer.
 
 EveryOS 0.1.58 improves external disk maintenance and keeps application windows stable.
 
