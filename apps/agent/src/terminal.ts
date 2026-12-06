@@ -59,8 +59,10 @@ env = {
 }
 try:
     os.chdir(cfg.get("directory", cfg["home"]))
-except OSError:
+except OSError as error:
     if "directory" in cfg:
+        if "personal" in cfg:
+            print(f"Personal terminal workspace chdir failed (errno {error.errno})", file=sys.stderr, flush=True)
         sys.exit(125)
     os.chdir("/")
 pid, fd = pty.fork()

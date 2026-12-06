@@ -3,7 +3,7 @@
  * Runs before the relay drops credentials, with no process inheriting a privileged shell.
  */
 export const PERSONAL_TERMINAL_SETUP = String.raw`
-    import ctypes, pwd, tempfile
+    import ctypes, pwd, tempfile, traceback
 
     libc = ctypes.CDLL(None, use_errno=True)
     CLONE_NEWUSER, CLONE_NEWNS = 0x10000000, 0x00020000
@@ -109,7 +109,9 @@ export const PERSONAL_TERMINAL_SETUP = String.raw`
     try:
         cfg["directory"] = open_personal_directory(cfg["personal"])
     except OSError as error:
-        print(f"Personal terminal workspace setup failed (errno {error.errno})", file=sys.stderr, flush=True)
+        frames = traceback.extract_tb(error.__traceback__)
+        frames = [frame.lineno for frame in frames]
+        print(f"Personal terminal workspace setup failed (errno {error.errno}; relay lines {frames})", file=sys.stderr, flush=True)
         sys.exit(125)
     except (KeyError, ValueError):
         sys.exit(125)
