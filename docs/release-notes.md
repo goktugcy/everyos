@@ -1,4 +1,4 @@
-EveryOS 0.1.61 fixes opening Terminal in personal folders on installed Linux systems.
+EveryOS 0.1.60 fixes opening Terminal in personal folders on installed Linux systems.
 
 - Open Terminal in Desktop or another personal folder as the linked Linux account. A private
   mount makes the selected EveryOS storage available to that shell with its existing data.
