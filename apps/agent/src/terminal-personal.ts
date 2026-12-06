@@ -68,7 +68,7 @@ export const PERSONAL_TERMINAL_SETUP = String.raw`
             checked(libc.unshare(CLONE_NEWNS))
             checked(libc.mount(None, b"/", None, MS_REC | MS_PRIVATE, None))
             target = tempfile.mkdtemp(prefix="everyos-files-")
-        mapping = user_namespace(f'{owner.st_uid} {cfg["uid"]} 1\n', f'{owner.st_gid} {cfg["gid"]} 1\n')
+            mapping = user_namespace(f'{owner.st_uid} {cfg["uid"]} 1\n', f'{owner.st_gid} {cfg["gid"]} 1\n')
             try:
                 # open_tree, move_mount and mount_setattr have the same numbers on amd64 and arm64.
                 tree = checked(libc.syscall(428, home, b"", AT_EMPTY_PATH | OPEN_TREE_CLONE | os.O_CLOEXEC))
