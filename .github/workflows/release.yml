@@ -20,6 +20,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - name: Verify tag and source version
+        run: |
+          source_version=$(jq -er '.version' package.json)
+          if [ "$GITHUB_REF_NAME" != "v$source_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME points to EveryOS $source_version. Expected v$source_version."
+            exit 1
+          fi
       - name: The tagged commit is on main
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: Wait for green CI on this commit
@@ -53,8 +60,6 @@ jobs:
       - name: Require the deployed community registry and live acceptance
         run: node scripts/release-preflight.ts
       - run: pnpm check
-      - name: Verify tag and source version
-        run: node -e 'if ("v" + JSON.parse(require("fs").readFileSync("package.json")).version !== process.env.GITHUB_REF_NAME) process.exit(1)'
       - run: pnpm build
       - name: Build and qualify the standalone SDK
         run: pnpm sdk:build && pnpm sdk:verify && pnpm sdk:check

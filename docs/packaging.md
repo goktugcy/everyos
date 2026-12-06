@@ -34,9 +34,10 @@ and the server bundle's dependency license notices. It builds POSIX tar/ar archi
 macOS; package creation does not require a host Node installation on the target. `--version`,
 `--dist` and `--output` support disposable acceptance fixtures, without changing source versions.
 
-The tag must match `package.json`. `.github/workflows/release.yml` first waits for the release gate:
-the tagged commit must be on `main` and its CI run (lint, type checks, unit tests, browser tests,
-the plain-HTTP browser test) must have passed; otherwise nothing is built or signed. It then checks,
+The release gate first compares the tag with `package.json` at the tagged commit and reports both
+versions if they differ. The tagged commit must be on `main` and its CI run (lint, type checks, unit
+tests, browser tests, the plain-HTTP browser test) must have passed; otherwise nothing is built or
+signed. It then checks,
 builds and uploads both packages, and signs in the protected GitHub `release` environment using
 `EVERYOS_RELEASE_PRIVATE_KEY` (Ed25519 PEM). `main` is protected against force pushes and
 deletion, and pull requests need green CI.
