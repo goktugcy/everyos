@@ -54,6 +54,9 @@ export const PERSONAL_TERMINAL_SETUP = String.raw`
         _fields_ = [(name, ctypes.c_uint32) for name in ("effective", "permitted", "inheritable")]
 
     def open_personal_directory(options):
+        checked(libc.unshare(CLONE_NEWNS))
+        checked(libc.mount(None, b"/", None, MS_REC | MS_PRIVATE, None))
+        # open_tree requires the source descriptor to belong to the current mount namespace.
         flags = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
         homes = os.open(options["homes"], flags)
         try:
@@ -65,8 +68,6 @@ export const PERSONAL_TERMINAL_SETUP = String.raw`
             service_uid = pwd.getpwnam("everyos").pw_uid
             if service_uid == 0 or owner.st_uid != service_uid:
                 raise OSError("Personal storage has an unexpected owner")
-            checked(libc.unshare(CLONE_NEWNS))
-            checked(libc.mount(None, b"/", None, MS_REC | MS_PRIVATE, None))
             target = tempfile.mkdtemp(prefix="everyos-files-")
             mapping = user_namespace(f'{owner.st_uid} {cfg["uid"]} 1\n', f'{owner.st_gid} {cfg["gid"]} 1\n')
             try:
