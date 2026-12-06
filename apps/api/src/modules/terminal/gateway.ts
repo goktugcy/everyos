@@ -1,4 +1,5 @@
 import type { IncomingMessage, Server } from "node:http";
+import { relative } from "node:path";
 import type { Duplex } from "node:stream";
 import { ROLE_PERMISSIONS } from "@everyos/shared";
 import { TerminalConnectQuerySchema } from "@everyos/shared/schemas";
@@ -137,9 +138,13 @@ export function attachTerminalGateway(server: Server, services: Services): () =>
                   { user, permissions, actor: { kind: "user", ...viewer } },
                   { signal: AbortSignal.timeout(6000), logger: services.logger },
                 );
-                return services.files.withAccess(viewer.userId, () =>
-                  files.directoryPath(root, path),
-                );
+                return services.files.withAccess(viewer.userId, async () => {
+                  const directory = await files.directoryPath(root, path);
+                  if (root !== "home" || services.config.mode !== "production")
+                    return { directory };
+                  const home = await files.directoryPath(root, "");
+                  return { personalPath: relative(home, directory) };
+                });
               },
             }
           : {}),

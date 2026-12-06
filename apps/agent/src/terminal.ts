@@ -3,6 +3,7 @@ import { readFileSync, statSync } from "node:fs";
 import type { Writable } from "node:stream";
 import type { LinuxIdentities } from "./linux-identities.ts";
 import { spawnAccount } from "./account-process.ts";
+import { PERSONAL_TERMINAL_SETUP } from "./terminal-personal.ts";
 import { OperationError, type Actor } from "@everyos/agent-protocol";
 import type { Logger } from "@everyos/logger";
 import { TERMINAL_DIRECTORY_UNAVAILABLE, type TerminalStatus } from "@everyos/shared";
@@ -39,6 +40,8 @@ const HIGH_WATER_BYTES = 256 * 1024;
 const RELAY = String.raw`
 import base64, fcntl, json, os, pty, select, signal, struct, sys, termios
 cfg = json.loads(sys.argv[1])
+if "personal" in cfg:
+${PERSONAL_TERMINAL_SETUP}
 if os.getuid() == 0:
     os.initgroups(cfg["user"], cfg["gid"])
     os.setgid(cfg["gid"])
@@ -141,15 +144,18 @@ export class TerminalManager {
   readonly #sessions = new Map<string, Session>();
   readonly #lang: string;
   readonly #identities: LinuxIdentities | undefined;
+  readonly #personalHomes: string | null;
 
   constructor(options: {
     config: TerminalConfig | null;
     logger: Logger;
     lang?: string;
     identities?: LinuxIdentities;
+    personalHomes?: string | null;
   }) {
     this.#config = options.config;
     this.#identities = options.identities;
+    this.#personalHomes = options.personalHomes ?? null;
     this.#logger = options.logger.child({ component: "terminal" });
     this.#lang = options.lang ?? "C.UTF-8";
   }
@@ -162,7 +168,13 @@ export class TerminalManager {
   }
 
   async *open(
-    params: { sessionId: string; cols: number; rows: number; directory?: string | undefined },
+    params: {
+      sessionId: string;
+      cols: number;
+      rows: number;
+      directory?: string | undefined;
+      personalPath?: string | undefined;
+    },
     actor: Actor,
     signal: AbortSignal,
   ): AsyncGenerator<
@@ -180,6 +192,17 @@ export class TerminalManager {
     if (this.#sessions.has(params.sessionId))
       throw new OperationError("conflict", "Session id in use");
     const { account, python } = resolved;
+    let personal: { homes: string; userId: string; path: string } | undefined;
+    if (params.personalPath !== undefined) {
+      if (
+        !this.#identities ||
+        !this.#personalHomes ||
+        account.uid === 0 ||
+        !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(actor.userId)
+      )
+        throw new OperationError("policy_denied", TERMINAL_DIRECTORY_UNAVAILABLE);
+      personal = { homes: this.#personalHomes, path: params.personalPath, userId: actor.userId };
+    }
 
     const args = [
       "-I",
@@ -191,6 +214,7 @@ export class TerminalManager {
         gid: account.gid,
         home: account.home,
         directory: params.directory,
+        personal,
         shell: account.shell,
         lang: this.#lang,
         cols: params.cols,
@@ -198,7 +222,7 @@ export class TerminalManager {
       }),
     ];
     const child = this.#identities
-      ? spawnAccount(account, python, args, "12h")
+      ? spawnAccount(account, python, args, "12h", personal !== undefined)
       : spawn(python, args, { stdio: ["pipe", "pipe", "pipe"], env: { PATH: "/usr/bin:/bin" } });
     child.stdin.on("error", () => undefined);
     const control = child.stdin;
@@ -256,8 +280,14 @@ export class TerminalManager {
       } finally {
         clearTimeout(startup);
       }
-      if (params.directory !== undefined && exited === 125 && queue.length === 0)
+      if ((params.directory !== undefined || personal) && exited === 125 && queue.length === 0) {
+        if (personal && errors.trim())
+          this.#logger.warn("Personal terminal workspace could not be opened", {
+            sessionId: session.id,
+            stderr: errors.trim(),
+          });
         throw new OperationError("policy_denied", TERMINAL_DIRECTORY_UNAVAILABLE);
+      }
       if (exited !== undefined && queue.length === 0)
         throw new OperationError("failed", "Terminal account could not start");
       yield { type: "started", user: account.name, shell: account.shell };

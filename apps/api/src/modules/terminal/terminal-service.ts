@@ -25,6 +25,7 @@ export interface TerminalViewer {
 }
 
 export type TerminalAccess = "allowed" | "locked" | "revoked";
+type TerminalDirectory = { directory: string } | { personalPath: string };
 
 interface Session {
   id: string;
@@ -130,7 +131,7 @@ export class TerminalService {
       cols: number;
       rows: number;
       checkAccess?: () => TerminalAccess;
-      resolveDirectory?: () => Promise<string>;
+      resolveDirectory?: () => Promise<TerminalDirectory>;
     },
   ): Promise<void> {
     if (options.resume) {
@@ -168,7 +169,7 @@ export class TerminalService {
       socket.close(TERMINAL_CLOSE.disabled, status?.reason ?? "agent unavailable");
       return;
     }
-    let directory: string | undefined;
+    let directory: TerminalDirectory | undefined;
     if (options.resolveDirectory) {
       try {
         directory = await options.resolveDirectory();
@@ -266,12 +267,17 @@ export class TerminalService {
     if (!session.ready) this.#end(session, "closed", null);
   }
 
-  async #run(session: Session, cols: number, rows: number, directory?: string): Promise<void> {
+  async #run(
+    session: Session,
+    cols: number,
+    rows: number,
+    directory?: TerminalDirectory,
+  ): Promise<void> {
     let code: number | null = null;
     try {
       for await (const event of this.#agent.stream(
         "terminal.open",
-        { sessionId: session.id, cols, rows, ...(directory !== undefined ? { directory } : {}) },
+        { sessionId: session.id, cols, rows, ...directory },
         this.#actor(session.owner),
         { signal: session.controller.signal },
       )) {

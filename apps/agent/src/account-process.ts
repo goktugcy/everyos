@@ -8,6 +8,7 @@ export function spawnAccount(
   file: string,
   args: readonly string[],
   runtime = "1h",
+  personalTerminal = false,
 ): ChildProcessWithoutNullStreams {
   const unit = `everyos-account-${randomUUID()}.service`;
   const child = spawn(
@@ -19,12 +20,13 @@ export function spawnAccount(
       "--pipe",
       "--service-type=exec",
       `--unit=${unit}`,
-      `--uid=${account.name}`,
-      `--gid=${account.gid}`,
+      ...(personalTerminal
+        ? ["--property=PrivateTmp=yes"]
+        : [`--uid=${account.name}`, `--gid=${account.gid}`]),
       "--property=KillMode=control-group",
       `--property=RuntimeMaxSec=${runtime}`,
       "--property=UMask=0077",
-      `--working-directory=${account.home}`,
+      `--working-directory=${personalTerminal ? "/" : account.home}`,
       "--setenv=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
       `--setenv=HOME=${account.home}`,
       `--setenv=USER=${account.name}`,

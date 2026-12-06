@@ -7,6 +7,7 @@ import http.cookiejar
 import json
 import os
 import re
+import select
 from pathlib import Path
 import secrets
 import socket
@@ -60,6 +61,53 @@ def wait(predicate, timeout=240):
 def record(name, details=None):
     records.append({'scenario': name, 'passed': True, 'details': details})
     print(name + ': passed', flush=True)
+
+
+def check_workspace_terminal(home):
+    linked = 'sdk-qualification'
+    folder = home/'Alt klasör'
+    request('/files/mkdir', {'root': 'home', 'path': 'Desktop', 'name': folder.name})
+    src = folder/'workspace-in.txt'
+    src.write_text('written by the EveryOS service\n')
+    service = home.parent.stat()
+    os.chown(src, service.st_uid, service.st_gid)
+    src.chmod(0o600)
+    home.parent.chmod(0o700)
+    source_mode = home.parent.stat().st_mode
+    linked_uid = int(command('id', '-u', linked).stdout.strip())
+    assert linked_uid != service.st_uid
+    assert subprocess.run(['runuser', '-u', linked, '--', 'test', '-r', str(src)]).returncode != 0
+    handshake = urllib.request.Request('http://127.0.0.1:7470/api/terminal/ws')
+    cookie_handler = next(h for h in opener.handlers if isinstance(h, urllib.request.HTTPCookieProcessor))
+    cookie_handler.cookiejar.add_cookie_header(handshake)
+    payload = {'cookie': handshake.get_header('Cookie'), 'folder': f'Desktop/{folder.name}', 'uid': linked_uid}
+    assert payload['cookie']
+    shell = subprocess.Popen(
+        ['/usr/lib/everyos/node/bin/node', str(Path(__file__).with_name('terminal-workspace.mjs'))],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    try:
+        shell.stdin.write(json.dumps(payload)+'\n')
+        shell.stdin.flush()
+        assert select.select([shell.stdout], [], [], 20)[0], 'No terminal response'
+        line = shell.stdout.readline()
+        assert line, shell.stderr.read()
+        desktop = json.loads(line)
+        assert (folder/'workspace-out.txt').read_text() == 'written by the linked account\n'
+        assert (folder/'workspace-out.txt').stat().st_uid == service.st_uid
+        assert home.parent.stat().st_mode == source_mode
+        outside = f"/proc/{desktop['pid']}/root{desktop['cwd']}/workspace-in.txt"
+        assert subprocess.run(['runuser', '-u', linked, '--', 'test', '-r', outside]).returncode != 0
+        assert subprocess.run(['runuser', '-u', linked, '--', 'test', '-r', str(src)]).returncode != 0
+    finally:
+        shell.stdin.close()
+        try:
+            shell.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            shell.kill()
+            shell.wait(timeout=5)
+    assert shell.returncode == 0, shell.stderr.read()
+    record('linked-account-terminal-reads-and-writes-private-desktop-in-isolation')
 
 
 def main():
@@ -172,6 +220,7 @@ def main():
     assert request('/account/linux')['account']['name'] == 'sdk-qualification'
     request('/account/linux/unlock', {'linuxPassword': credentials['password']})
     app_id = 'com.example.qualification'
+    check_workspace_terminal(home)
     catalog = wait(lambda: request('/desktop-apps/catalog')['apps'], 10)
     assert any(app['appId'] == app_id and app['version'] == '1.0.0' for app in catalog)
     record('packaged-official-catalog-syncs-automatically-after-restart')

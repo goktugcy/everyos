@@ -35,8 +35,16 @@ its ability to use sudo and installed tools is determined by the host's policy.
 **Open Terminal** on the desktop background, in a Files directory, or on a folder opens a new
 shell in that directory. Files resolves the location within the current user's allowed roots.
 The PTY changes directory as the linked Linux account. A missing folder, an SFTP-only location,
-or a folder inaccessible to that account (including private EveryOS storage on production
-installations) displays an error. Launch Terminal from the app menu to start in the Linux home.
+or a host folder inaccessible to that account displays an error. Launch Terminal from the app
+menu to start in the Linux home.
+
+EveryOS personal storage, including Desktop, belongs to the API service account. On Linux the
+agent mounts only the current EveryOS user's personal home inside the new terminal, mapping file
+ownership for that session through an ID-mapped mount. Files created there retain the service
+owner on disk. The mount is not published on the host, and the personal shell runs as the linked
+Linux user in a separate user namespace without setuid elevation. Open a regular Terminal from
+the app menu for commands requiring sudo. Personal terminals require a kernel and filesystem
+supporting ID-mapped mounts, such as ext4, XFS, or Btrfs on the supported Linux versions.
 
 In development, `EVERYOS_DEV_TERMINAL=1 pnpm dev` enables a real PTY as the developer's own
 unprivileged account. The e2e stack enables this flag in its disposable state directory. This is

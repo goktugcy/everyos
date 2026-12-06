@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TERMINAL_DISABLED_REASONS } from "../terminal.ts";
-import { FileLocationQuerySchema } from "./files.ts";
+import { FileLocationQuerySchema, RelativePathSchema } from "./files.ts";
 
 const SessionIdSchema = z.string().uuid();
 const Cols = z.number().int().min(2).max(500);
@@ -20,12 +20,15 @@ export const TerminalStatusSchema = z.union([
   z.object({ enabled: z.literal(false), reason: z.enum(TERMINAL_DISABLED_REASONS) }),
 ]);
 
-export const TerminalOpenSchema = z.strictObject({
-  sessionId: SessionIdSchema,
-  cols: Cols,
-  rows: Rows,
-  directory: TerminalDirectorySchema.optional(),
-});
+export const TerminalOpenSchema = z
+  .strictObject({
+    sessionId: SessionIdSchema,
+    cols: Cols,
+    rows: Rows,
+    directory: TerminalDirectorySchema.optional(),
+    personalPath: RelativePathSchema.optional(),
+  })
+  .refine(({ directory, personalPath }) => directory === undefined || personalPath === undefined);
 
 export const TerminalEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("started"), user: z.string().max(64), shell: z.string().max(256) }),

@@ -95,6 +95,7 @@ async function main(): Promise<void> {
   const apt =
     config.mode === "development" && config.simulate ? createAptSimulator() : createAptManager();
   let workers: AccountWorkers | undefined;
+  let personalHomes: string | null = null;
   const identities =
     config.mode === "production"
       ? new LinuxIdentities({
@@ -111,6 +112,7 @@ async function main(): Promise<void> {
     if (!info.isFile() || info.uid !== 0 || (info.mode & 0o022) !== 0)
       throw new ConfigError("Unsafe API file roots configuration");
     const apiConfig = loadApiConfig({ EVERYOS_ENV: "production", EVERYOS_CONFIG: apiFile });
+    personalHomes = apiConfig.files.homesDir;
     workers = new AccountWorkers({
       config,
       identities,
@@ -121,6 +123,7 @@ async function main(): Promise<void> {
   }
   const terminal = new TerminalManager({
     config: config.terminal,
+    personalHomes,
     ...(identities ? { identities } : {}),
     logger,
     lang: process.env.LANG?.includes("UTF-8") ? process.env.LANG : "C.UTF-8",
