@@ -63,24 +63,34 @@ def record(name, details=None):
     print(name + ': passed', flush=True)
 
 
-def check_workspace_terminal(home):
+def check_workspace_terminal(desktop):
+    nested = 'Alt klasör'
+    request('/files/mkdir', {'root': 'home', 'path': 'Desktop', 'name': nested})
+    folders = ('', 'Desktop', f'Desktop/{nested}')
+    for path in folders:
+        check_terminal_folder(desktop.parent, path)
+    record('linked-account-terminal-reads-and-writes-private-desktop-in-isolation', {
+        'folders': list(folders),
+    })
+
+
+def check_terminal_folder(home, path):
     linked = 'sdk-qualification'
-    folder = home/'Alt klasör'
-    request('/files/mkdir', {'root': 'home', 'path': 'Desktop', 'name': folder.name})
+    folder = home/path
     src = folder/'workspace-in.txt'
     src.write_text('written by the EveryOS service\n')
-    service = home.parent.stat()
+    service = home.stat()
     os.chown(src, service.st_uid, service.st_gid)
     src.chmod(0o600)
-    home.parent.chmod(0o700)
-    source_mode = home.parent.stat().st_mode
+    home.chmod(0o700)
+    source_mode = home.stat().st_mode
     linked_uid = int(command('id', '-u', linked).stdout.strip())
     assert linked_uid != service.st_uid
     assert subprocess.run(['runuser', '-u', linked, '--', 'test', '-r', str(src)]).returncode != 0
     handshake = urllib.request.Request('http://127.0.0.1:7470/api/terminal/ws')
     cookie_handler = next(h for h in opener.handlers if isinstance(h, urllib.request.HTTPCookieProcessor))
     cookie_handler.cookiejar.add_cookie_header(handshake)
-    payload = {'cookie': handshake.get_header('Cookie'), 'folder': f'Desktop/{folder.name}', 'uid': linked_uid}
+    payload = {'cookie': handshake.get_header('Cookie'), 'folder': path, 'uid': linked_uid}
     assert payload['cookie']
     client = Path(__file__).resolve().parents[2]/'apps/api/src/test-support/terminal-workspace.ts'
     shell = subprocess.Popen(
@@ -96,7 +106,7 @@ def check_workspace_terminal(home):
         desktop = json.loads(line)
         assert (folder/'workspace-out.txt').read_text() == 'written by the linked account\n'
         assert (folder/'workspace-out.txt').stat().st_uid == service.st_uid
-        assert home.parent.stat().st_mode == source_mode
+        assert home.stat().st_mode == source_mode
         outside = f"/proc/{desktop['pid']}/root{desktop['cwd']}/workspace-in.txt"
         assert subprocess.run(['runuser', '-u', linked, '--', 'test', '-r', outside]).returncode != 0
         assert subprocess.run(['runuser', '-u', linked, '--', 'test', '-r', str(src)]).returncode != 0
@@ -108,7 +118,6 @@ def check_workspace_terminal(home):
             shell.kill()
             shell.wait(timeout=5)
     assert shell.returncode == 0, shell.stderr.read()
-    record('linked-account-terminal-reads-and-writes-private-desktop-in-isolation')
 
 
 def main():

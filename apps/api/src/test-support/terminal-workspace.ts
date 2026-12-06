@@ -55,7 +55,7 @@ try {
       clearTimeout(timer);
       const cwd = /^WORKSPACE_CWD=([^\r\n]+)\r?$/m.exec(output)?.[1];
       const pid = Number(/^WORKSPACE_PID=(\d+)\r?$/m.exec(output)?.[1]);
-      assert(cwd && cwd.endsWith("/" + folder));
+      assert(cwd && (folder === "" || cwd.endsWith("/" + folder)));
       assert(Number.isSafeInteger(pid) && pid > 1);
       assert.equal(Number(/^WORKSPACE_UID=(\d+)\r?$/m.exec(output)?.[1]), uid);
       assert.match(output, /^written by the EveryOS service\r?$/m);

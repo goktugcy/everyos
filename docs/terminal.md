@@ -138,4 +138,7 @@ timers, xterm and the socket are disposed when the app unmounts.
 Pure helper and connection tests exercise final close decisions, backoff, sizing/debounce,
 protocol frames and binary paste bounds. `tests/e2e/tools-terminal.spec.ts` exercises the real
 PTY through the built API and agent, including output, reload/reattach, closing and viewer denial.
+The installed Linux qualification also opens the personal storage root, Desktop and a nested
+Desktop folder. It checks reads and writes as the linked account, on-disk ownership and isolation
+from other processes running under the same Linux account.
 Run `pnpm check`, `pnpm build`, then `pnpm test:e2e`.
