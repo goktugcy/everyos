@@ -138,10 +138,14 @@ describe("Code Editor", () => {
     await openProject();
     await click("treeitem", "README.md");
     await vi.waitFor(() => expect(tabs()).toEqual(["README.md"]));
+    // The tab renders before its CodeMirror view mounts; type only into a mounted editor.
+    await vi.waitFor(() => expect(editorText()).toBe("# Project\n"));
     typeInEditor("More.\n", { within: document.querySelector(".code-editors")! });
     await click("button", "New file (Ctrl+N)");
     await vi.waitFor(() => expect(tabs()).toEqual(["●README.md", "Untitled 1"]));
-    typeInEditor("scratch", { within: document.querySelector(".code-editor:not([hidden])")! });
+    const visibleEditor = () => document.querySelector(".code-editor:not([hidden])")!;
+    await vi.waitFor(() => expect(editorView(visibleEditor()).state.doc.toString()).toBe(""));
+    typeInEditor("scratch", { within: visibleEditor() });
     await vi.waitFor(() => expect(tabs()).toEqual(["●README.md", "●Untitled 1"]));
     window.dispatchEvent(new Event("pagehide"));
     await vi.waitFor(() =>
@@ -171,6 +175,7 @@ describe("Code Editor", () => {
     const { host } = await start({ confirm: () => answer });
     await click("button", "Open file… (Ctrl+O)");
     await vi.waitFor(() => expect(tabs()).toEqual(["notes.txt"]));
+    await vi.waitFor(() => expect(editorText()).toBe("first line\n"));
     typeInEditor("mine\n", { within: document.querySelector(".code-editors")! });
     host.files.set("/notes.txt", { data: new TextEncoder().encode("theirs\n"), modifiedAt: 1 });
     await settle();
