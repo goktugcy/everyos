@@ -1,3 +1,13 @@
+EveryOS 0.1.60 fixes opening Terminal in personal folders on installed Linux systems.
+
+- Open Terminal in Desktop or another personal folder as the linked Linux account. A private
+  mount makes the selected EveryOS storage available to that shell with its existing data.
+- Personal-folder terminals use an isolated user namespace. Use a regular Terminal window for
+  commands that require sudo.
+- Package qualification tests exercise a real Terminal on installed amd64 and arm64 systems,
+  including file reads and writes and isolation from other host processes.
+- The standalone SDK packages ship together as version 1.1.3.
+
 EveryOS 0.1.59 improves Terminal and session recovery.
 
 - Open Terminal from the desktop background, a Files window, or a folder's context menu to start

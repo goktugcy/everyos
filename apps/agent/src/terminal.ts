@@ -39,7 +39,11 @@ const HIGH_WATER_BYTES = 256 * 1024;
  */
 const RELAY = String.raw`
 import base64, fcntl, json, os, pty, select, signal, struct, sys, termios
-cfg = json.loads(sys.argv[1])
+with os.fdopen(0, "rb", buffering=0, closefd=False) as control:
+    header = control.readline(32768)
+    if not header.endswith(b"\n"):
+        sys.exit(126)
+    cfg = json.loads(header)
 if "personal" in cfg:
 ${PERSONAL_TERMINAL_SETUP}
 if os.getuid() == 0:
@@ -204,10 +208,14 @@ export class TerminalManager {
       personal = { homes: this.#personalHomes, path: params.personalPath, userId: actor.userId };
     }
 
-    const args = [
-      "-I",
-      "-c",
-      RELAY,
+    const args = ["-I", "-c", RELAY];
+    const child = this.#identities
+      ? spawnAccount(account, python, args, "12h", personal !== undefined)
+      : spawn(python, args, { stdio: ["pipe", "pipe", "pipe"], env: { PATH: "/usr/bin:/bin" } });
+    child.stdin.on("error", () => undefined);
+    const control = child.stdin;
+    // Do not expose private paths in process arguments or expand them through systemd.
+    control.write(
       JSON.stringify({
         user: account.name,
         uid: account.uid,
@@ -219,13 +227,8 @@ export class TerminalManager {
         lang: this.#lang,
         cols: params.cols,
         rows: params.rows,
-      }),
-    ];
-    const child = this.#identities
-      ? spawnAccount(account, python, args, "12h", personal !== undefined)
-      : spawn(python, args, { stdio: ["pipe", "pipe", "pipe"], env: { PATH: "/usr/bin:/bin" } });
-    child.stdin.on("error", () => undefined);
-    const control = child.stdin;
+      }) + "\n",
+    );
     const session: Session = { id: params.sessionId, ownerId: actor.userId, child, control };
     this.#sessions.set(session.id, session);
     this.#logger.info("Terminal opened", {
