@@ -1,19 +1,26 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
 
-const require = createRequire(new URL("../../apps/api/package.json", import.meta.url));
-const WebSocket = require("ws");
+import { type TerminalServerMessage } from "@everyos/shared";
+import { WebSocket } from "ws";
+
 const origin = "http://127.0.0.1:7470";
 const input = createInterface({ input: process.stdin });
 const lines = input[Symbol.asyncIterator]();
-const { cookie, folder, uid } = JSON.parse((await lines.next()).value);
+const handshake = await lines.next();
+assert(!handshake.done, "Missing terminal handshake");
+const { cookie, folder, uid } = JSON.parse(handshake.value) as {
+  cookie: string;
+  folder: string;
+  uid: number;
+};
 const url = new URL(origin.replace("http:", "ws:") + "/api/terminal/ws");
-url.search = new URLSearchParams({ root: "home", path: folder });
+url.searchParams.set("root", "home");
+url.searchParams.set("path", folder);
 const socket = new WebSocket(url, { headers: { origin, cookie } });
 
 try {
-  const result = await new Promise((resolve, reject) => {
+  const result = await new Promise<{ cwd: string; pid: number }>((resolve, reject) => {
     let output = "";
     const timer = setTimeout(() => reject(new Error("Workspace terminal timed out")), 15_000);
     socket.once("error", reject);
@@ -22,8 +29,9 @@ try {
       reject(new Error(`Workspace terminal closed with code ${code}`));
     });
     socket.on("message", (frame, binary) => {
+      assert(Buffer.isBuffer(frame));
       if (!binary) {
-        const message = JSON.parse(frame.toString());
+        const message = JSON.parse(frame.toString()) as TerminalServerMessage;
         if (message.type === "ready") {
           assert.equal(message.account, "sdk-qualification");
           socket.send(
@@ -47,7 +55,7 @@ try {
       clearTimeout(timer);
       const cwd = /^WORKSPACE_CWD=([^\r\n]+)\r?$/m.exec(output)?.[1];
       const pid = Number(/^WORKSPACE_PID=(\d+)\r?$/m.exec(output)?.[1]);
-      assert(cwd?.endsWith("/" + folder));
+      assert(cwd && cwd.endsWith("/" + folder));
       assert(Number.isSafeInteger(pid) && pid > 1);
       assert.equal(Number(/^WORKSPACE_UID=(\d+)\r?$/m.exec(output)?.[1]), uid);
       assert.match(output, /^written by the EveryOS service\r?$/m);

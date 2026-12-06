@@ -82,8 +82,9 @@ def check_workspace_terminal(home):
     cookie_handler.cookiejar.add_cookie_header(handshake)
     payload = {'cookie': handshake.get_header('Cookie'), 'folder': f'Desktop/{folder.name}', 'uid': linked_uid}
     assert payload['cookie']
+    client = Path(__file__).resolve().parents[2]/'apps/api/src/test-support/terminal-workspace.ts'
     shell = subprocess.Popen(
-        ['/usr/lib/everyos/node/bin/node', str(Path(__file__).with_name('terminal-workspace.mjs'))],
+        ['/usr/lib/everyos/node/bin/node', str(client)],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
     try:
