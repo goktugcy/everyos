@@ -164,7 +164,7 @@ The following production actions belong to the owner:
 The release preflight requires the matching live acceptance receipt and a fresh signed index; see
 [SDK distribution](distribution.md#public-release-readiness). The current production receipt is
 `packaging/community-live-acceptance.json`, linked to the immutable
-[0.1.59 live lifecycle evidence](../evidence/community-20261205-059/live-lifecycle.json) and exact
+[0.1.60 live lifecycle evidence](../evidence/community-20261206-060/live-lifecycle.json) and exact
 candidate/key. This completes the community integration gate; protected production artifact
 signing, independent verification and explicit owner release approval remain separate publication gates.
 

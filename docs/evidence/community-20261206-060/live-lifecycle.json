@@ -1,0 +1,94 @@
+{
+  "format": "everyos-community-lifecycle-evidence/1",
+  "live": true,
+  "status": "passed",
+  "origin": "https://registry.everyos.net",
+  "everyosVersion": "0.1.60",
+  "verifiedAt": "2026-12-06T13:04:36.443Z",
+  "registryFingerprint": "sha256:424cf75d70fcf7b9711cf5ed9ed1e436a8602e42c868379c17c66a0fd7847ddf",
+  "appId": "dev.goktugceyhan.acceptancenotes",
+  "publisherId": "dev.goktugceyhan",
+  "environment": "owned disposable development instance; simulated host-data agent; real public registry, packages, browser, storage and signatures",
+  "publisherOrigin": "https://everyos.goktugceyhan.dev",
+  "enrollment": {
+    "passed": true,
+    "method": "Existing owner-verified publisher enrollment and authenticated live submissions"
+  },
+  "submissions": [
+    {
+      "version": "1.0.46",
+      "sha256": "5a9b874e261a7cdf0986775b753a46479fb5f94db89dab7346528b5caa7496cf"
+    },
+    {
+      "version": "1.0.47",
+      "sha256": "bbd8836feea096eb8982b83d6040e21e80744f0c6288bfc09269e10d5a8055dc"
+    }
+  ],
+  "humanReview": {
+    "passed": true,
+    "recordedAt": "2026-12-06T13:04:19.415Z",
+    "method": "Owner terminal review and approval of exact source and archive digests",
+    "reviewedExactPackages": true,
+    "versions": [
+      {
+        "version": "1.0.46",
+        "sha256": "5a9b874e261a7cdf0986775b753a46479fb5f94db89dab7346528b5caa7496cf"
+      },
+      {
+        "version": "1.0.47",
+        "sha256": "bbd8836feea096eb8982b83d6040e21e80744f0c6288bfc09269e10d5a8055dc"
+      }
+    ]
+  },
+  "observations": [
+    {
+      "check": "installation",
+      "version": "1.0.46",
+      "sha256": "5a9b874e261a7cdf0986775b753a46479fb5f94db89dab7346528b5caa7496cf",
+      "digest": "5a9b874e261a7cdf0986775b753a46479fb5f94db89dab7346528b5caa7496cf",
+      "passed": true
+    },
+    {
+      "check": "update",
+      "version": "1.0.47",
+      "sha256": "bbd8836feea096eb8982b83d6040e21e80744f0c6288bfc09269e10d5a8055dc",
+      "digest": "bbd8836feea096eb8982b83d6040e21e80744f0c6288bfc09269e10d5a8055dc",
+      "savedNotePreserved": true,
+      "oldRuntimeDenied": true,
+      "passed": true
+    },
+    {
+      "check": "revocation",
+      "versions": ["1.0.46", "1.0.47"],
+      "signedSequence": 98,
+      "installationDisabled": true,
+      "instancesDenied": true,
+      "runtimeDenied": true,
+      "publicPackagesDenied": true,
+      "passed": true
+    }
+  ],
+  "deployment": {
+    "format": "everyos-community-deployment-verification/1",
+    "status": "passed",
+    "origin": "https://registry.everyos.net",
+    "registryFingerprint": "sha256:424cf75d70fcf7b9711cf5ed9ed1e436a8602e42c868379c17c66a0fd7847ddf",
+    "verifiedAt": "2026-12-06T13:04:35.598Z",
+    "checks": {
+      "productionHealth": "passed",
+      "registryIdentity": "passed",
+      "publicKey": "passed",
+      "signedCatalog": "passed"
+    },
+    "catalog": {
+      "sha256": "5416fee8d6f54e1a5bddd10a2b0ba5bd20d7475e7d62a2adaccfa8351085f332",
+      "sequence": 98,
+      "publishedAt": 1796562272068,
+      "expiresAt": 1799154272068,
+      "publishers": 1,
+      "apps": 1,
+      "revocations": 48
+    },
+    "lifecycleAcceptance": "required"
+  }
+}
