@@ -77,6 +77,7 @@ const ACTIONS: Partial<
   "reboot-required": { appId: "everyos.updates" },
   "disk-attached": { appId: "everyos.settings", appState: { section: "disks" } },
   "disk-detached": { appId: "everyos.settings", appState: { section: "disks" } },
+  "release-beta-available": { appId: "everyos.settings", appState: { section: "about" } },
   "everyos-update-available": { appId: "everyos.settings", appState: { section: "about" } },
   "backup-succeeded": { appId: "everyos.backups" },
   "backup-failed": { appId: "everyos.backups" },

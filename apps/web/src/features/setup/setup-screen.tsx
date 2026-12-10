@@ -1,3 +1,4 @@
+import { diagnosticsMessages } from "@everyos/i18n/diagnostics-ui";
 import {
   PASSWORD_MIN_LENGTH,
   SUPPORTED_LOCALES,
@@ -16,17 +17,18 @@ import { api, ApiRequestError } from "../../lib/api.ts";
 import { copyText } from "../../lib/clipboard.ts";
 import { cn } from "../../lib/cn.ts";
 import { errorMessage, passwordViolations } from "../../lib/errors.ts";
+import { DiagnosticsNotice } from "../diagnostics/notice.tsx";
 import { useSessionStore } from "../../stores/session-store.ts";
 
-type Step = "language" | "verify" | "account";
-const STEPS: Step[] = ["language", "verify", "account"];
+type Step = "language" | "verify" | "account" | "privacy";
+const STEPS: Step[] = ["language", "verify", "account", "privacy"];
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 
 function Stepper({ current }: { current: Step }) {
   const { t } = useTranslation();
   const index = STEPS.indexOf(current);
   return (
-    <ol className="mb-6 grid grid-cols-3 gap-2" aria-label={t("setup.title")}>
+    <ol className="mb-6 grid grid-cols-4 gap-2" aria-label={t("setup.title")}>
       {STEPS.map((step, i) => (
         <li
           key={step}
@@ -40,7 +42,7 @@ function Stepper({ current }: { current: Step }) {
             )}
           />
           <span className={cn("text-xs font-medium", i === index ? "text-fg" : "text-fg-subtle")}>
-            {t(`setup.steps.${step}`)}
+            {step === "privacy" ? t("settings.sections.privacy") : t(`setup.steps.${step}`)}
           </span>
         </li>
       ))}
@@ -94,6 +96,7 @@ function CopyableCommand({ command }: { command: string }) {
 
 export function SetupScreen() {
   const { t, i18n } = useTranslation();
+  const messages = diagnosticsMessages(i18n.language);
   const bootstrap = useSessionStore((state) => state.bootstrap);
   const setSession = useSessionStore((state) => state.setSession);
   const [step, setStep] = useState<Step>("language");
@@ -123,10 +126,16 @@ export function SetupScreen() {
   const violations = passwordViolations(error);
   const tokenError = error instanceof ApiRequestError && error.code === "SETUP_TOKEN_INVALID";
 
-  const submit = async (event: FormEvent) => {
+  const validateAccount = (event: FormEvent) => {
     event.preventDefault();
     setTouched(true);
-    if (!usernameValid || !passwordLongEnough || !passwordsMatch || !displayName.trim()) return;
+    if (usernameValid && passwordLongEnough && passwordsMatch && displayName.trim()) {
+      setError(null);
+      setStep("privacy");
+    }
+  };
+
+  const submit = async (diagnostics: boolean) => {
     setSubmitting(true);
     setError(null);
     try {
@@ -138,6 +147,7 @@ export function SetupScreen() {
           displayName: displayName.trim(),
           password,
           locale: i18n.language as Locale,
+          diagnostics,
         },
       });
       setSession(session);
@@ -145,6 +155,7 @@ export function SetupScreen() {
       setError(caught);
       if (caught instanceof ApiRequestError && caught.code === "SETUP_TOKEN_INVALID")
         setStep("verify");
+      else if (passwordViolations(caught).length) setStep("account");
       if (caught instanceof ApiRequestError && caught.code === "SETUP_ALREADY_COMPLETED") {
         void useSessionStore.getState().boot();
       }
@@ -250,7 +261,7 @@ export function SetupScreen() {
       ) : null}
 
       {step === "account" ? (
-        <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)} noValidate>
+        <form className="flex flex-col gap-4" onSubmit={validateAccount} noValidate>
           <h2 ref={headingRef} tabIndex={-1} className="text-base font-semibold outline-none">
             {t("setup.accountTitle")}
           </h2>
@@ -315,11 +326,43 @@ export function SetupScreen() {
             >
               {t("common.back")}
             </Button>
-            <Button type="submit" size="lg" className="flex-[2]" loading={submitting}>
-              {submitting ? t("setup.submitting") : t("setup.submit")}
+            <Button type="submit" size="lg" className="flex-[2]">
+              {t("common.continue")}
             </Button>
           </div>
         </form>
+      ) : null}
+      {step === "privacy" ? (
+        <div className="space-y-4">
+          <h2 ref={headingRef} tabIndex={-1} className="text-base font-semibold outline-none">
+            {messages.title}
+          </h2>
+          <DiagnosticsNotice />
+          {error ? <Alert tone="danger">{errorMessage(t, error)}</Alert> : null}
+          <div className="flex flex-wrap gap-3">
+            <Button
+              variant="secondary"
+              size="lg"
+              className="flex-1"
+              disabled={submitting}
+              onClick={() => void submit(false)}
+            >
+              {messages.decline}
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              className="flex-1"
+              disabled={submitting}
+              onClick={() => void submit(true)}
+            >
+              {messages.join}
+            </Button>
+          </div>
+          <Button variant="ghost" disabled={submitting} onClick={() => setStep("account")}>
+            {t("common.back")}
+          </Button>
+        </div>
       ) : null}
     </AuthLayout>
   );

@@ -144,6 +144,11 @@ export class AccountWorkers {
         // must remain possible after the Linux sudo grant that started it expires.
         if (op === "backups.linux.cancel" || op === "disks.utility.cancel")
           return original(params, context);
+        if (op === "release.beta.set") {
+          if (AGENT_OPERATIONS["release.beta.set"].params.parse(params).enabled)
+            await this.#identities.requirePrivilege(context.actor);
+          return original(params, context);
+        }
         this.#identities.resolve(context.actor);
         // Root-owned application/release state and root-only package, service, power and mount
         // actions need sudo.

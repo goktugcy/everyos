@@ -22,6 +22,7 @@ test.beforeAll(async ({ request }) => {
       },
       data: {
         setupToken: token.trim(),
+        diagnostics: false,
         username: "goktug",
         displayName: "Fixture",
         password: PASSWORD,

@@ -39,6 +39,7 @@ export const NOTIFICATION_KINDS = {
   "nvme-unhealthy": { category: "storage", permission: "system:read", condition: true },
   "security-updates": { category: "updates", permission: "system:read", condition: true },
   "everyos-update-available": { category: "updates", permission: "system:read", condition: true },
+  "release-beta-available": { category: "updates", permission: "system:read", condition: true },
   /** Installed updates wait for the host to restart. */
   "reboot-required": { category: "updates", permission: "system:read", condition: true },
   "internet-offline": { category: "network", permission: "system:read", condition: true },

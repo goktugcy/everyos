@@ -49,6 +49,22 @@ export function setupRoutes(services: Services): Hono<AppEnv> {
     if (!admin)
       throw new ApiError(409, "SETUP_ALREADY_COMPLETED", "Setup has already been completed");
 
+    if (body.diagnostics !== undefined) {
+      try {
+        if (services.diagnostics.setConsent(body.diagnostics, admin.username, true)) {
+          services.audit.record({
+            action: "diagnostics.consent",
+            outcome: "success",
+            actor: { userId: admin.id, username: admin.username },
+            ip: client.ip,
+            details: { enabled: body.diagnostics },
+          });
+        }
+      } catch {
+        // Setup is already committed; a later prompt can record the optional choice.
+        services.logger.warn("Setup diagnostic consent could not be recorded");
+      }
+    }
     services.setup.markCompleted();
     services.limiters.setupIp.reset(limiterKey);
     const session = startSession(c, services, admin);

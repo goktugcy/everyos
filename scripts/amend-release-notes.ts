@@ -38,7 +38,9 @@ assert.equal(original.version, version, "Release version mismatch");
 const lines = readFileSync(required("notes"), "utf8").split("\n");
 const start = lines.findIndex((line) => line.startsWith(`EveryOS ${version} `));
 assert(start >= 0, "The notes document has no section for this release");
-const end = lines.findIndex((line, index) => index > start && /^EveryOS \d+\.\d+\.\d+ /.test(line));
+const end = lines.findIndex(
+  (line, index) => index > start && /^EveryOS \d+\.\d+\.\d+(?:-beta\.[1-9]\d*)? /.test(line),
+);
 const notes = lines
   .slice(start, end < 0 ? undefined : end)
   .join("\n")

@@ -18,6 +18,7 @@ import { appRoutes } from "./modules/apps/routes.ts";
 import { aiAgentRoutes } from "./modules/ai-agents/routes.ts";
 import { eventRoutes } from "./modules/events/routes.ts";
 import { healthRoutes } from "./modules/health/routes.ts";
+import { diagnosticsRoutes } from "./modules/diagnostics/routes.ts";
 import { selfUpdateRoutes } from "./modules/self-update/routes.ts";
 import { existsSync } from "node:fs";
 import { integrationRoutes } from "./modules/integrations/routes.ts";
@@ -113,6 +114,7 @@ export function createApp(services: Services): Hono<AppEnv> {
     await next();
   });
   api.route("/self-update", selfUpdateRoutes(services));
+  api.route("/diagnostics", diagnosticsRoutes(services));
   api.route("/", healthRoutes(services));
   api.route("/", setupRoutes(services));
   api.route("/auth", authRoutes(services));
@@ -180,6 +182,8 @@ export function createApp(services: Services): Hono<AppEnv> {
       const body: ApiErrorBody = { error: { code, message: error.message || code } };
       return c.json(body, status);
     }
+    if (c.req.path.startsWith("/api/") && c.get("auth"))
+      services.diagnostics.recordUnexpected(error);
     (c.get("logger") ?? services.logger).error("Unhandled error", { error });
     const body: ApiErrorBody = {
       error: { code: "INTERNAL_ERROR", message: "Internal server error" },

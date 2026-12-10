@@ -1436,6 +1436,7 @@ export const de: LocaleMessages = {
   settings: {
     windowTitle: "{{app}} - {{section}}",
     sections: {
+      privacy: "Datenschutz",
       sharing: networkSharingMessages.de.title,
       remoteAccess: en.settings.sections.remoteAccess,
       agents: "KI-Assistenten",
@@ -2836,6 +2837,10 @@ export const de: LocaleMessages = {
     },
     kinds: {
       ...desktopAppNotificationsEn,
+      "release-beta-available": {
+        title: "Eine neue EveryOS-Beta ist verfügbar",
+        body: "EveryOS {{version}} ist im Betakanal verfügbar. Details und optionale Installation finden Sie unter Einstellungen → Info.",
+      },
       "everyos-update-available": {
         title: "Eine neue EveryOS-Version ist verfügbar",
         body: "EveryOS {{version}} ist verfügbar. Installierte Version: {{installedVersion}}. Öffne Einstellungen → Info für Details und zum Aktualisieren.",
@@ -3355,6 +3360,16 @@ export const de: LocaleMessages = {
     selectItem: "„{{name}}“ auswählen",
   },
   selfUpdate: {
+    beta: {
+      toggle: "Betaversionen erhalten",
+      enableTitle: "Betakanal aktivieren",
+      warning:
+        "Von einer Betaversion können Sie nicht auf eine ältere stabile Version zurückwechseln. Wenn Sie den Betakanal deaktivieren, bleibt die installierte Beta bis zur nächsten neueren stabilen Version aktiv.",
+      empty: "Derzeit ist keine Betaversion verfügbar.",
+      available: "Betaversion",
+      install: "Betaversion installieren",
+      withdrawn: "Diese Betaversion kann nicht mehr installiert werden.",
+    },
     errors: {
       metadata: "Die Signatur- oder Gültigkeitsprüfung der Versionsmetadaten ist fehlgeschlagen.",
       recovery:

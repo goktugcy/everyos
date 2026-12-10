@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { compareVersions, verifyRelease, ReleaseManifestSchema } from "./manifest.ts";
 import { download, isPublicReleaseAddress } from "./transport.ts";
+import { isBetaCandidate } from "./feed.ts";
 import { SelfUpdateManager } from "./manager.ts";
 import { ReleaseInstallSchema } from "@everyos/shared/schemas";
 import { canonicalReleaseSource, DEFAULT_RELEASE_SOURCE } from "./source.ts";
@@ -91,6 +92,29 @@ describe("verified releases", () => {
         url: "https://attacker.invalid",
       }).success,
     ).toBe(false);
+  });
+  it("accepts a signed beta only on its channel and keeps forward-only ordering", () => {
+    const version = "0.2.0-beta.10";
+    const beta = signed({
+      version,
+      channel: "beta",
+      artifacts: {
+        arm64: { file: `everyos_${version}_arm64.deb`, size: 100, sha256: "a".repeat(64) },
+        amd64: { file: `everyos_${version}_amd64.deb`, size: 100, sha256: "b".repeat(64) },
+      },
+    });
+    expect(verifyRelease(beta, publicKey, 5000, false, "beta")).toMatchObject({
+      version,
+      channel: "beta",
+    });
+    expect(() => verifyRelease(beta, publicKey, 5000)).toThrow();
+    expect(() => verifyRelease(signed(), publicKey, 5000, false, "beta")).toThrow();
+    expect(compareVersions("0.2.0-beta.2", "0.2.0~beta.10")).toBe(-1);
+    expect(compareVersions("0.2.0", "0.2.0-beta.10")).toBe(1);
+    expect(() => compareVersions("0.2.0-beta.0", "0.2.0")).toThrow();
+    expect(isBetaCandidate(version, "0.1.61", "0.1.61", "0.1.61")).toBe(true);
+    expect(isBetaCandidate(version, "0.1.60", "0.1.61", "0.1.61")).toBe(false);
+    expect(isBetaCandidate(version, "0.1.61", "0.1.61", "0.2.0")).toBe(false);
   });
   it("rejects private, reserved and IPv6 transition addresses before connecting", async () => {
     for (const address of [

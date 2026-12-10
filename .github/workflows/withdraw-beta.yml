@@ -1,0 +1,21 @@
+name: Withdraw the EveryOS beta candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: signed-everyos-release
+  cancel-in-progress: false
+jobs:
+  withdraw:
+    if: github.ref == 'refs/heads/main'
+    environment: release
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Remove the beta feed manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view channel-beta --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease |
+            jq -e '.isDraft == false and .isPrerelease == true'
+          gh release delete-asset channel-beta release.json --repo "$GITHUB_REPOSITORY" --yes

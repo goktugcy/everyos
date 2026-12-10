@@ -1,5 +1,14 @@
 # Update manager (Phase 7)
 
+## EveryOS beta channel
+
+Administrators can enable **Receive beta versions** in Updates → EveryOS or Settings → About
+after unlocking Linux sudo. The channel is available independently of automatic diagnostics.
+A beta appears beside the stable release and requires an explicit install. Disabling the switch
+removes beta offers and prevents queued beta jobs from starting. The next newer stable release
+can update an installed beta. The updater verifies signed package metadata and retains its normal
+backup and recovery steps. See [beta and diagnostics](beta-and-diagnostics.md) for the rollout.
+
 ## EveryOS version updates (Phase 8)
 
 The production API checks the signed release feed automatically every five minutes, starting

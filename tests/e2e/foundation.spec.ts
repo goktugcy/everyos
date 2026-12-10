@@ -45,13 +45,21 @@ test("first-run setup creates the administrator and opens the shell", async ({ p
   await page.getByLabel("Görünen ad").fill("Göktuğ");
   await page.getByLabel("Parola", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Parola (tekrar)").fill(PASSWORD);
-  await page.getByRole("button", { name: "Kurulumu tamamla" }).click();
+  await page.getByRole("button", { name: "Devam et", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "EveryOS'u geliştirmeye yardım edin" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Katılma", exact: true }).click();
 
   // A wrong token sends the user back to the verification step with an error.
   await expect(page.getByText("Kurulum anahtarı hatalı.")).toBeVisible();
   await page.getByLabel("Kurulum anahtarı").fill(token);
   await page.getByRole("button", { name: "Devam et" }).click();
-  await page.getByRole("button", { name: "Kurulumu tamamla" }).click();
+  await page.getByRole("button", { name: "Devam et", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "EveryOS'u geliştirmeye yardım edin" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Katılma", exact: true }).click();
 
   await expect(page.getByTestId("desktop")).toBeVisible();
   await page

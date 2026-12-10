@@ -1,0 +1,84 @@
+export const diagnosticsContact = "privacy@everyos.net";
+
+const tr = {
+  title: "EveryOS'u geliştirmeye yardım edin",
+  introduction:
+    "İzin verirseniz bu kurulum, EveryOS hataları ve güncelleme sonuçları hakkında teknik rapor gönderir. Beta kanalı ayrı bir tercihtir.",
+  fields:
+    "Raporlarda sürüm, kanal, işlemci mimarisi, Linux dağıtımı, hata kodu, EveryOS kodundaki konum, tekrar sayısı, saat bilgisi, güncelleme sonucu ve rastgele kurulum kimliği bulunabilir.",
+  excluded:
+    "Otomatik raporlar kullanıcı adı, dosya yolu, hata mesajı, komut çıktısı, kurulu program listesi veya sunucu adı içermez.",
+  retention:
+    "Cloudflare bağlantı sırasında IP adresini işler. EveryOS IP adresini rapor veritabanına yazmaz. Raporlar canlı veritabanında 90 güne kadar, silindikten sonra yedeklerde sınırlı süre tutulabilir.",
+  rights:
+    "Tercihinizi Ayarlar → Gizlilik’ten değiştirebilir ve gönderilen verilerin silinmesini isteyebilirsiniz.",
+  join: "Katıl",
+  decline: "Katılma",
+  example: "Örnek raporu göster",
+  simulated: "Örnek veri",
+  status: "Otomatik hata raporlama",
+  pending: "Henüz seçilmedi",
+  enabled: "Açık",
+  disabled: "Kapalı",
+  installation: "Kurulum kimliği",
+  lastReports: "Gönderilen son 20 rapor",
+  noReports: "Henüz otomatik rapor gönderilmedi.",
+  forget: "Gönderilenleri sil ve kimliği sıfırla",
+  forgetHelp:
+    "Toplayıcı silmeyi onayladığında raporlar, yazılı geri bildirimler ve yerel gönderim geçmişi silinir.",
+  feedback: "Geri bildirim gönder",
+  feedbackHelp:
+    "Kişisel bilgi, parola veya gizli içerik eklemeyin. Gönderilecek içeriği önce görebilirsiniz.",
+  category: "Kategori",
+  problem: "Sorun",
+  suggestion: "Öneri",
+  message: "Mesaj",
+  includeCodes: "Son hata kodlarını ekle",
+  preview: "Gönderilecek içeriği göster",
+  edit: "Düzenle",
+  send: "Gönder",
+  sent: "Geri bildirim gönderildi.",
+} as const;
+
+const en: Record<keyof typeof tr, string> = {
+  title: "Help improve EveryOS",
+  introduction:
+    "If you opt in, this installation sends technical reports about EveryOS errors and update outcomes. The beta channel is a separate choice.",
+  fields:
+    "Reports can include the version, channel, CPU architecture, Linux distribution, error code, location in EveryOS code, occurrence count, hour, update outcome, and a random installation ID.",
+  excluded:
+    "Automatic reports omit usernames, file paths, error messages, command output, installed software lists, and hostnames.",
+  retention:
+    "Cloudflare processes your IP address during the connection. EveryOS keeps it out of the report database. Reports can stay in the live database for up to 90 days, and in backups for a limited time after deletion.",
+  rights: "You can change your choice or request deletion in Settings → Privacy.",
+  join: "Join",
+  decline: "Don't join",
+  example: "Show an example report",
+  simulated: "Example data",
+  status: "Automatic error reporting",
+  pending: "No choice yet",
+  enabled: "On",
+  disabled: "Off",
+  installation: "Installation ID",
+  lastReports: "Last 20 reports sent",
+  noReports: "No automatic reports have been sent.",
+  forget: "Delete submitted data and reset ID",
+  forgetHelp:
+    "Once the collector confirms deletion, reports, written feedback, and local send history are cleared.",
+  feedback: "Send feedback",
+  feedbackHelp:
+    "Keep personal information, passwords, and other secrets out. You can preview exactly what will be sent.",
+  category: "Category",
+  problem: "Problem",
+  suggestion: "Suggestion",
+  message: "Message",
+  includeCodes: "Include recent error codes",
+  preview: "Preview what will be sent",
+  edit: "Edit",
+  send: "Send",
+  sent: "Feedback sent.",
+};
+
+export function diagnosticsMessages(language: string) {
+  return /^tr\b/i.test(language) ? tr : en;
+}

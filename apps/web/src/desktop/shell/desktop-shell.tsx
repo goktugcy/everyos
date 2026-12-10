@@ -1,3 +1,4 @@
+import { DiagnosticsRuntime } from "../../features/diagnostics/runtime.tsx";
 import { DEFAULT_WALLPAPER_PRESET_ID } from "@everyos/theme";
 import { i18next } from "../../app/i18n.ts";
 import { clearDesktopApps, loadDesktopApps } from "../desktop-apps/store.ts";
@@ -323,7 +324,12 @@ export function DesktopShell() {
     <TrashStatusProvider key={sessionId}>
       {mobile ? <MobileShell /> : <DesktopWorkspace />}
       <ShortcutDialogHost />
-      {!locked ? <NotificationToasts /> : null}
+      {!locked ? (
+        <>
+          <DiagnosticsRuntime />
+          <NotificationToasts />
+        </>
+      ) : null}
     </TrashStatusProvider>
   );
 }

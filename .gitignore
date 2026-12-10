@@ -41,3 +41,8 @@ services/community-registry/wrangler.production.jsonc
 
 # Developer community credentials.
 **/.everyos/
+
+# Diagnostics Worker: local state, secrets and owner-managed production configuration.
+services/diagnostics/.wrangler/
+services/diagnostics/.dev.vars*
+services/diagnostics/wrangler.production.jsonc

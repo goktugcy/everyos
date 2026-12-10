@@ -313,6 +313,7 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
     },
     "release.status": () => new SelfUpdateManager(deps.mode).status(),
     "release.check": () => new SelfUpdateManager(deps.mode).status(true),
+    "release.beta.set": ({ enabled }) => new SelfUpdateManager(deps.mode).setBeta(enabled),
     "release.install": (params, context) => {
       if (context.actor.kind !== "user")
         throw new OperationError("policy_denied", "Administrator required");

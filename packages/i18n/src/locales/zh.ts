@@ -1349,6 +1349,7 @@ export const zh: LocaleMessages = {
   settings: {
     windowTitle: "{{app}} - {{section}}",
     sections: {
+      privacy: "隐私",
       sharing: networkSharingMessages.zh.title,
       remoteAccess: en.settings.sections.remoteAccess,
       agents: "AI 助手",
@@ -2712,6 +2713,10 @@ export const zh: LocaleMessages = {
     },
     kinds: {
       ...desktopAppNotificationsEn,
+      "release-beta-available": {
+        title: "新的 EveryOS 测试版可用",
+        body: "EveryOS {{version}} 已在测试版渠道发布。打开「设置 → 关于」查看详情并选择是否安装。",
+      },
       "everyos-update-available": {
         title: "有新版本的 EveryOS 可用",
         body: "EveryOS {{version}} 已发布。当前安装版本：{{installedVersion}}。打开“设置 → 关于”查看详情并更新。",
@@ -3210,6 +3215,16 @@ export const zh: LocaleMessages = {
     selectItem: "选择 {{name}}",
   },
   selfUpdate: {
+    beta: {
+      toggle: "接收测试版",
+      enableTitle: "启用测试版渠道",
+      warning:
+        "测试版无法降级至较旧的稳定版。关闭测试版渠道后，已安装的测试版会保留，直到有更新的稳定版可用。",
+      empty: "目前没有可用的测试版。",
+      available: "测试版",
+      install: "安装测试版",
+      withdrawn: "此测试版已无法安装。",
+    },
     errors: {
       metadata: "发行版元数据未通过签名或有效性检查。",
       recovery: "上一版本的已验证恢复软件包不可用。",

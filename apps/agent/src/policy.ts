@@ -73,7 +73,7 @@ export function createPolicy(options: PolicyOptions): OperationPolicy {
         allowed: false,
         reason: `${POLICY_REASONS.developmentMode}: host Linux backups are disabled in development mode`,
       };
-    if (op === "release.install" && options.mode !== "production")
+    if ((op === "release.install" || op === "release.beta.set") && options.mode !== "production")
       return {
         allowed: false,
         reason: `${POLICY_REASONS.developmentMode}: self-update requires a production installation`,

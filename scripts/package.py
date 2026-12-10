@@ -19,8 +19,9 @@ parser.add_argument("--version", default=json.loads((ROOT / "package.json").read
 parser.add_argument("--output", type=Path, default=ROOT / "dist/packages")
 parser.add_argument("--dist", type=Path, default=ROOT / "dist")
 args = parser.parse_args()
-if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", args.version):
-    parser.error("version must be a stable semantic version")
+if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.[1-9]\d*)?", args.version):
+    parser.error("version must be a stable or beta semantic version")
+debian_version = args.version.replace("-beta.", "~beta.")
 pin = json.loads((ROOT / "packaging/node-runtime.json").read_text())
 node_arch = "arm64" if args.arch == "arm64" else "x64"
 prefix = f"node-v{pin['version']}-linux-{node_arch}"
@@ -74,7 +75,7 @@ for name in ["README.md", "LICENSE"]:
     if (ROOT / name).exists():
         entries.append((f"usr/share/doc/everyos/{name}", (ROOT / name).read_bytes(), 0o644))
 control = f"""Package: everyos
-Version: {args.version}
+Version: {debian_version}
 Architecture: {args.arch}
 Maintainer: EveryOS contributors <noreply@everyos.invalid>
 Section: admin

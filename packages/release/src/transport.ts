@@ -1,3 +1,4 @@
+import type { ReleaseChannel } from "@everyos/shared";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import { get } from "node:https";
@@ -145,6 +146,11 @@ export async function download(
   });
 }
 
+export const releaseManifestPaths = {
+  stable: "latest/download/release.json",
+  beta: "download/channel-beta/release.json",
+} satisfies Record<ReleaseChannel, string>;
+
 export interface ReleaseSource {
   source: string;
   publicKey: string;
@@ -156,7 +162,7 @@ export async function readReleaseFile(
   limit: number,
 ): Promise<Buffer> {
   if (
-    !/^(latest\/download\/release\.json|download\/v\d+\.\d+\.\d+\/everyos_\d+\.\d+\.\d+_(arm64|amd64)\.deb)$/.test(
+    !/^(latest\/download\/release\.json|download\/channel-beta\/release\.json|download\/v\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?\/everyos_\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?_(arm64|amd64)\.deb)$/.test(
       path,
     )
   )

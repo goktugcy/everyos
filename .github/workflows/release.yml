@@ -13,6 +13,8 @@ jobs:
   gate:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      channel: ${{ steps.version.outputs.channel }}
     permissions:
       contents: read
       actions: read
@@ -21,10 +23,21 @@ jobs:
         with:
           fetch-depth: 0
       - name: Verify tag and source version
+        id: version
         run: |
           source_version=$(jq -er '.version' package.json)
           if [ "$GITHUB_REF_NAME" != "v$source_version" ]; then
             echo "::error::Tag $GITHUB_REF_NAME points to EveryOS $source_version. Expected v$source_version."
+            exit 1
+          fi
+          stable='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          beta='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.[1-9][0-9]*$'
+          if [[ "$source_version" =~ $stable ]]; then
+            echo 'channel=stable' >> "$GITHUB_OUTPUT"
+          elif [[ "$source_version" =~ $beta ]]; then
+            echo 'channel=beta' >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Unsupported EveryOS release version."
             exit 1
           fi
       - name: The tagged commit is on main
@@ -59,11 +72,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Require the deployed community registry and live acceptance
         run: node scripts/release-preflight.ts
+      - name: Verify published database migrations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --tags origin
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | .tag_name' > "$RUNNER_TEMP/published-tags"
+          node scripts/check-release-migrations.ts "$RUNNER_TEMP/published-tags"
       - run: pnpm check
       - run: pnpm build
       - name: Build and qualify the standalone SDK
+        if: needs.gate.outputs.channel == 'stable'
         run: pnpm sdk:build && pnpm sdk:verify && pnpm sdk:check
       - name: Build and test the complete official app catalog
+        if: needs.gate.outputs.channel == 'stable'
         run: pnpm official-apps:build
       - run: python3 scripts/package.py --arch arm64
       - run: python3 scripts/package.py --arch amd64
@@ -73,17 +96,19 @@ jobs:
           path: dist/packages/*.deb
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: needs.gate.outputs.channel == 'stable'
         with:
           name: unsigned-sdk
           path: dist/sdk/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: needs.gate.outputs.channel == 'stable'
         with:
           name: unsigned-official-apps
           path: dist/official-apps/
           if-no-files-found: error
   sign:
-    needs: package
+    needs: [gate, package]
     runs-on: ubuntu-24.04
     environment: release
     permissions:
@@ -101,41 +126,79 @@ jobs:
           name: unsigned-packages
           path: dist/packages
       - uses: actions/download-artifact@v4
+        if: needs.gate.outputs.channel == 'stable'
         with:
           name: unsigned-official-apps
           path: dist/official-apps
       - uses: actions/download-artifact@v4
+        if: needs.gate.outputs.channel == 'stable'
         with:
           name: unsigned-sdk
           path: dist/sdk
       - name: Inspect the previous published official index
+        if: needs.gate.outputs.channel == 'stable'
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/official-apps.ts previous
       - name: Sign the complete official app catalog
+        if: needs.gate.outputs.channel == 'stable'
         env:
           EVERYOS_APP_REGISTRY_PRIVATE_KEY: ${{ secrets.EVERYOS_APP_REGISTRY_PRIVATE_KEY }}
           EVERYOS_APP_PUBLISHER_PRIVATE_KEY: ${{ secrets.EVERYOS_APP_PUBLISHER_PRIVATE_KEY }}
         run: pnpm official-apps:sign --sequence next --previous-index dist/previous-official-apps.json
       - name: Verify pinned official app signatures and release report
+        if: needs.gate.outputs.channel == 'stable'
         run: pnpm official-apps:verify
       - name: Sign release metadata
         env:
           EVERYOS_RELEASE_PRIVATE_KEY: ${{ secrets.EVERYOS_RELEASE_PRIVATE_KEY }}
+          RELEASE_CHANNEL: ${{ needs.gate.outputs.channel }}
         run: |
           umask 077
           key_file=$(mktemp)
           trap 'rm -f "$key_file"' EXIT
           printf '%s' "$EVERYOS_RELEASE_PRIVATE_KEY" > "$key_file"
-          min_version=$(node -p 'JSON.parse(require("fs").readFileSync("packaging/release-policy.json")).minVersion')
-          node scripts/sign-release.ts --version "${GITHUB_REF_NAME#v}" --min-version "$min_version" --key-file "$key_file" --notes-file docs/release-notes.md
+          policy_key=minVersion
+          signing_flags=()
+          if [[ "$RELEASE_CHANNEL" == beta ]]; then
+            policy_key=betaMinVersion
+            signing_flags=(--beta)
+          fi
+          min_version=$(jq -er --arg key "$policy_key" '.[$key]' packaging/release-policy.json)
+          node scripts/sign-release.ts "${signing_flags[@]}" --version "${GITHUB_REF_NAME#v}" --min-version "$min_version" --key-file "$key_file" --notes-file docs/release-notes.md
       - name: Sign the SDK distribution in the protected release environment
+        if: needs.gate.outputs.channel == 'stable'
         env:
           EVERYOS_RELEASE_PRIVATE_KEY: ${{ secrets.EVERYOS_RELEASE_PRIVATE_KEY }}
         run: node scripts/sdk.ts sign
       - name: Verify signed SDK artifacts
+        if: needs.gate.outputs.channel == 'stable'
         run: node scripts/sdk.ts verify dist/sdk dist/packages/everyos-release-public.pem
       - name: Publish verified release assets
+        if: needs.gate.outputs.channel == 'stable'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/packages/*.deb dist/packages/release.json dist/packages/everyos-release-public.pem dist/packages/install.sh dist/packages/install.sh.sig packaging/install.py dist/official-apps/* dist/sdk/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "EveryOS ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md
+
+      - name: Publish the signed beta without updating the stable release or app catalog
+        if: needs.gate.outputs.channel == 'beta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/packages/*.deb dist/packages/release.json \
+            dist/packages/everyos-release-public.pem --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --prerelease --latest=false --title "EveryOS ${GITHUB_REF_NAME#v}" --notes-file dist/packages/release-notes.md
+      - name: Advance the public beta feed
+        if: needs.gate.outputs.channel == 'beta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view channel-beta --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease > "$RUNNER_TEMP/everyos-beta-channel.json"; then
+            jq -e '.isDraft == false and .isPrerelease == true' "$RUNNER_TEMP/everyos-beta-channel.json"
+            gh release upload channel-beta dist/packages/release.json --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create channel-beta dist/packages/release.json --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --prerelease --latest=false --title "EveryOS beta channel" \
+              --notes "Signed beta update metadata. Install beta packages from the corresponding versioned pre-release."
+          fi

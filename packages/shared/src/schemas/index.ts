@@ -32,3 +32,5 @@ export * from "./security.ts";
 export * from "./desktop-apps.ts";
 export * from "./sharing.ts";
 export * from "./disk-utility.ts";
+
+export * from "./diagnostics.ts";

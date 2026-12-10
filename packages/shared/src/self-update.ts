@@ -1,4 +1,15 @@
-export const RELEASE_VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+export const RELEASE_VERSION_PATTERN =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.([1-9]\d*))?$/;
+export type ReleaseChannel = "stable" | "beta";
+
+/** Release metadata and filenames use SemVer. Debian orders pre-releases using a tilde. */
+export function debianReleaseVersion(version: string): string {
+  return version.replace("-beta.", "~beta.");
+}
+
+export function releaseChannel(version: string): ReleaseChannel {
+  return version.includes("-beta.") ? "beta" : "stable";
+}
 export const RELEASE_JOB_STATES = [
   "queued",
   "downloading",
@@ -36,5 +47,7 @@ export interface SelfUpdateStatus {
   reason: "development-mode" | "not-linux" | "not-configured" | null;
   checkedAt: number | null;
   available: AvailableRelease | null;
+  betaEnabled?: boolean | undefined;
+  betaAvailable?: AvailableRelease | null | undefined;
   job: ReleaseJob | null;
 }

@@ -34,6 +34,10 @@ const SECTIONS: Record<SettingsSection, { icon: LucideIcon; component: ReturnTyp
     remoteAccess: { icon: Network, component: lazy(() => import("./remote-access-section.tsx")) },
     account: { icon: UserRound, component: lazy(() => import("./account-section.tsx")) },
     security: { icon: ShieldCheck, component: lazy(() => import("./security-section.tsx")) },
+    privacy: {
+      icon: ShieldCheck,
+      component: lazy(() => import("../../../features/diagnostics/privacy-section.tsx")),
+    },
     agents: { icon: Bot, component: lazy(() => import("./agents-section.tsx")) },
     about: { icon: Info, component: lazy(() => import("./about-section.tsx")) },
   };

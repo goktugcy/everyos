@@ -25,16 +25,18 @@ import { z } from "zod";
 import { createLogger } from "@everyos/logger";
 import { packageDigest, verifyRelease, compareVersions } from "./manifest.ts";
 import { readReleaseFile } from "./transport.ts";
+import { isBetaCandidate, readReleaseFeed } from "./feed.ts";
 import { readJob, type JobRecord } from "./manager.ts";
 import {
   releaseConfig,
+  betaEnabled,
   UPDATE_ROOT,
   stateDirectory,
   trustedPath,
   writeState,
   type ReleaseConfig,
 } from "./config.ts";
-import type { ReleaseJobState } from "@everyos/shared";
+import { debianReleaseVersion, releaseChannel, type ReleaseJobState } from "@everyos/shared";
 import { assertPackageMutationSafe, PackageEnvironmentError } from "@everyos/system/package-safety";
 
 const execute = promisify(execFile);
@@ -128,6 +130,7 @@ function cachedPackage(config: ReleaseConfig, version: string): string {
     config.publicKey,
     Date.now(),
     true,
+    releaseChannel(version),
   );
   if (manifest.version !== version) throw new Error("Recovery release mismatch");
   const artifact = manifest.artifacts[arch];
@@ -230,8 +233,12 @@ export async function runWorker(): Promise<void> {
     if (!(await packageDatabaseClean())) throw new Error("Package database needs repair");
     failure = "release-metadata-invalid";
     update(record, "downloading");
-    const bytes = await readReleaseFile(config, "latest/download/release.json", 128 * 1024);
-    const manifest = verifyRelease(bytes.toString("utf8"), config.publicKey);
+    const channel = releaseChannel(record.job.version);
+    if (channel === "beta" && !betaEnabled()) {
+      failure = "beta-unavailable";
+      throw new Error("Beta channel is disabled");
+    }
+    const { bytes, manifest } = await readReleaseFeed(config, channel);
     if (
       manifest.version !== record.job.version ||
       compareVersions(record.job.previousVersion, manifest.minVersion) < 0 ||
@@ -244,6 +251,8 @@ export async function runWorker(): Promise<void> {
     failure = "recovery-package-invalid";
     cachedPackage(config, record.job.previousVersion);
     const artifact = manifest.artifacts[arch];
+    if (channel === "beta" && artifact.sha256 !== record.betaArtifactDigest)
+      throw new Error("Beta package no longer matches the queued release");
     failure = "package-download-failed";
     const data = await readReleaseFile(
       config,
@@ -273,7 +282,7 @@ export async function runWorker(): Promise<void> {
     ]);
     if (
       result.stdout.trim() !==
-      `Package: everyos\nVersion: ${manifest.version}\nArchitecture: ${arch}`
+      `Package: everyos\nVersion: ${debianReleaseVersion(manifest.version)}\nArchitecture: ${arch}`
     )
       throw new Error("package-identity-mismatch");
     const dataInfo = lstatSync(config.dataDir);
@@ -291,6 +300,26 @@ export async function runWorker(): Promise<void> {
       "-c",
       "import fcntl; files=[open(p,'r+') for p in ['/var/lib/dpkg/lock-frontend','/var/lib/dpkg/lock']]; [fcntl.lockf(f,fcntl.LOCK_EX|fcntl.LOCK_NB) for f in files]",
     ]);
+    if (channel === "beta") {
+      failure = "beta-unavailable";
+      if (!betaEnabled()) throw new Error("Beta channel is disabled");
+      const [{ manifest: current }, { manifest: stable }] = await Promise.all([
+        readReleaseFeed(config, "beta"),
+        readReleaseFeed(config, "stable"),
+      ]);
+      if (
+        !betaEnabled() ||
+        current.version !== manifest.version ||
+        current.artifacts[arch].sha256 !== artifact.sha256 ||
+        !isBetaCandidate(
+          current.version,
+          record.job.previousVersion,
+          current.minVersion,
+          stable.version,
+        )
+      )
+        throw new Error("The queued beta is no longer available");
+    }
     transaction = {
       jobId: record.job.id,
       snapshot: false,
@@ -351,7 +380,7 @@ export async function runWorker(): Promise<void> {
       "everyos",
     ]);
     if (
-      installed.stdout !== manifest.version ||
+      installed.stdout !== debianReleaseVersion(manifest.version) ||
       readFileSync("/usr/lib/everyos/VERSION", "utf8").trim() !== manifest.version
     )
       throw new Error("installed-version-mismatch");

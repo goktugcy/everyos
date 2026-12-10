@@ -133,6 +133,7 @@ function handlers(overrides: Partial<OperationHandlers> = {}): OperationHandlers
     "apps.defaults": notUsed,
     "release.status": notUsed,
     "release.check": notUsed,
+    "release.beta.set": notUsed,
     "release.install": notUsed,
     "agent.ping": () => ({
       pong: true,
