@@ -75,8 +75,9 @@ Draft consent text (Turkish is the source language; final wording goes through i
 > **Gönderilmeyenler:** kullanıcı adları, e-posta adresleri, dosya adları ve içerikleri, komut
 > çıktıları, sunucu adı, kurulu programlar. Cloudflare bağlantı sırasında IP adresini işler. EveryOS IP adresini rapor veritabanına yazmaz.
 >
-> Raporlar canlı sistemde 90 güne kadar tutulur. Silinen kayıtlar Cloudflare yedeklerinde bir süre daha
-> bulunabilir. Tercihinizi Ayarlar → Gizlilik'ten değiştirebilir, silme isteği gönderebilirsiniz.
+> Canlı veritabanında 90 günü aşan kayıtlar her gün silinir. Silinen kayıtlar Cloudflare
+> yedeklerinde bir süre daha bulunabilir. Tercihinizi Ayarlar → Gizlilik'ten değiştirebilir,
+> silme isteği gönderebilirsiniz.
 > İletişim: privacy@everyos.net
 >
 > [Gönderilecek örnek raporu göster] — **Katıl** · **Katılma**
@@ -93,8 +94,9 @@ Draft consent text (Turkish is the source language; final wording goes through i
 > name, installed programs. Cloudflare processes the IP address on connection. EveryOS keeps it
 > out of the report database.
 >
-> Reports are kept for up to 90 days in the live system. Deleted records can remain in Cloudflare
-> backups for a limited time. You can change your choice or request deletion in Settings → Privacy.
+> Records older than 90 days are deleted from the live database each day. Deleted records can
+> remain in Cloudflare backups for a limited time. You can change your choice or request deletion
+> in Settings → Privacy.
 > Contact: privacy@everyos.net
 >
 > [Show an example report] — **Join** · **Don't join**
@@ -351,13 +353,17 @@ reapply those markers and the associated deletes before serving the recovered da
 
 > Prepare the EveryOS 0.1.61 update on everyos.net using the released GitHub tag and reviewed
 > release notes as the source of truth. Keep the existing stable installation URL and the site's
-> navigation and locale structure. Update the release feed, changelog and Updates guide in all
-> supported site languages. Describe the independent beta switch, explicit beta installation, the
-> move from beta to the next stable version, and how disabling beta affects an installed beta.
+> navigation and locale structure. Update the stable version references on each localized home
+> page, the changelog (`/<locale>/changelog/`) and the Updates guide (`/<locale>/docs/updates/`)
+> across the site's ten locales. Describe where an administrator can enable the beta channel,
+> the sudo check, the separate beta row and its explicit install action. Explain that beta
+> participation and automatic error reporting are independent, and how an installed beta moves
+> to the next stable version after the administrator disables the beta channel.
 >
 > Add the reviewed privacy notice and link to it from the localized documentation and footer.
 > Include `privacy@everyos.net`, the exact automatic-report fields, the separate manual feedback
 > flow, retention, Cloudflare processing, and how administrators can disable reporting or request
 > deletion. Describe active-installation numbers as estimates from existing update checks. Publish
 > the prepared changes only after 0.1.61 is the signed stable release and the privacy notice has
-> been approved. List beta pre-releases separately from stable downloads.
+> been approved. Describe 0.1.61 as adding beta support. List a beta separately from stable
+> downloads only once its signed pre-release is available.

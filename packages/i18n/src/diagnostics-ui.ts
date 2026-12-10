@@ -9,7 +9,7 @@ const tr = {
   excluded:
     "Otomatik raporlar kullanıcı adı, dosya yolu, hata mesajı, komut çıktısı, kurulu program listesi veya sunucu adı içermez.",
   retention:
-    "Cloudflare bağlantı sırasında IP adresini işler. EveryOS IP adresini rapor veritabanına yazmaz. Raporlar canlı veritabanında 90 güne kadar, silindikten sonra yedeklerde sınırlı süre tutulabilir.",
+    "Cloudflare bağlantı sırasında IP adresini işler. EveryOS IP adresini rapor veritabanına yazmaz. Canlı veritabanında 90 günü aşan kayıtlar her gün silinir. Silinen kayıtlar yedeklerde sınırlı süre kalabilir.",
   rights:
     "Tercihinizi Ayarlar → Gizlilik’ten değiştirebilir ve gönderilen verilerin silinmesini isteyebilirsiniz.",
   join: "Katıl",
@@ -49,7 +49,7 @@ const en: Record<keyof typeof tr, string> = {
   excluded:
     "Automatic reports omit usernames, file paths, error messages, command output, installed software lists, and hostnames.",
   retention:
-    "Cloudflare processes your IP address during the connection. EveryOS keeps it out of the report database. Reports can stay in the live database for up to 90 days, and in backups for a limited time after deletion.",
+    "Cloudflare processes your IP address during the connection. EveryOS keeps it out of the report database. Records older than 90 days are deleted from the live database each day. Backups can retain deleted records for a limited time.",
   rights: "You can change your choice or request deletion in Settings → Privacy.",
   join: "Join",
   decline: "Don't join",

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { EVERYOS_MIGRATIONS } from "../packages/database/src/migrations/index.ts";
 import { compareVersions } from "../packages/release/src/manifest.ts";
 import { ReleaseVersionSchema } from "../packages/shared/src/schemas/self-update.ts";
 
@@ -24,6 +25,16 @@ const filesAt = (revision: string) => {
 };
 
 const current = filesAt("HEAD");
+for (const file of current.keys()) {
+  const number = file.slice(root.length + 1, root.length + 5);
+  const migrations = (await import(new URL(`../${file}`, import.meta.url).href)) as Record<
+    string,
+    unknown
+  >;
+  const registered = EVERYOS_MIGRATIONS[Number(number) - 1];
+  if (!registered || migrations[`migration${number}`] !== registered)
+    throw new Error(`Database migration is missing from its release position: ${file}`);
+}
 let checked = 0;
 for (const tag of new Set(readFileSync(tagsFile, "utf8").split(/\r?\n/))) {
   if (!tag.startsWith("v")) continue;
