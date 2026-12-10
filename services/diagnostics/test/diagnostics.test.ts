@@ -135,6 +135,18 @@ describe("diagnostics Worker with D1", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
+  it("sends the GitHub read token only to the canonical release API", async () => {
+    const fetchLatest: typeof fetch = (input, init) => {
+      expect(input).toBe("https://api.github.com/repos/goktugcy/everyos/releases/latest");
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer test-token");
+      expect(init?.redirect).toBe("manual");
+      return Promise.resolve(Response.redirect("https://example.com"));
+    };
+    await expect(sampleStableDownloads(db, Date.now(), fetchLatest, "test-token")).rejects.toThrow(
+      "GitHub release counter returned HTTP 302",
+    );
+  });
+
   it("estimates only consecutive readings of the same manifest asset and expires old rows", async () => {
     const start = Math.floor(Date.now() / HOUR) * HOUR;
     const sample = (time: number, asset: number, downloads: number) =>

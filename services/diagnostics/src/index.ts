@@ -17,6 +17,10 @@ import {
   storeSubmission,
 } from "./storage.ts";
 
+interface DiagnosticsEnv extends Env {
+  GITHUB_READ_TOKEN?: string;
+}
+
 const app = new Hono<{ Bindings: Env }>();
 app.use("*", async (c, next) => {
   c.header("Cache-Control", "no-store");
@@ -93,7 +97,8 @@ app.post("/v1/forget", async (c) => {
 export default {
   fetch: app.fetch,
   async scheduled(event, env) {
-    if (event.cron === "15 * * * *") await sampleStableDownloads(env.DB, event.scheduledTime);
     if (event.cron === "29 3 * * *") await expireData(env.DB, event.scheduledTime);
+    else if (event.cron === "15 * * * *")
+      await sampleStableDownloads(env.DB, event.scheduledTime, fetch, env.GITHUB_READ_TOKEN);
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<DiagnosticsEnv>;

@@ -13,16 +13,23 @@ const release = z.object({
 });
 const latestUrl = "https://api.github.com/repos/goktugcy/everyos/releases/latest";
 
-export async function sampleStableDownloads(db: D1Database, now: number, fetchLatest = fetch) {
+export async function sampleStableDownloads(
+  db: D1Database,
+  now: number,
+  fetchLatest = fetch,
+  githubToken?: string,
+) {
+  const headers = new Headers({
+    accept: "application/vnd.github+json",
+    "user-agent": "EveryOS diagnostics",
+  });
+  if (githubToken) headers.set("authorization", `Bearer ${githubToken}`);
   const response = await fetchLatest(latestUrl, {
-    headers: {
-      accept: "application/vnd.github+json",
-      "user-agent": "EveryOS diagnostics",
-    },
+    headers,
     signal: AbortSignal.timeout(10_000),
     redirect: "manual",
   });
-  if (!response.ok) throw new Error("GitHub release counter is unavailable");
+  if (!response.ok) throw new Error(`GitHub release counter returned HTTP ${response.status}`);
   // The latest-release response includes metadata for all SDK and catalog assets.
   const data = await readJson(response, release, 1024 * 1024);
   const asset = data.assets.find(({ name }) => name === "release.json");

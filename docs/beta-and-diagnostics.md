@@ -332,6 +332,12 @@ uploads a Worker version but fails while attaching triggers, confirm the active 
 of each UTC hour. Retention runs daily at 03:29 UTC. Two consecutive readings of the same asset
 are needed before the chart can show its first estimate.
 
+The Worker can read the public API without credentials in local development. If GitHub denies
+unauthenticated requests from the deployed Worker, create a fine-grained GitHub token scoped to
+`goktugcy/everyos` with read-only Contents access. Save it as the Cloudflare Worker secret
+`GITHUB_READ_TOKEN` and verify subsequent samples in D1. This secret is independent of report
+intake. A failed sample leaves a gap in the chart.
+
 Start in `counter` mode. Check `GET /health` returns 200 with intake disabled, unauthenticated
 requests to `/admin/` require Access, and the three intake routes return 503. Verify the protected
 panel with the operator session. Seed no estimates. After privacy review and verified client
