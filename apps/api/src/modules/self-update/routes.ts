@@ -1,6 +1,9 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { SelfUpdateInstallRequestSchema } from "@everyos/shared/schemas";
+import {
+  ReleaseBetaPreferenceSchema,
+  SelfUpdateInstallRequestSchema,
+} from "@everyos/shared/schemas";
 import type { AppEnv } from "../../context.ts";
 import type { Services } from "../../services.ts";
 import { agentActor, callAgent } from "../../http/agent.ts";
@@ -21,6 +24,20 @@ export function selfUpdateRoutes(services: Services): Hono<AppEnv> {
   app.post("/check", async (c) => {
     await parseJsonBody(c, empty);
     const status = await callAgent(c, services, "release.check", {});
+    services.releaseMonitor.observe(status);
+    return c.json(status);
+  });
+  app.post("/beta", requirePermission("system:manage"), async (c) => {
+    const input = await parseJsonBody(c, ReleaseBetaPreferenceSchema);
+    const auth = requireAuth(c);
+    const status = await callAgent(c, services, "release.beta.set", input);
+    services.audit.record({
+      action: "release.beta.set",
+      actor: { userId: auth.user.id, username: auth.user.username },
+      outcome: "success",
+      ip: c.get("client").ip,
+      details: { enabled: input.enabled },
+    });
     services.releaseMonitor.observe(status);
     return c.json(status);
   });

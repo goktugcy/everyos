@@ -14,6 +14,14 @@ export default defineConfig({
       },
       {
         test: {
+          name: "diagnostics",
+          include: ["services/diagnostics/test/**/*.test.ts"],
+          environment: "node",
+          hookTimeout: 60000,
+        },
+      },
+      {
+        test: {
           name: "node",
           include: [
             "packages/*/src/**/*.test.ts",

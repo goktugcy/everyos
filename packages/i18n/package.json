@@ -6,7 +6,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./diagnostics-dashboard": "./src/diagnostics-dashboard.ts",
+    "./diagnostics-ui": "./src/diagnostics-ui.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

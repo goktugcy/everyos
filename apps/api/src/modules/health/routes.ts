@@ -33,6 +33,7 @@ export function healthRoutes(services: Services): Hono<AppEnv> {
       defaultLocale: DEFAULT_LOCALE,
       transport: { secure: client.secure, loopback: client.loopback },
       mode: services.config.mode,
+      diagnosticsAvailable: services.diagnostics.available,
     };
     return c.json(body);
   });

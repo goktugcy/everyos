@@ -1,5 +1,7 @@
 {
   "minVersion": "0.1.0",
+  "betaMinVersion": "0.1.61",
+  "migrationFreezeFrom": "0.1.60",
   "verifiedUpgrades": [
     {
       "from": "0.1.0",

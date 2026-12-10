@@ -1303,3 +1303,12 @@ changes can remain after a later failure; report these instead of attempting imp
 Catalog refreshes replace installation objects even when runtime bytes are unchanged. Bind iframe
 lifetime to app ID, version, runtime URL, entry and actual permission grants, and read fresh descriptive metadata through a
 ref. Refreshing catalog metadata must preserve the existing document, bridge and user drafts.
+
+## Independent beta channel and diagnostics preferences (2026-12-10)
+
+The public beta feed is offered to every installation whose administrator enables beta. Each
+installation explicitly chooses whether to install each beta. The reporting preference controls
+automatic delivery independently of the update channel and deliberate feedback submissions.
+The diagnostics.everyos.net collector starts in counter mode. The public contact address is
+privacy@everyos.net. See [beta and diagnostics](beta-and-diagnostics.md) for the rollout and
+release checks.

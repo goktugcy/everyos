@@ -347,3 +347,18 @@ Home Assistant device metadata joins the device/entity/area WebSocket registries
 [the integration guide](home-assistant.md). `GET /api/integrations/:id/brand/:brand` requires
 `apps:read` and the integration audience. It returns only a bounded PNG from the fixed brand
 allowlist, without forwarding Home Assistant credentials.
+
+## Diagnostics and beta preferences
+
+Authenticated accounts with `system:read` can read `GET /api/diagnostics` and submit an allow-listed
+browser failure to `POST /api/diagnostics/browser`. Automatic collection checks installation consent
+on the server. Installation identifiers and sent payloads are restricted to administrators.
+
+- `POST /api/diagnostics/consent` records an administrator's choice. Set `prompt: true` for the
+  one-time dialog so a second browser cannot overwrite the first choice.
+- `POST /api/diagnostics/feedback/preview` returns the exact JSON and a short-lived preview ID.
+  `POST /api/diagnostics/feedback` sends that preview for the same administrator.
+- `POST /api/diagnostics/forget` confirms collector deletion before rotating the identity and
+  clearing local queues and history.
+- `POST /api/self-update/beta` changes the independent beta preference. `system:manage` applies
+  in both directions. The agent requires an active Linux sudo grant when enabling it.

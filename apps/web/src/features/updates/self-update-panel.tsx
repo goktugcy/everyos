@@ -1,4 +1,9 @@
-import type { BackupJobView, ReleaseJob, SelfUpdateStatus } from "@everyos/shared";
+import {
+  releaseChannel,
+  type BackupJobView,
+  type ReleaseJob,
+  type SelfUpdateStatus,
+} from "@everyos/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button.tsx";
@@ -8,11 +13,13 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatDateTime } from "../../lib/format.ts";
 import { usePermissions, useSessionStore } from "../../stores/session-store.ts";
 import { requestConfirm } from "../../desktop/menus/confirm.tsx";
+import { SudoUnlock } from "../account/sudo-unlock.tsx";
 import { subscribeTopic } from "../../lib/event-stream.ts";
 
 const FAILURE_MESSAGES = {
   "package-environment-unsafe": "packageSafety.unsafeEnvironment",
   "package-state-unsafe": "packageSafety.unsafeState",
+  "beta-unavailable": "selfUpdate.beta.withdrawn",
   "release-metadata-invalid": "selfUpdate.errors.metadata",
   "recovery-package-invalid": "selfUpdate.errors.recovery",
   "package-download-failed": "selfUpdate.errors.download",
@@ -33,6 +40,7 @@ export function SelfUpdatePanel() {
   const [connectionError, setConnectionError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  const [changingBeta, setChangingBeta] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const revision = useRef(0);
   const readController = useRef<AbortController | null>(null);
@@ -87,14 +95,37 @@ export function SelfUpdatePanel() {
       setBusy(false);
     }
   };
-  const install = async () => {
-    const version = status?.available?.version;
+  const setBeta = async (enabled: boolean) => {
     if (
-      !version ||
+      enabled &&
+      !(await requestConfirm({
+        title: t("selfUpdate.beta.enableTitle"),
+        body: t("selfUpdate.beta.warning"),
+        confirmLabel: t("selfUpdate.beta.enableTitle"),
+      }))
+    )
+      return;
+    setChangingBeta(true);
+    setError(null);
+    try {
+      acceptStatus(
+        await api<SelfUpdateStatus>("/self-update/beta", { method: "POST", body: { enabled } }),
+      );
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setChangingBeta(false);
+    }
+  };
+  const install = async (version: string) => {
+    const label = t(
+      releaseChannel(version) === "beta" ? "selfUpdate.beta.install" : "selfUpdate.install",
+    );
+    if (
       !(await requestConfirm({
         title: t("selfUpdate.confirmTitle"),
         body: t("selfUpdate.confirmBody", { version }),
-        confirmLabel: t("selfUpdate.install"),
+        confirmLabel: label,
         danger: true,
       }))
     )
@@ -155,6 +186,14 @@ export function SelfUpdatePanel() {
         <dd className="font-mono">{status?.installedVersion ?? "—"}</dd>
         <dt className="text-fg-muted">{t("selfUpdate.available")}</dt>
         <dd className="font-mono">{status?.available?.version ?? "—"}</dd>
+        {status?.betaEnabled ? (
+          <>
+            <dt className="text-fg-muted">{t("selfUpdate.beta.available")}</dt>
+            <dd className="font-mono">
+              {status.betaAvailable?.version ?? t("selfUpdate.beta.empty")}
+            </dd>
+          </>
+        ) : null}
         <dt className="text-fg-muted">{t("selfUpdate.checkedAt")}</dt>
         <dd>
           {status && status.checkedAt !== null
@@ -165,9 +204,24 @@ export function SelfUpdatePanel() {
       {status?.configured && !status.reason ? (
         <p className="text-sm text-fg-muted">{t("selfUpdate.automaticChecks")}</p>
       ) : null}
+      {canManage && status?.betaEnabled !== undefined ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={status.betaEnabled}
+            disabled={changingBeta || (!status.betaEnabled && !!running)}
+            onChange={(event) => void setBeta(event.currentTarget.checked)}
+          />
+          {t("selfUpdate.beta.toggle")}
+        </label>
+      ) : null}
       {status?.reason ? <Alert>{t(`selfUpdate.reasons.${status.reason}`)}</Alert> : null}
       {status?.available?.notes ? (
         <p className="whitespace-pre-wrap text-sm">{status.available.notes}</p>
+      ) : null}
+      {status?.betaAvailable?.notes ? (
+        <p className="whitespace-pre-wrap text-sm">{status.betaAvailable.notes}</p>
       ) : null}
       {preparing ? (
         <p role="status" className="text-sm">
@@ -197,6 +251,7 @@ export function SelfUpdatePanel() {
             : errorMessage(t, failure)}
         </Alert>
       ) : null}
+      <SudoUnlock error={failure} />
       <div className="flex flex-wrap gap-2">
         <Button
           onClick={() => void check()}
@@ -206,18 +261,25 @@ export function SelfUpdatePanel() {
           {t("selfUpdate.check")}
         </Button>
       </div>
-      {canManage && status?.available ? (
-        <form
-          className="flex max-w-sm flex-col gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void install();
-          }}
-        >
-          <Button type="submit" loading={preparing} disabled={busy || !!running}>
-            {t("selfUpdate.install")}
-          </Button>
-        </form>
+      {canManage ? (
+        <div className="flex flex-wrap gap-2">
+          {[status?.available, status?.betaAvailable].map((candidate) =>
+            candidate ? (
+              <Button
+                key={candidate.version}
+                loading={preparing}
+                disabled={busy || !!running}
+                onClick={() => void install(candidate.version)}
+              >
+                {t(
+                  releaseChannel(candidate.version) === "beta"
+                    ? "selfUpdate.beta.install"
+                    : "selfUpdate.install",
+                )}
+              </Button>
+            ) : null,
+          )}
+        </div>
       ) : null}
     </section>
   );

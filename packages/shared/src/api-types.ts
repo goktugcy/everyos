@@ -31,6 +31,7 @@ export interface BootstrapResponse {
     loopback: boolean;
   };
   mode: "production" | "development";
+  diagnosticsAvailable?: boolean;
 }
 
 export interface PublicUser {

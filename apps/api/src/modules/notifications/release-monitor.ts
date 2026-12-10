@@ -1,7 +1,7 @@
 import type { Actor } from "@everyos/agent-protocol";
 import type { Logger } from "@everyos/logger";
 import { compareVersions } from "@everyos/release";
-import type { SelfUpdateStatus } from "@everyos/shared";
+import type { ReleaseJob, SelfUpdateStatus } from "@everyos/shared";
 import type { AgentGateway } from "../../services.ts";
 import type { NotificationService } from "./notification-service.ts";
 
@@ -14,6 +14,7 @@ export class ReleaseMonitor {
   readonly #agent: AgentGateway;
   readonly #notifications: NotificationService;
   readonly #logger: Logger;
+  readonly #onUpdate: ((job: ReleaseJob | null) => void) | undefined;
   readonly #now: () => number;
   readonly #controller = new AbortController();
   #timer: NodeJS.Timeout | null = null;
@@ -28,11 +29,13 @@ export class ReleaseMonitor {
     notifications: NotificationService;
     logger: Logger;
     now: () => number;
+    onUpdate?: (job: ReleaseJob | null) => void;
   }) {
     this.#agent = deps.agent;
     this.#notifications = deps.notifications;
     this.#logger = deps.logger.child({ component: "release-monitor" });
     this.#now = deps.now;
+    this.#onUpdate = deps.onUpdate;
   }
 
   start(firstDelayMs = 20_000): void {
@@ -97,7 +100,21 @@ export class ReleaseMonitor {
       });
       active.add(`everyos-update-available:${available.version}`);
     }
-    this.#notifications.resolveMissing(["everyos-update-available"], active);
+    const beta = status.betaEnabled ? status.betaAvailable : null;
+    if (beta) {
+      this.#notifications.raise({
+        kind: "release-beta-available",
+        severity: "info",
+        key: beta.version,
+        params: { version: beta.version, installedVersion: status.installedVersion },
+      });
+      active.add(`release-beta-available:${beta.version}`);
+    }
+    this.#onUpdate?.(status.job);
+    this.#notifications.resolveMissing(
+      ["everyos-update-available", "release-beta-available"],
+      active,
+    );
   }
 
   check(): Promise<void> {

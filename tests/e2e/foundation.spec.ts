@@ -45,13 +45,21 @@ test("first-run setup creates the administrator and opens the shell", async ({ p
   await page.getByLabel("Görünen ad").fill("Göktuğ");
   await page.getByLabel("Parola", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Parola (tekrar)").fill(PASSWORD);
-  await page.getByRole("button", { name: "Kurulumu tamamla" }).click();
+  await page.getByRole("button", { name: "Devam et", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "EveryOS'u geliştirmeye yardım edin" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Katılma", exact: true }).click();
 
   // A wrong token sends the user back to the verification step with an error.
   await expect(page.getByText("Kurulum anahtarı hatalı.")).toBeVisible();
   await page.getByLabel("Kurulum anahtarı").fill(token);
   await page.getByRole("button", { name: "Devam et" }).click();
-  await page.getByRole("button", { name: "Kurulumu tamamla" }).click();
+  await page.getByRole("button", { name: "Devam et", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "EveryOS'u geliştirmeye yardım edin" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Katılma", exact: true }).click();
 
   await expect(page.getByTestId("desktop")).toBeVisible();
   await page
@@ -63,6 +71,27 @@ test("first-run setup creates the administrator and opens the shell", async ({ p
   await expect(page.getByText("Gerçek veri")).toBeVisible();
   await expect(page.getByTestId("agent-status")).toHaveAttribute("aria-label", "Ajan bağlı");
   await page.screenshot({ path: test.info().outputPath("desktop.png"), animations: "disabled" });
+
+  await page.getByTestId("dock").getByRole("button", { name: "Ayarlar", exact: true }).click();
+  await page
+    .locator('[data-app-id="everyos.settings"]')
+    .getByRole("button", { name: "Gizlilik", exact: true })
+    .click();
+  const privacy = page.getByTestId("settings-privacy");
+  await expect(privacy.getByText("Otomatik hata raporlama · Kapalı")).toBeVisible();
+  await expect(privacy.getByText("Henüz otomatik rapor gönderilmedi.")).toBeVisible();
+  await expect(privacy.getByLabel("Son hata kodlarını ekle")).toHaveCount(0);
+
+  const feedback = "E2E feedback preview";
+  const message = privacy.getByRole("textbox", { name: "Mesaj", exact: true });
+  await message.fill(feedback);
+  await privacy.getByRole("button", { name: "Gönderilecek içeriği göster" }).click();
+  const preview = privacy.locator("form pre");
+  await expect(preview).toBeVisible();
+  expect(JSON.parse(await preview.innerText())).toMatchObject({ text: feedback, codes: [] });
+  await expect(privacy.getByRole("button", { name: "Gönder", exact: true })).toBeVisible();
+  await privacy.getByRole("button", { name: "Düzenle", exact: true }).click();
+  await expect(message).toHaveValue(feedback);
 });
 
 test("sign out and sign back in, switching the language", async ({ page }) => {

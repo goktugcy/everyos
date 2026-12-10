@@ -31,6 +31,7 @@ export const RecoveryCodeSchema = z.string().trim().min(8).max(64);
 /* Setup */
 
 export const SetupRequestSchema = z.strictObject({
+  diagnostics: z.boolean().optional(),
   setupToken: z.string().trim().min(1).max(256),
   username: UsernameSchema,
   displayName: DisplayNameSchema,

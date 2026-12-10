@@ -1396,6 +1396,7 @@ export const ko: LocaleMessages = {
   settings: {
     windowTitle: "{{app}} - {{section}}",
     sections: {
+      privacy: "개인정보 보호",
       sharing: networkSharingMessages.ko.title,
       remoteAccess: en.settings.sections.remoteAccess,
       agents: "AI 어시스턴트",
@@ -2782,6 +2783,10 @@ export const ko: LocaleMessages = {
     },
     kinds: {
       ...desktopAppNotificationsEn,
+      "release-beta-available": {
+        title: "새 EveryOS 베타를 사용할 수 있습니다",
+        body: "EveryOS {{version}}이 베타 채널에 출시되었습니다. 설정 → 정보에서 세부 정보를 확인하고 선택적으로 설치할 수 있습니다.",
+      },
       "everyos-update-available": {
         title: "새 EveryOS 버전 사용 가능",
         body: "EveryOS {{version}} 버전을 사용할 수 있습니다. 설치된 버전: {{installedVersion}}. 자세한 내용 확인 및 업데이트는 설정 → 정보에서 진행하세요.",
@@ -3293,6 +3298,16 @@ export const ko: LocaleMessages = {
     selectItem: "{{name}} 선택",
   },
   selfUpdate: {
+    beta: {
+      toggle: "베타 버전 받기",
+      enableTitle: "베타 채널 켜기",
+      warning:
+        "베타에서 이전 안정 버전으로 돌아갈 수 없습니다. 베타 채널을 꺼도 더 새로운 안정 버전이 나올 때까지 설치된 베타가 유지됩니다.",
+      empty: "현재 사용 가능한 베타 버전이 없습니다.",
+      available: "베타 버전",
+      install: "베타 버전 설치",
+      withdrawn: "이 베타는 더 이상 설치할 수 없습니다.",
+    },
     errors: {
       metadata: "릴리스 메타데이터의 서명 또는 유효성 확인에 실패했습니다.",
       recovery: "이전 버전의 검증된 복구 패키지를 사용할 수 없습니다.",

@@ -114,7 +114,10 @@ async function main(): Promise<void> {
   services.disks.start();
   await services.desktopApps.reconcile();
   services.desktopApps.start();
-  if (config.mode === "production") services.releaseMonitor.start();
+  if (config.mode === "production") {
+    services.diagnostics.start();
+    services.releaseMonitor.start();
+  }
   const startTasks = () => {
     if (config.mode === "production" && existsSync("/run/everyos-update-maintenance")) return;
     clearInterval(taskStartTimer);
@@ -195,6 +198,7 @@ async function main(): Promise<void> {
     services.transfers.stop();
     services.sharing.close();
     services.releaseMonitor.stop();
+    services.diagnostics.stop();
     services.terminals.stop();
     services.updates.stop();
     services.tasks.stop();

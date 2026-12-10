@@ -1428,6 +1428,7 @@ export const ru: LocaleMessages = {
   settings: {
     windowTitle: "{{app}} - {{section}}",
     sections: {
+      privacy: "Конфиденциальность",
       sharing: networkSharingMessages.ru.title,
       remoteAccess: en.settings.sections.remoteAccess,
       agents: "ИИ-ассистенты",
@@ -2826,6 +2827,10 @@ export const ru: LocaleMessages = {
     },
     kinds: {
       ...desktopAppNotificationsEn,
+      "release-beta-available": {
+        title: "Доступна новая бета-версия EveryOS",
+        body: "EveryOS {{version}} доступна в бета-канале. Откройте «Настройки → О программе», чтобы узнать подробности и при желании установить её.",
+      },
       "everyos-update-available": {
         title: "Доступна новая версия EveryOS",
         body: "Доступна версия EveryOS {{version}}. Установленная версия: {{installedVersion}}. Откройте «Настройки» → «О системе» для просмотра подробностей и обновления.",
@@ -3345,6 +3350,16 @@ export const ru: LocaleMessages = {
     selectItem: "Выбрать «{{name}}»",
   },
   selfUpdate: {
+    beta: {
+      toggle: "Получать бета-версии",
+      enableTitle: "Включить бета-канал",
+      warning:
+        "С бета-версии нельзя вернуться на более старую стабильную версию. Если отключить бета-канал, установленная бета сохранится до выхода более новой стабильной версии.",
+      empty: "Доступных бета-версий пока нет.",
+      available: "Бета-версия",
+      install: "Установить бета-версию",
+      withdrawn: "Эту бета-версию больше нельзя установить.",
+    },
     errors: {
       metadata: "Метаданные выпуска не прошли проверку подписи или срока действия.",
       recovery: "Проверенный пакет восстановления для предыдущей версии недоступен.",

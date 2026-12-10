@@ -3,13 +3,15 @@ import { promisify } from "node:util";
 import { existsSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import type { ReleaseJob, SelfUpdateStatus } from "@everyos/shared";
+import { releaseChannel, type ReleaseJob, type SelfUpdateStatus } from "@everyos/shared";
 import { ReleaseJobSchema, ReleaseInstallSchema } from "@everyos/shared/schemas";
 import { z } from "zod";
 import { compareVersions, verifyRelease } from "./manifest.ts";
-import { readReleaseFile } from "./transport.ts";
+import { isBetaCandidate, readReleaseFeed } from "./feed.ts";
 import {
   UPDATE_ROOT,
+  betaEnabled,
+  setBetaPreference,
   installedVersion,
   releaseConfig,
   stateDirectory,
@@ -19,6 +21,10 @@ import {
 
 export const JobRecordSchema = z.strictObject({
   job: ReleaseJobSchema,
+  betaArtifactDigest: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   actor: z.strictObject({ userId: z.string().max(128), username: z.string().max(128) }),
 });
 export type JobRecord = z.infer<typeof JobRecordSchema>;
@@ -34,6 +40,18 @@ export class SelfUpdateManager {
     this.mode = privateMode;
   }
   private readonly mode: "production" | "development";
+  async setBeta(enabled: boolean): Promise<SelfUpdateStatus> {
+    if (this.mode !== "production" || process.platform !== "linux" || !releaseConfig())
+      throw new Error("Beta channel requires a configured production Linux installation");
+    setBetaPreference(enabled);
+    if (!enabled) return this.status();
+    try {
+      return await this.status(true);
+    } catch {
+      return this.status();
+    }
+  }
+
   async status(check = false): Promise<SelfUpdateStatus> {
     const architecture =
       process.arch === "arm64" ? "arm64" : process.arch === "x64" ? "amd64" : null;
@@ -54,12 +72,24 @@ export class SelfUpdateManager {
     if (!config) return { ...base, reason: "not-configured" };
     base.configured = true;
     const path = join(UPDATE_ROOT, "release.json");
+    const betaPath = join(UPDATE_ROOT, "beta-release.json");
+    base.betaEnabled = betaEnabled();
+    base.betaAvailable = null;
+    let stableVersion: string | null = null;
     if (check) {
       stateDirectory();
-      const bytes = await readReleaseFile(config, "latest/download/release.json", 128 * 1024);
-      verifyRelease(bytes.toString("utf8"), config.publicKey);
+      const { bytes } = await readReleaseFeed(config, "stable");
       writeState(path, JSON.parse(bytes.toString("utf8")));
       writeState(join(UPDATE_ROOT, "checked-at.json"), { at: Date.now() });
+      if (base.betaEnabled) {
+        try {
+          const { bytes: beta } = await readReleaseFeed(config, "beta");
+          writeState(betaPath, JSON.parse(beta.toString("utf8")));
+        } catch {
+          // A missing or withdrawn beta is independent of the stable feed.
+          rmSync(betaPath, { force: true });
+        }
+      }
     }
     if (existsSync(path)) {
       trustedPath(path);
@@ -69,6 +99,7 @@ export class SelfUpdateManager {
         Date.now(),
         true,
       );
+      if (manifest.expiresAt > Date.now()) stableVersion = manifest.version;
       const checked = join(UPDATE_ROOT, "checked-at.json");
       if (existsSync(checked)) {
         trustedPath(checked);
@@ -87,6 +118,36 @@ export class SelfUpdateManager {
           notes: manifest.notes,
           publishedAt: manifest.publishedAt,
         };
+    }
+    base.betaEnabled = betaEnabled();
+    if (base.betaEnabled && stableVersion && existsSync(betaPath)) {
+      try {
+        trustedPath(betaPath);
+        const manifest = verifyRelease(
+          readFileSync(betaPath, "utf8"),
+          config.publicKey,
+          Date.now(),
+          false,
+          "beta",
+        );
+        if (
+          isBetaCandidate(
+            manifest.version,
+            base.installedVersion,
+            manifest.minVersion,
+            stableVersion,
+          )
+        )
+          base.betaAvailable = {
+            version: manifest.version,
+            minVersion: manifest.minVersion,
+            schemaVersion: manifest.schemaVersion,
+            notes: manifest.notes,
+            publishedAt: manifest.publishedAt,
+          };
+      } catch {
+        // An unusable beta cache never disrupts stable updates.
+      }
     }
     return base;
   }
@@ -124,9 +185,11 @@ export class SelfUpdateManager {
       if (!["inactive", "failed"].includes(worker.stdout.trim()))
         throw new Error("The update worker is still active");
       const status = await this.status(true);
+      const channel = releaseChannel(params.version);
+      const available = channel === "beta" ? status.betaAvailable : status.available;
       if (
-        status.available?.version !== params.version ||
-        compareVersions(status.installedVersion, status.available.minVersion) < 0
+        available?.version !== params.version ||
+        compareVersions(status.installedVersion, available.minVersion) < 0
       )
         throw new Error("Unsupported release or upgrade path");
       const job: ReleaseJob = {
@@ -139,7 +202,24 @@ export class SelfUpdateManager {
         finishedAt: null,
         error: null,
       };
-      writeState(join(UPDATE_ROOT, "job.json"), { job, actor });
+      const record: JobRecord = { job, actor };
+      if (channel === "beta") {
+        const config = releaseConfig();
+        if (!config || !betaEnabled() || !status.architecture)
+          throw new Error("Beta channel is disabled");
+        const betaPath = join(UPDATE_ROOT, "beta-release.json");
+        trustedPath(betaPath);
+        const manifest = verifyRelease(
+          readFileSync(betaPath, "utf8"),
+          config.publicKey,
+          Date.now(),
+          false,
+          "beta",
+        );
+        if (manifest.version !== job.version) throw new Error("Beta release changed");
+        record.betaArtifactDigest = manifest.artifacts[status.architecture].sha256;
+      }
+      writeState(join(UPDATE_ROOT, "job.json"), record);
       try {
         await promisify(execFile)(
           "/usr/bin/systemctl",
@@ -150,7 +230,7 @@ export class SelfUpdateManager {
         job.state = "failed";
         job.error = "worker-start-failed";
         job.finishedAt = Date.now();
-        writeState(join(UPDATE_ROOT, "job.json"), { job, actor });
+        writeState(join(UPDATE_ROOT, "job.json"), record);
         throw new Error("Could not start the update worker");
       }
       return job;

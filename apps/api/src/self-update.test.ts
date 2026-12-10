@@ -17,6 +17,7 @@ describe("EveryOS update authorization and safety backup", () => {
     for (const client of [operator, viewer]) {
       expect((await client.post("/api/self-update/prepare", {})).status).toBe(403);
       expect((await client.post("/api/self-update/install", {})).status).toBe(403);
+      expect((await client.post("/api/self-update/beta", { enabled: false })).status).toBe(403);
     }
     expect(
       (

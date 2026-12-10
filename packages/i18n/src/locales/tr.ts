@@ -1384,6 +1384,7 @@ export const tr = {
   settings: {
     windowTitle: "{{app}} - {{section}}",
     sections: {
+      privacy: "Gizlilik",
       sharing: networkSharingMessages.tr.title,
       remoteAccess: "Uzaktan Erişim",
       agents: "AI Asistanları",
@@ -2778,6 +2779,10 @@ export const tr = {
     },
     kinds: {
       ...desktopAppNotificationsTr,
+      "release-beta-available": {
+        title: "Yeni EveryOS beta sürümü hazır",
+        body: "EveryOS {{version}} beta kanalında. Ayrıntılar ve isteğe bağlı kurulum için Ayarlar → Hakkında ekranını açın.",
+      },
       "everyos-update-available": {
         title: "Yeni EveryOS sürümü hazır",
         body: "EveryOS {{version}} yayınlandı. Kurulu sürüm: {{installedVersion}}. Ayrıntılar ve güncelleme için Ayarlar → Hakkında ekranını aç.",
@@ -3256,6 +3261,16 @@ export const tr = {
     selectItem: "{{name}} öğesini seç",
   },
   selfUpdate: {
+    beta: {
+      toggle: "Beta sürümlerini al",
+      enableTitle: "Beta kanalını aç",
+      warning:
+        "Beta sürümünden eski bir kararlı sürüme dönemezsiniz. Beta kanalını kapatsanız da bir sonraki uygun kararlı sürüme kadar kurulu beta sürümünde kalırsınız.",
+      empty: "Şu anda beta sürümü yok.",
+      available: "Beta sürümü",
+      install: "Beta sürümünü yükle",
+      withdrawn: "Bu beta artık yüklenemiyor.",
+    },
     errors: {
       metadata: "Sürüm bilgisi doğrulanamadı; imza veya geçerlilik süresi uygun değil.",
       recovery: "Önceki sürümün doğrulanmış kurtarma paketi bulunamadı.",

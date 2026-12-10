@@ -23,6 +23,7 @@ import {
   LinuxLockSchema,
   AppInstallDefaultsSchema,
   ReleaseInstallSchema,
+  ReleaseBetaPreferenceSchema,
   ReleaseJobSchema,
   SelfUpdateStatusSchema,
   ComposeActionRequestSchema,
@@ -263,6 +264,14 @@ export const AGENT_OPERATIONS = {
     permission: "system:read",
     allowSystemActor: true,
     mutating: false,
+    timeoutMs: 120_000,
+  }),
+  "release.beta.set": unary({
+    params: ReleaseBetaPreferenceSchema,
+    result: SelfUpdateStatusSchema,
+    permission: "system:manage",
+    allowSystemActor: false,
+    mutating: true,
     timeoutMs: 120_000,
   }),
   "release.install": unary({

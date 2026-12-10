@@ -1,3 +1,4 @@
+import { reportBrowserError } from "../../features/diagnostics/client.ts";
 import type { WidgetInstance } from "@everyos/shared";
 import { cellsOf, getWidget, missingConfig, widgetAvailability } from "@everyos/widget-sdk";
 import { FlaskConical, Lock, MoreHorizontal, Settings2 } from "lucide-react";
@@ -30,6 +31,10 @@ class WidgetErrorBoundary extends Component<
 
   static getDerivedStateFromError(): { failed: boolean } {
     return { failed: true };
+  }
+
+  override componentDidCatch() {
+    reportBrowserError("render");
   }
 
   override render(): ReactNode {

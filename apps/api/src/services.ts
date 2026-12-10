@@ -1,3 +1,4 @@
+import { DiagnosticsService } from "./modules/diagnostics/service.ts";
 import { join } from "node:path";
 import type { AgentClient } from "@everyos/agent-protocol";
 import {
@@ -124,6 +125,7 @@ export interface Services {
   /** Background host checks that raise and resolve notification conditions. */
   hostMonitor: HostMonitor;
   releaseMonitor: ReleaseMonitor;
+  diagnostics: DiagnosticsService;
   /** How often open event streams re-check access and send a keep-alive. */
   eventStreamHeartbeatMs: number;
   limiters: Limiters;
@@ -216,6 +218,14 @@ export function createServices(deps: ServiceDependencies): Services {
   const now = deps.now ?? Date.now;
   const users = new UserRepository(deps.db, now);
   const secrets = new SecretBox(deriveKey(deps.masterKey, "otuken/secret-box/v1"));
+  const diagnostics = new DiagnosticsService({
+    // Production must use the reviewed notice before it can record a choice or a report.
+    available: deps.config.mode === "development",
+    dataDir: deps.config.paths.dataDir,
+    secrets,
+    logger: deps.logger,
+    now,
+  });
   const catalogs = new CatalogService(deps.db, now);
   const audit = new AuditLog(deps.db, deps.logger, now);
   const notifications = new NotificationService({
@@ -445,7 +455,9 @@ export function createServices(deps: ServiceDependencies): Services {
     backups,
     linuxBackups,
     offsite,
+    diagnostics,
     releaseMonitor: new ReleaseMonitor({
+      onUpdate: (job) => diagnostics.recordUpdate(job),
       agent: deps.agent,
       notifications,
       logger: deps.logger,

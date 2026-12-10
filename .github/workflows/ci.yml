@@ -105,8 +105,10 @@ jobs:
         id: build
         run: pnpm build
 
-      - name: Bundle the community registry Worker without deploying
-        run: pnpm --filter @everyos/community-registry build
+      - name: Bundle the Cloudflare Workers without deploying
+        run: |
+          pnpm --filter @everyos/community-registry build
+          pnpm --filter @everyos/diagnostics build
         env:
           WRANGLER_SEND_METRICS: "false"
 

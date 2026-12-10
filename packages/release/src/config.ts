@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { open } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 import { ReleaseVersionSchema } from "@everyos/shared/schemas";
 import { EVERYOS_VERSION } from "@everyos/shared";
@@ -109,6 +109,24 @@ export function writeState(path: string, value: unknown): void {
     closeSync(directory);
   }
 }
+const betaPreferencePath = join(UPDATE_ROOT, "channel.json");
+const betaPreference = z.strictObject({ enabled: z.boolean() });
+
+export function betaEnabled(): boolean {
+  try {
+    trustedPath(betaPreferencePath);
+    return betaPreference.parse(JSON.parse(readFileSync(betaPreferencePath, "utf8"))).enabled;
+  } catch {
+    // Missing and invalid preferences both keep the optional channel closed.
+    return false;
+  }
+}
+
+export function setBetaPreference(enabled: boolean): void {
+  stateDirectory();
+  writeState(betaPreferencePath, { enabled });
+}
+
 export async function readBounded(path: string, limit: number): Promise<Buffer> {
   const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {

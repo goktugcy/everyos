@@ -37,6 +37,7 @@ export const SETTINGS_SECTIONS = [
   "remoteAccess",
   "account",
   "security",
+  "privacy",
   "agents",
   "about",
 ] as const;

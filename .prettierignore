@@ -10,3 +10,6 @@ docs/research/
 
 services/community-registry/worker-configuration.d.ts
 services/community-registry/.wrangler/
+
+services/diagnostics/.wrangler/
+services/diagnostics/worker-configuration.d.ts

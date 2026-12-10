@@ -1353,6 +1353,7 @@ export const en: Messages = {
   settings: {
     windowTitle: "{{app}} - {{section}}",
     sections: {
+      privacy: "Privacy",
       sharing: networkSharingMessages.en.title,
       remoteAccess: "Remote Access",
       agents: "AI Assistants",
@@ -2738,6 +2739,10 @@ export const en: Messages = {
     },
     kinds: {
       ...desktopAppNotificationsEn,
+      "release-beta-available": {
+        title: "A new EveryOS beta is available",
+        body: "EveryOS {{version}} is on the beta channel. Open Settings → About for details and optional installation.",
+      },
       "everyos-update-available": {
         title: "A new EveryOS version is available",
         body: "EveryOS {{version}} is available. Installed version: {{installedVersion}}. Open Settings → About for details and updating.",
@@ -3216,6 +3221,16 @@ export const en: Messages = {
     selectItem: "Select {{name}}",
   },
   selfUpdate: {
+    beta: {
+      toggle: "Receive beta versions",
+      enableTitle: "Enable the beta channel",
+      warning:
+        "You cannot downgrade from a beta to an older stable release. If you turn the beta channel off, the installed beta stays until a newer stable release is available.",
+      empty: "No beta version is available.",
+      available: "Beta version",
+      install: "Install beta version",
+      withdrawn: "This beta can no longer be installed.",
+    },
     errors: {
       metadata: "Release metadata failed signature or validity checks.",
       recovery: "The verified recovery package for the previous version is unavailable.",

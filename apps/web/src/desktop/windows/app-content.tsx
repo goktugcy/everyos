@@ -1,3 +1,4 @@
+import { reportBrowserError } from "../../features/diagnostics/client.ts";
 import {
   Component,
   lazy,
@@ -46,6 +47,10 @@ class AppErrorBoundary extends Component<
 
   static getDerivedStateFromError(): { failed: boolean } {
     return { failed: true };
+  }
+
+  override componentDidCatch() {
+    reportBrowserError("render");
   }
 
   override render(): ReactNode {

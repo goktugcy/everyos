@@ -1420,6 +1420,7 @@ export const ja: LocaleMessages = {
   settings: {
     windowTitle: "{{app}} - {{section}}",
     sections: {
+      privacy: "プライバシー",
       sharing: networkSharingMessages.ja.title,
       remoteAccess: en.settings.sections.remoteAccess,
       agents: "AIアシスタント",
@@ -2818,6 +2819,10 @@ export const ja: LocaleMessages = {
     },
     kinds: {
       ...desktopAppNotificationsEn,
+      "release-beta-available": {
+        title: "EveryOS の新しいベータ版があります",
+        body: "EveryOS {{version}} がベータチャンネルで公開されました。詳細と任意のインストールは「設定 → バージョン情報」で確認できます。",
+      },
       "everyos-update-available": {
         title: "EveryOSの新しいバージョンが利用可能です",
         body: "EveryOS {{version}}が利用可能です。インストール済みのバージョン：{{installedVersion}}。詳細の確認とアップデートは「設定 → 情報」を開いてください。",
@@ -3334,6 +3339,16 @@ export const ja: LocaleMessages = {
     selectItem: "「{{name}}」を選択",
   },
   selfUpdate: {
+    beta: {
+      toggle: "ベータ版を受け取る",
+      enableTitle: "ベータチャンネルを有効にする",
+      warning:
+        "ベータ版から古い安定版には戻せません。ベータチャンネルを無効にしても、より新しい安定版が公開されるまでインストール済みのベータ版が残ります。",
+      empty: "現在利用できるベータ版はありません。",
+      available: "ベータ版",
+      install: "ベータ版をインストール",
+      withdrawn: "このベータ版はインストールできなくなりました。",
+    },
     errors: {
       metadata: "リリースメタデータの署名または有効性の検証に失敗しました。",
       recovery: "以前のバージョンの検証済みリカバリーパッケージが利用できません。",

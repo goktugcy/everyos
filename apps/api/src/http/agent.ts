@@ -132,6 +132,9 @@ export async function callAgentAs<N extends UnaryOperationName>(
         message: error.message,
       });
     }
-    throw toApiError(error);
+    const mapped = toApiError(error);
+    if (!options.signal?.aborted && mapped.status >= 500 && mapped.status !== 501)
+      services.diagnostics.recordError("agent", op, mapped.code);
+    throw mapped;
   }
 }

@@ -1437,6 +1437,7 @@ export const it: LocaleMessages = {
   settings: {
     windowTitle: "{{app}} - {{section}}",
     sections: {
+      privacy: "Privacy",
       sharing: networkSharingMessages.it.title,
       remoteAccess: en.settings.sections.remoteAccess,
       agents: "Assistenti IA",
@@ -2837,6 +2838,10 @@ export const it: LocaleMessages = {
     },
     kinds: {
       ...desktopAppNotificationsEn,
+      "release-beta-available": {
+        title: "È disponibile una nuova beta di EveryOS",
+        body: "EveryOS {{version}} è disponibile nel canale beta. Apri Impostazioni → Informazioni per i dettagli e l’installazione facoltativa.",
+      },
       "everyos-update-available": {
         title: "È disponibile una nuova versione di EveryOS",
         body: "EveryOS {{version}} è disponibile. Versione installata: {{installedVersion}}. Apri Impostazioni → Informazioni per i dettagli e l'aggiornamento.",
@@ -3354,6 +3359,16 @@ export const it: LocaleMessages = {
     selectItem: "Seleziona {{name}}",
   },
   selfUpdate: {
+    beta: {
+      toggle: "Ricevi versioni beta",
+      enableTitle: "Attiva il canale beta",
+      warning:
+        "Non puoi passare da una beta a una versione stabile precedente. Se disattivi il canale beta, la versione installata rimane fino alla pubblicazione di una versione stabile più recente.",
+      empty: "Nessuna versione beta disponibile.",
+      available: "Versione beta",
+      install: "Installa versione beta",
+      withdrawn: "Questa beta non può più essere installata.",
+    },
     errors: {
       metadata: "I metadati della versione non hanno superato i controlli di firma o di validità.",
       recovery:

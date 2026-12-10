@@ -1442,6 +1442,7 @@ export const fr: LocaleMessages = {
   settings: {
     windowTitle: "{{app}} - {{section}}",
     sections: {
+      privacy: "Confidentialité",
       sharing: networkSharingMessages.fr.title,
       remoteAccess: en.settings.sections.remoteAccess,
       agents: "Assistants IA",
@@ -2848,6 +2849,10 @@ export const fr: LocaleMessages = {
     },
     kinds: {
       ...desktopAppNotificationsEn,
+      "release-beta-available": {
+        title: "Une nouvelle bêta d’EveryOS est disponible",
+        body: "EveryOS {{version}} est disponible sur le canal bêta. Ouvrez Paramètres → À propos pour les détails et l’installation facultative.",
+      },
       "everyos-update-available": {
         title: "Une nouvelle version d’EveryOS est disponible",
         body: "EveryOS {{version}} est disponible. Version installée : {{installedVersion}}. Ouvrez Paramètres → À propos pour voir les détails et mettre à jour.",
@@ -3366,6 +3371,16 @@ export const fr: LocaleMessages = {
     selectItem: "Sélectionner « {{name}} »",
   },
   selfUpdate: {
+    beta: {
+      toggle: "Recevoir les versions bêta",
+      enableTitle: "Activer le canal bêta",
+      warning:
+        "Vous ne pouvez pas passer d’une bêta à une version stable plus ancienne. Si vous désactivez le canal bêta, la version installée reste en place jusqu’à la publication d’une version stable plus récente.",
+      empty: "Aucune version bêta disponible.",
+      available: "Version bêta",
+      install: "Installer la version bêta",
+      withdrawn: "Cette bêta ne peut plus être installée.",
+    },
     errors: {
       metadata:
         "Échec de la vérification de la signature ou de la validité des métadonnées de version.",

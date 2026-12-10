@@ -2,13 +2,18 @@ import { createPrivateKey, createPublicKey, createHash, sign } from "node:crypto
 import { readFileSync, writeFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { ReleaseManifestSchema, packageDigest } from "../packages/release/src/manifest.ts";
+import {
+  BetaReleaseManifestSchema,
+  ReleaseManifestSchema,
+  packageDigest,
+} from "../packages/release/src/manifest.ts";
 import { EVERYOS_MIGRATIONS } from "../packages/database/src/migrations/index.ts";
 import { renderBootstrapInstaller } from "./bootstrap-installer.ts";
 
 const { values } = parseArgs({
   options: {
     version: { type: "string" },
+    beta: { type: "boolean" },
     /** The oldest installed version that may update to this one (packaging/release-policy.json). */
     "min-version": { type: "string" },
     "schema-version": { type: "string" },
@@ -32,7 +37,7 @@ const versionNotes = (text: string, version: string): string => {
   const start = lines.findIndex((line) => line.startsWith(`EveryOS ${version} `));
   if (start < 0) throw new Error(`The notes file has no section for EveryOS ${version}`);
   const end = lines.findIndex(
-    (line, index) => index > start && /^EveryOS \d+\.\d+\.\d+ /.test(line),
+    (line, index) => index > start && /^EveryOS \d+\.\d+\.\d+(?:-beta\.[1-9]\d*)? /.test(line),
   );
   return lines
     .slice(start, end < 0 ? undefined : end)
@@ -40,7 +45,9 @@ const versionNotes = (text: string, version: string): string => {
     .trim();
 };
 const now = Date.now();
-const manifest = ReleaseManifestSchema.parse({
+const schema = values.beta ? BetaReleaseManifestSchema : ReleaseManifestSchema;
+const manifest = schema.parse({
+  ...(values.beta ? { channel: "beta" } : {}),
   format: "everyos-release",
   version: values.version,
   minVersion: values["min-version"],
@@ -65,13 +72,17 @@ writeFileSync(
 const publicKey = createPublicKey(key);
 const publicPem = publicKey.export({ format: "pem", type: "spki" }).toString();
 writeFileSync(join(values.directory, "everyos-release-public.pem"), publicPem);
-const bootstrap = renderBootstrapInstaller(
-  readFileSync(new URL("../packaging/bootstrap.sh", import.meta.url), "utf8"),
-  readFileSync(new URL("../packaging/install.py", import.meta.url), "utf8"),
-  publicPem,
-);
-writeFileSync(join(values.directory, "install.sh"), bootstrap, { mode: 0o755 });
-writeFileSync(join(values.directory, "install.sh.sig"), sign(null, Buffer.from(bootstrap), key));
+if (!values.beta) {
+  const bootstrap = renderBootstrapInstaller(
+    readFileSync(new URL("../packaging/bootstrap.sh", import.meta.url), "utf8"),
+    readFileSync(new URL("../packaging/install.py", import.meta.url), "utf8"),
+    publicPem,
+  );
+  writeFileSync(join(values.directory, "install.sh"), bootstrap, { mode: 0o755 });
+  writeFileSync(join(values.directory, "install.sh.sig"), sign(null, Buffer.from(bootstrap), key));
+} else {
+  writeFileSync(join(values.directory, "release-notes.md"), manifest.notes + "\n");
+}
 const fingerprint = createHash("sha256")
   .update(publicKey.export({ format: "der", type: "spki" }))
   .digest("hex");

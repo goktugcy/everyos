@@ -1,3 +1,4 @@
+import { DiagnosticsRuntime } from "../../features/diagnostics/runtime.tsx";
 import { DEFAULT_WALLPAPER_PRESET_ID } from "@everyos/theme";
 import { i18next } from "../../app/i18n.ts";
 import { clearDesktopApps, loadDesktopApps } from "../desktop-apps/store.ts";
@@ -174,6 +175,7 @@ export function DesktopShell() {
   const ready = usePreferences((state) => state.ready);
   const permissions = useSessionStore((state) => state.session?.permissions);
   const sessionId = useSessionStore((state) => state.session?.session.id);
+  const diagnosticsAvailable = useSessionStore((state) => state.bootstrap?.diagnosticsAvailable);
   const locked = useSessionStore((state) => state.locked);
   const mobile = useMediaQuery("(max-width: 767px)");
   useUpdateReload(ready && !locked && Boolean(permissions?.includes("system:read")));
@@ -323,7 +325,12 @@ export function DesktopShell() {
     <TrashStatusProvider key={sessionId}>
       {mobile ? <MobileShell /> : <DesktopWorkspace />}
       <ShortcutDialogHost />
-      {!locked ? <NotificationToasts /> : null}
+      {!locked ? (
+        <>
+          {diagnosticsAvailable ? <DiagnosticsRuntime /> : null}
+          <NotificationToasts />
+        </>
+      ) : null}
     </TrashStatusProvider>
   );
 }
