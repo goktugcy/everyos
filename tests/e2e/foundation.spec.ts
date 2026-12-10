@@ -71,6 +71,27 @@ test("first-run setup creates the administrator and opens the shell", async ({ p
   await expect(page.getByText("Gerçek veri")).toBeVisible();
   await expect(page.getByTestId("agent-status")).toHaveAttribute("aria-label", "Ajan bağlı");
   await page.screenshot({ path: test.info().outputPath("desktop.png"), animations: "disabled" });
+
+  await page.getByTestId("dock").getByRole("button", { name: "Ayarlar", exact: true }).click();
+  await page
+    .locator('[data-app-id="everyos.settings"]')
+    .getByRole("button", { name: "Gizlilik", exact: true })
+    .click();
+  const privacy = page.getByTestId("settings-privacy");
+  await expect(privacy.getByText("Otomatik hata raporlama · Kapalı")).toBeVisible();
+  await expect(privacy.getByText("Henüz otomatik rapor gönderilmedi.")).toBeVisible();
+  await expect(privacy.getByLabel("Son hata kodlarını ekle")).toHaveCount(0);
+
+  const feedback = "E2E feedback preview";
+  const message = privacy.getByRole("textbox", { name: "Mesaj", exact: true });
+  await message.fill(feedback);
+  await privacy.getByRole("button", { name: "Gönderilecek içeriği göster" }).click();
+  const preview = privacy.locator("form pre");
+  await expect(preview).toBeVisible();
+  expect(JSON.parse(await preview.innerText())).toMatchObject({ text: feedback, codes: [] });
+  await expect(privacy.getByRole("button", { name: "Gönder", exact: true })).toBeVisible();
+  await privacy.getByRole("button", { name: "Düzenle", exact: true }).click();
+  await expect(message).toHaveValue(feedback);
 });
 
 test("sign out and sign back in, switching the language", async ({ page }) => {
