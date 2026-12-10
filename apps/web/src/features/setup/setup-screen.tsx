@@ -24,12 +24,22 @@ type Step = "language" | "verify" | "account" | "privacy";
 const STEPS: Step[] = ["language", "verify", "account", "privacy"];
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 
-function Stepper({ current }: { current: Step }) {
+function Stepper({
+  current,
+  diagnosticsAvailable,
+}: {
+  current: Step;
+  diagnosticsAvailable: boolean;
+}) {
   const { t } = useTranslation();
-  const index = STEPS.indexOf(current);
+  const steps = diagnosticsAvailable ? STEPS : STEPS.slice(0, -1);
+  const index = steps.indexOf(current);
   return (
-    <ol className="mb-6 grid grid-cols-4 gap-2" aria-label={t("setup.title")}>
-      {STEPS.map((step, i) => (
+    <ol
+      className={cn("mb-6 grid gap-2", diagnosticsAvailable ? "grid-cols-4" : "grid-cols-3")}
+      aria-label={t("setup.title")}
+    >
+      {steps.map((step, i) => (
         <li
           key={step}
           className="flex flex-col gap-2"
@@ -98,6 +108,7 @@ export function SetupScreen() {
   const { t, i18n } = useTranslation();
   const messages = diagnosticsMessages(i18n.language);
   const bootstrap = useSessionStore((state) => state.bootstrap);
+  const diagnosticsAvailable = bootstrap?.diagnosticsAvailable === true;
   const setSession = useSessionStore((state) => state.setSession);
   const [step, setStep] = useState<Step>("language");
   const [setupToken, setSetupToken] = useState("");
@@ -131,11 +142,12 @@ export function SetupScreen() {
     setTouched(true);
     if (usernameValid && passwordLongEnough && passwordsMatch && displayName.trim()) {
       setError(null);
-      setStep("privacy");
+      if (diagnosticsAvailable) setStep("privacy");
+      else void submit();
     }
   };
 
-  const submit = async (diagnostics: boolean) => {
+  const submit = async (diagnostics?: boolean) => {
     setSubmitting(true);
     setError(null);
     try {
@@ -166,7 +178,7 @@ export function SetupScreen() {
 
   return (
     <AuthLayout title={t("setup.title")} subtitle={t("setup.subtitle")}>
-      <Stepper current={step} />
+      <Stepper current={step} diagnosticsAvailable={diagnosticsAvailable} />
 
       {step === "language" ? (
         <div className="flex flex-col gap-5">
@@ -326,7 +338,7 @@ export function SetupScreen() {
             >
               {t("common.back")}
             </Button>
-            <Button type="submit" size="lg" className="flex-[2]">
+            <Button type="submit" size="lg" className="flex-[2]" loading={submitting}>
               {t("common.continue")}
             </Button>
           </div>

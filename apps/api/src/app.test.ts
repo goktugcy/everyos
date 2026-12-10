@@ -65,6 +65,31 @@ describe("first-run setup", () => {
     expect(ctx.readSetupToken()).toMatch(/^[A-Za-z0-9_-]{32}$/);
   });
 
+  it("keeps production diagnostics unavailable even if a setup client opts in", async () => {
+    const ctx = await createTestContext({
+      configure: (config) => {
+        config.mode = "production";
+      },
+    });
+    const client = new TestClient(ctx);
+    const bootstrap = await json<BootstrapResponse>(await client.get("/api/bootstrap"));
+    expect(bootstrap.diagnosticsAvailable).toBe(false);
+    const response = await client.post("/api/setup", {
+      setupToken: ctx.readSetupToken(),
+      username: "admin",
+      displayName: "A",
+      password: STRONG_PASSWORD,
+      locale: "tr",
+      diagnostics: true,
+    });
+    expect(response.status).toBe(201);
+    client.adopt(await json<SessionInfo>(response));
+    expect((await client.post("/api/diagnostics/consent", { enabled: true })).status).toBe(404);
+    ctx.services.diagnostics.recordUnexpected(new Error("Unexpected application error"));
+    await ctx.services.diagnostics.flush();
+    expect(existsSync(join(ctx.config.paths.dataDir, "diagnostics"))).toBe(false);
+  });
+
   it("rejects a wrong setup token and rate-limits guessing", async () => {
     const ctx = await createTestContext();
     const client = new TestClient(ctx, "192.0.2.10");

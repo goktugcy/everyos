@@ -219,6 +219,8 @@ export function createServices(deps: ServiceDependencies): Services {
   const users = new UserRepository(deps.db, now);
   const secrets = new SecretBox(deriveKey(deps.masterKey, "otuken/secret-box/v1"));
   const diagnostics = new DiagnosticsService({
+    // Production must use the reviewed notice before it can record a choice or a report.
+    available: deps.config.mode === "development",
     dataDir: deps.config.paths.dataDir,
     secrets,
     logger: deps.logger,

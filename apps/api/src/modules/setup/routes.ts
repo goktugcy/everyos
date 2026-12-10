@@ -49,7 +49,7 @@ export function setupRoutes(services: Services): Hono<AppEnv> {
     if (!admin)
       throw new ApiError(409, "SETUP_ALREADY_COMPLETED", "Setup has already been completed");
 
-    if (body.diagnostics !== undefined) {
+    if (services.diagnostics.available && body.diagnostics !== undefined) {
       try {
         if (services.diagnostics.setConsent(body.diagnostics, admin.username, true)) {
           services.audit.record({

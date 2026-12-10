@@ -114,7 +114,7 @@ export function createApp(services: Services): Hono<AppEnv> {
     await next();
   });
   api.route("/self-update", selfUpdateRoutes(services));
-  api.route("/diagnostics", diagnosticsRoutes(services));
+  if (services.diagnostics.available) api.route("/diagnostics", diagnosticsRoutes(services));
   api.route("/", healthRoutes(services));
   api.route("/", setupRoutes(services));
   api.route("/auth", authRoutes(services));

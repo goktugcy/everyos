@@ -7,13 +7,25 @@ import { Button } from "../../components/ui/button.tsx";
 import { api } from "../../lib/api.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDateTime } from "../../lib/format.ts";
-import { usePermissions } from "../../stores/session-store.ts";
+import { usePermissions, useSessionStore } from "../../stores/session-store.ts";
 import { requestConfirm } from "../../desktop/menus/confirm.tsx";
 import { useApiResource } from "../system/use-api-resource.ts";
 import { saveDiagnosticsConsent } from "./client.ts";
 import { DiagnosticsNotice } from "./notice.tsx";
 
 export default function PrivacySection() {
+  const { t, i18n } = useTranslation();
+  const available = useSessionStore((state) => state.bootstrap?.diagnosticsAvailable);
+  if (available) return <DiagnosticsSettingsSection />;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold">{t("settings.sections.privacy")}</h2>
+      <p className="text-sm text-fg-muted">{diagnosticsMessages(i18n.language).unavailable}</p>
+    </section>
+  );
+}
+
+function DiagnosticsSettingsSection() {
   const { t, i18n } = useTranslation();
   const messages = diagnosticsMessages(i18n.language);
   const canManage = usePermissions().includes("system:manage");

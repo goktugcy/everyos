@@ -73,6 +73,7 @@ function osVersion(): Report["os"] {
 }
 
 interface DiagnosticDependencies {
+  available?: boolean;
   dataDir: string;
   secrets: SecretBox;
   logger: Logger;
@@ -92,7 +93,12 @@ export class DiagnosticsService {
     this.#deps = deps;
   }
 
+  get available() {
+    return this.#deps.available !== false;
+  }
+
   start() {
+    if (!this.available) return;
     this.#timer ??= setInterval(() => void this.flush(), 6 * HOUR);
     this.#timer.unref();
   }
@@ -128,6 +134,7 @@ export class DiagnosticsService {
   }
 
   setConsent(enabled: boolean, username: string, prompt = false) {
+    if (!this.available) return false;
     const before = this.#preference();
     if (prompt && before.enabled !== null) return false;
     if (before.enabled === Number(enabled)) return false;
@@ -191,6 +198,7 @@ export class DiagnosticsService {
     code: string,
     frames: string[] = [],
   ) {
+    if (!this.available) return;
     try {
       if (!this.#preference().enabled || this.#forgetting) return;
       const now = this.#deps.now();
@@ -225,6 +233,7 @@ export class DiagnosticsService {
 
   recordUpdate(job: ReleaseJob | null) {
     if (
+      !this.available ||
       !job ||
       job.finishedAt === null ||
       !["succeeded", "rolled-back", "failed"].includes(job.state)
@@ -335,7 +344,7 @@ export class DiagnosticsService {
   }
 
   async flush() {
-    if (this.#upload || this.#forgetting) return;
+    if (!this.available || this.#upload || this.#forgetting) return;
     const cancel = new AbortController();
     this.#upload = cancel;
     try {

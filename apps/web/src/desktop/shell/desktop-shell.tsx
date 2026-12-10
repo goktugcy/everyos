@@ -175,6 +175,7 @@ export function DesktopShell() {
   const ready = usePreferences((state) => state.ready);
   const permissions = useSessionStore((state) => state.session?.permissions);
   const sessionId = useSessionStore((state) => state.session?.session.id);
+  const diagnosticsAvailable = useSessionStore((state) => state.bootstrap?.diagnosticsAvailable);
   const locked = useSessionStore((state) => state.locked);
   const mobile = useMediaQuery("(max-width: 767px)");
   useUpdateReload(ready && !locked && Boolean(permissions?.includes("system:read")));
@@ -326,7 +327,7 @@ export function DesktopShell() {
       <ShortcutDialogHost />
       {!locked ? (
         <>
-          <DiagnosticsRuntime />
+          {diagnosticsAvailable ? <DiagnosticsRuntime /> : null}
           <NotificationToasts />
         </>
       ) : null}

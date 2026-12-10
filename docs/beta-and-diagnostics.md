@@ -1,7 +1,7 @@
 # Beta channel and opt-in diagnostics (design)
 
-Status: the collector is deployed in counter mode. The 0.1.61 client and beta release changes are
-in qualification. Report intake depends on review of the notice and evidence from the client tests.
+The collector is deployed in counter mode. The 0.1.61 stable release introduces the beta channel.
+Production clients disable automatic diagnostics and written feedback pending review of the notice.
 This document covers opt-in diagnostics, the collector, the independent beta update channel, and
 an estimate of active installations from existing update checks.
 
@@ -275,18 +275,19 @@ since the 0.1.60 baseline.
 
 1. **Collector:** `services/diagnostics` Worker, D1 schema, dashboard, retention and the GitHub
    counter cron. Independent of any EveryOS release; the active-installation history starts here.
-2. **EveryOS 0.1.61 (stable):** consent in setup and the one-time dialog, Settings → Privacy, the
-   report pipeline, the feedback form, beta-version parsing everywhere, the beta switch (showing
-   "no beta available" until there is one), release workflow support for beta tags and the
-   migration freeze check.
+2. **EveryOS 0.1.61 (stable):** beta-version parsing, the beta switch, release workflow support
+   for beta tags, and the migration freeze check. The consent flow, report sender and feedback
+   form remain available for development and testing. Production installs show the disabled state
+   in Settings → Privacy without a consent prompt.
 3. **0.1.62-beta.1:** the first beta, carrying the Installed software feature.
 4. **0.1.62 (stable):** after beta feedback.
 
 ## Before the first production release
 
 1. Deploy the collector in counter mode and verify the owner-only dashboard.
-2. Complete privacy review and verify the privacy mailbox. Verify deletion and the restore process
-   before opening intake.
+2. Verify that production installs skip consent and disable diagnostics collection, feedback and
+   submissions. Complete privacy review and verify the privacy mailbox, deletion and restore
+   before enabling these features in a subsequent release and opening intake.
 3. Implement the independent preferences, diagnostics sender and verified beta updater.
    Keep Installed Software out of the infrastructure release. Diagnostics uses a separate local
    database, so the first beta can introduce Installed Software's existing migration number.
@@ -360,10 +361,12 @@ reapply those markers and the associated deletes before serving the recovered da
 > participation and automatic error reporting are independent, and how an installed beta moves
 > to the next stable version after the administrator disables the beta channel.
 >
-> Add the reviewed privacy notice and link to it from the localized documentation and footer.
-> Include `privacy@everyos.net`, the exact automatic-report fields, the separate manual feedback
-> flow, retention, Cloudflare processing, and how administrators can disable reporting or request
-> deletion. Describe active-installation numbers as estimates from existing update checks. Publish
-> the prepared changes only after 0.1.61 is the signed stable release and the privacy notice has
-> been approved. Describe 0.1.61 as adding beta support. List a beta separately from stable
-> downloads only once its signed pre-release is available.
+> Publish the prepared beta documentation after 0.1.61 is the signed stable release. Describe
+> automatic error reporting and written feedback as disabled in production. Describe
+> active-installation numbers as estimates from existing update checks. List a beta separately
+> from stable downloads only once its signed pre-release is available.
+>
+> For the later diagnostics rollout, add the reviewed privacy notice and link to it from the
+> localized documentation and footer. Include `privacy@everyos.net`, the exact automatic-report
+> fields, the manual feedback flow, retention, Cloudflare processing, and how administrators can
+> disable reporting or request deletion.

@@ -1,3 +1,15 @@
+EveryOS 0.1.61 adds an optional beta channel for signed EveryOS updates.
+
+- An administrator can enable the beta channel in Updates with linked Linux sudo authorization.
+  The channel is off by default and future betas appear separately from stable updates.
+- Installing a beta requires an explicit action. The updater verifies the package signature,
+  creates a backup, and restores the previous installation if the update fails.
+- Disabling the beta channel stops new beta offers. An installed beta can move to the next stable
+  version using the regular updater.
+- Automatic error reporting and written feedback remain disabled in production in this release
+  while the privacy notice is reviewed.
+- The standalone SDK packages ship together as version 1.1.4.
+
 EveryOS 0.1.60 fixes opening Terminal in personal folders on installed Linux systems.
 
 - Open Terminal in Desktop or another personal folder as the linked Linux account. A private
