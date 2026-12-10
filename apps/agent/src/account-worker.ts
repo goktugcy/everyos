@@ -108,6 +108,7 @@ const invoke = async (frame: {
       frame.op.startsWith("release.") ||
       frame.op.startsWith("backups.") ||
       frame.op.startsWith("apps.") ||
+      frame.op.startsWith("software.") ||
       frame.op.startsWith("remoteAccess.")
     )
       throw new OperationError("forbidden", "Operation unavailable in account worker");

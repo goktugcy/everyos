@@ -31,6 +31,8 @@ export interface PolicyOptions {
   dockerSource: "host" | "simulated";
   /** Same for package updates. */
   aptSource?: "host" | "simulated";
+  /** Same for installed software (removal, Snap/Flatpak updates). */
+  softwareSource?: "host" | "simulated";
   /** Same for disks. */
   disksSource?: "host" | "simulated";
 }
@@ -88,6 +90,14 @@ export function createPolicy(options: PolicyOptions): OperationPolicy {
     }
     if (op === "apt.refresh" || op === "apt.upgrade" || op === "backups.linux.install") {
       return options.mode === "development" && options.aptSource !== "simulated"
+        ? {
+            allowed: false,
+            reason: `${POLICY_REASONS.developmentMode}: changing host packages is disabled in development mode`,
+          }
+        : { allowed: true };
+    }
+    if (op === "software.apply" || op === "software.check") {
+      return options.mode === "development" && options.softwareSource !== "simulated"
         ? {
             allowed: false,
             reason: `${POLICY_REASONS.developmentMode}: changing host packages is disabled in development mode`,

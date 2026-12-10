@@ -28,8 +28,9 @@ import { LoadingBlock, ResourceError, SimulatedBadge } from "../system/parts.tsx
 import { SelfUpdatePanel } from "../../../features/updates/self-update-panel.tsx";
 import { updateJobError } from "../../../features/updates/job-error.ts";
 import { power } from "../../power/power.tsx";
+import { InstalledSoftware } from "./installed-software.tsx";
 
-const TABS = ["packages", "everyos", "history"] as const;
+const TABS = ["packages", "installed", "everyos", "history"] as const;
 
 function JobLog({ job, onDone }: { job: UpdateJobView; onDone: (job: UpdateJobView) => void }) {
   const { t } = useTranslation();
@@ -233,8 +234,16 @@ export default function UpdatesApp() {
     if (done && done.id === activeJob?.id && done.status !== "running") onDone(done);
   }, [progress.data, activeJob?.id, onDone]);
 
+  /** Starts a job and tracks it; failures are thrown to the caller. */
+  const launch = async (path: string, body: object) => {
+    const started = await api<UpdateJobView>(`/updates/${path}`, { method: "POST", body });
+    setError(null);
+    setJob(started);
+    if (started.status !== "running") onDone(started);
+  };
+
   const start = async (
-    path: "refresh" | "upgrade",
+    path: string,
     body: object,
     confirm?: { title: string; body: string; label: string },
   ) => {
@@ -252,9 +261,7 @@ export default function UpdatesApp() {
         if (!ok) return;
       }
       setError(null);
-      const started = await api<UpdateJobView>(`/updates/${path}`, { method: "POST", body });
-      setJob(started);
-      if (started.status !== "running") onDone(started);
+      await launch(path, body);
     } catch (caught) {
       setError(caught);
       setRevision((n) => n + 1);
@@ -483,15 +490,35 @@ export default function UpdatesApp() {
             ) : null}
           </div>
         )}
-        {activeJob ? <JobLog key={activeJob.id} job={activeJob} onDone={onDone} /> : null}
-        {canManage && activeJob?.error === "LINUX_SUDO_REQUIRED" ? (
-          <div className="px-3 pb-3">
-            <Button size="sm" variant="secondary" onClick={() => setAuthorize(true)}>
-              {t("updates.authorize")}
-            </Button>
+      </Tabs.Content>
+
+      <Tabs.Content value="installed" className="flex min-h-0 flex-1 flex-col outline-none">
+        {error ? (
+          <div className="px-4 pt-3">
+            <Alert tone="danger">{errorMessage(t, error)}</Alert>
           </div>
         ) : null}
+        <InstalledSoftware
+          canManage={canManage}
+          busy={busy}
+          revision={revision}
+          start={start}
+          launch={launch}
+        />
       </Tabs.Content>
+
+      {activeJob && (tab === "packages" || tab === "installed") ? (
+        <JobLog key={activeJob.id} job={activeJob} onDone={onDone} />
+      ) : null}
+      {canManage &&
+      activeJob?.error === "LINUX_SUDO_REQUIRED" &&
+      (tab === "packages" || tab === "installed") ? (
+        <div className="px-3 pb-3">
+          <Button size="sm" variant="secondary" onClick={() => setAuthorize(true)}>
+            {t("updates.authorize")}
+          </Button>
+        </div>
+      ) : null}
 
       <Tabs.Content value="history" className="min-h-0 flex-1 overflow-auto p-4 outline-none">
         <ResourceError error={history.error} />
@@ -508,6 +535,11 @@ export default function UpdatesApp() {
                       count: entry.upgraded ?? 0,
                     })}
                   </span>
+                  {entry.manager && entry.manager !== "apt" ? (
+                    <span className="text-xs font-semibold text-fg-subtle">
+                      {t(`updates.software.manager.${entry.manager}`)}
+                    </span>
+                  ) : null}
                   <span className="text-xs text-fg-muted">
                     {formatDateTime(entry.startedAt, i18n.language)} · {entry.username ?? "—"}
                   </span>

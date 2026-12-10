@@ -211,15 +211,131 @@ or sudo authorization is distinguished from an APT error or agent connection fai
 
 ## API
 
-| Method | Path                           | Permission      | Notes                                                                       |
-| ------ | ------------------------------ | --------------- | --------------------------------------------------------------------------- |
-| `GET`  | `/api/updates`                 | `system:read`   | `{ updates, running }`                                                      |
-| `GET`  | `/api/updates/packages/:name`  | `system:read`   | Package details                                                             |
-| `GET`  | `/api/updates/jobs`            | `system:read`   | History                                                                     |
-| `GET`  | `/api/updates/jobs/:id`        | `system:read`   |                                                                             |
-| `GET`  | `/api/updates/jobs/:id/events` | `system:read`   | SSE: `line` events, then `done`                                             |
-| `POST` | `/api/updates/refresh`         | `system:manage` | `{}` → `202` job                                                            |
-| `POST` | `/api/updates/upgrade`         | `system:manage` | `{ all: true, confirm: true }` or `{ packages, confirm: true }` → `202` job |
+| Method | Path                            | Permission      | Notes                                                                                                             |
+| ------ | ------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/updates`                  | `system:read`   | `{ updates, running }`                                                                                            |
+| `GET`  | `/api/updates/packages/:name`   | `system:read`   | Package details                                                                                                   |
+| `GET`  | `/api/updates/jobs`             | `system:read`   | History                                                                                                           |
+| `GET`  | `/api/updates/jobs/:id`         | `system:read`   |                                                                                                                   |
+| `GET`  | `/api/updates/jobs/:id/events`  | `system:read`   | SSE: `line` events, then `done`                                                                                   |
+| `POST` | `/api/updates/refresh`          | `system:manage` | `{}` → `202` job                                                                                                  |
+| `POST` | `/api/updates/upgrade`          | `system:manage` | `{ all: true, confirm: true }` or `{ packages, confirm: true }` → `202` job                                       |
+| `GET`  | `/api/updates/software`         | `system:read`   | `?scope=apps\|all` (default `apps`): installed software with last use                                             |
+| `POST` | `/api/updates/software/plan`    | `system:manage` | `{ kind: "remove", manager, ids, purge }` or `{ kind: "autoremove", manager: "apt", purge }` → plan with `digest` |
+| `POST` | `/api/updates/software/remove`  | `system:manage` | `{ request, digest, confirm: true }` → `202` job; `409` when the plan changed or is blocked                       |
+| `POST` | `/api/updates/software/upgrade` | `system:manage` | `{ manager: "snap"\|"flatpak", ids, confirm: true }` → `202` job                                                  |
+
+## Installed software
+
+The **Installed software** tab lists what is installed through APT, Snap and Flatpak, when each
+program was last used, and removes or upgrades one with a confirmed plan. It answers through the
+agent (`software.*` operations); there is no generic command operation.
+
+### What it lists
+
+| Manager | Source                                                                        | Shown as an application                                                                                          |
+| ------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| APT     | `dpkg-query -W` (installed and held packages), `/var/lib/apt/extended_states` | Manually installed, not essential or `required`/`important`, not in the `libs`/`oldlibs`/`metapackages` sections |
+| Snap    | snapd's REST API (`GET /v2/snaps` on `/run/snapd.socket`)                     | Every snap except bases, `core`, `snapd`, kernels and gadgets                                                    |
+| Flatpak | `flatpak list --system --app` and `--runtime`                                 | Applications; runtimes are listed under **All packages** only                                                    |
+
+**Applications** is the default view; **All packages** adds libraries, automatically installed
+packages, runtimes and the base system. Flatpak covers the system installation only: per-user
+installations live in each user's home and are not read. At most 5,000 entries are returned
+(`truncated` says when more exist), sized to the agent's 1 MiB message limit.
+
+An entry carries its version, installed size, when it was installed or last updated (the dpkg
+file list, the snap's install date, the Flatpak deployment), systemd services shipped with it,
+a pending update (APT candidate and security flag from the update list; Snap and Flatpak
+updates from the last list refresh, see below) and whether it is held. The inventory is cached
+for a minute and recomputed at once when dpkg's status changes or after a removal or upgrade.
+
+### Last use
+
+There is no single record of when a program was used, so three kinds of evidence are combined
+and the most recent wins (a running program counts as used now):
+
+- **Process observation.** The root agent samples `/proc` every 30 seconds and maps each process
+  to its package: `/proc/<pid>/exe` through dpkg's file lists, a `snap.<name>.*` cgroup or a
+  `/snap/<name>/` executable, an `app-flatpak-<id>-*.scope` cgroup. For script interpreters
+  (Python, Perl, Node, shells…) the script under `/usr`, `/bin`, `/sbin` or `/opt` counts instead.
+  Only the package key and the time it was last seen are stored, in
+  `/var/lib/everyos-agent/software-usage.json` (0600): no command lines, arguments, users or
+  paths. Observation starts with the agent; the tab says since when.
+- **Service activity.** For units shipped by a package, `systemctl show` reports whether one is
+  active and when it last stopped (converted from the monotonic clock).
+- **File access times.** The newest access time of the package's programs (`/usr/bin`,
+  `/usr/sbin`, `/usr/libexec`, `/usr/games`…). An access within 10 minutes of the file's last
+  change is the installation itself and is ignored. The tab shows how the root filesystem
+  records access times, read from `/proc/1/mountinfo`: exactly (`strictatime`), at most once a
+  day (`relatime`, the Linux default), or not at all (`noatime`, which leaves observation as the
+  only evidence).
+
+Limitations: a command shorter than the sampling interval may be missed by observation;
+`relatime` makes file evidence day-precise; tools that read program files (backups, scanners,
+`file`) update access times without running anything; a program started through a path dpkg
+does not list (a symlink outside the package, a copy) is not attributed. "Not used since
+installation" means that access times are recorded and none followed the installation; "not
+seen since" names when observation began.
+
+### Removal
+
+Removal is a two-step, confirmed operation:
+
+1. `POST /api/updates/software/plan` simulates the removal and returns every package it would
+   remove (`selected`, `dependent` for reverse dependencies, `unused` for clean-up), the space it
+   would free, refusals (`blocked`) and warnings, with a SHA-256 `digest` of the outcome. APT
+   plans come from `apt-get -s remove|purge|autoremove`.
+2. `POST /api/updates/software/remove` carries the request, that digest and `confirm: true`. The
+   API plans again and answers `409 CONFLICT` with `details.reason` `SOFTWARE_PLAN_CHANGED` when
+   the outcome changed, or `SOFTWARE_REMOVAL_BLOCKED` when something is refused. The root agent
+   plans once more immediately before acting and refuses the same way, so exactly the confirmed
+   packages are removed or nothing is.
+
+| Manager | Command                                                                                                     |
+| ------- | ----------------------------------------------------------------------------------------------------------- |
+| APT     | `apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold remove\|purge -- <names>` |
+| APT     | `apt-get -y … autoremove [--purge]` (**Clean up unused**)                                                   |
+| Snap    | `snap remove [--purge] -- <names>`                                                                          |
+| Flatpak | `flatpak uninstall --system -y --noninteractive -- <refs>`                                                  |
+
+At most 20 programs are removed by one request. Purging deletes APT configuration files under
+`/etc`, or removes a snap without keeping its automatic snapshot. Flatpak removal always keeps
+each user's data in `~/.var/app`: the root agent could only delete its own copy, so the option is
+not offered and the API refuses it. APT removals use the same package-environment and
+`dpkg --audit` checks as upgrades, never pass `--allow-remove-essential`, and fail when the
+removal would install anything.
+
+**Never removed** (the plan is blocked): essential packages, `required` and `important` packages
+(the base system), EveryOS and every package its `Depends` field names (`libc6`, `systemd`,
+`sudo`, `python3`, `openssl`, `iproute2`, PAM…), the running kernel, Snap bases, `core`, `snapd`,
+kernels and gadgets, and Flatpak runtimes. A plan is also blocked when nothing would be removed
+or a package is not installed.
+
+**Warnings** (shown before confirmation): remote access (`openssh-server`, Tailscale, WireGuard,
+`cloudflared`…), networking (NetworkManager, netplan, DHCP clients, firewalls), containers and
+VMs (Docker, containerd, Podman, LXD, MicroK8s), metapackages, kernel packages, and programs that
+are running.
+
+### Snap and Flatpak updates
+
+Refreshing the package lists also runs `snap refresh --list` and
+`flatpak remote-ls --system --updates`; their results appear as pending updates in the tab and as
+lines in the refresh job's log (a failure there does not fail the refresh). A row's upgrade
+action runs `snap refresh -- <name>` or `flatpak update --system -y --noninteractive -- <ref>`;
+APT rows use the regular upgrade job.
+
+### Jobs, permissions and modes
+
+Removals (`remove`, `autoremove`) and Snap/Flatpak upgrades are update jobs: one job at a time
+with APT, live output, history with the manager and purge flag, audit (`updates.remove`,
+`updates.autoremove`, `updates.upgrade` with `details.manager`) and notifications
+(`software-removed`, `software-remove-failed`). Listing needs `system:read` and runs in the root
+agent, which reads world-readable package data and the package-level observations above (no more
+than `ps` shows any local user). Plans, removals, upgrades and the Snap/Flatpak update check need
+`system:manage`; changes also need a linked Linux account with sudo authorized. A development
+agent never changes host software: `software.apply` and `software.check` are denied unless the
+labelled simulator answers them (used by the browser tests).
 
 ## Restart and shutdown
 
@@ -258,4 +374,7 @@ the host answers again. A development agent never powers off the host; the simul
 - Firmware updates outside APT (for example the Raspberry Pi EEPROM) are not detected as
   requiring a restart.
 - Held packages and phased updates are left to apt's own rules.
-- Only APT is supported (Debian, Ubuntu, Raspberry Pi OS).
+- Pending upgrades in the **Packages** tab are APT only (Debian, Ubuntu, Raspberry Pi OS); Snap
+  and Flatpak updates are listed and applied per program under **Installed software**.
+- Per-user Flatpak installations and software installed outside a package manager (`/usr/local`,
+  `/opt` archives, pip, npm) are not listed.

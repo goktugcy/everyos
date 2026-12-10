@@ -2910,6 +2910,11 @@ export const it: LocaleMessages = {
         title: "Aggiornamenti installati",
         body: "Pacchetti aggiornati: {{count}}.",
       },
+      "software-removed": { title: "Software rimosso", body: "Pacchetti rimossi: {{count}}." },
+      "software-remove-failed": {
+        title: "Rimozione non riuscita",
+        body: "Impossibile rimuovere il software: {{reason}}.",
+      },
       "updates-failed": {
         title: "Aggiornamento non riuscito",
         body: "L'aggiornamento dei pacchetti non è stato completato: {{reason}}.",
@@ -3421,6 +3426,7 @@ export const it: LocaleMessages = {
     tabs: {
       everyos: "EveryOS",
       packages: "Pacchetti",
+      installed: "Software installato",
       history: "Cronologia",
     },
     summary: "Aggiornamenti in sospeso: {{count}}",
@@ -3460,12 +3466,142 @@ export const it: LocaleMessages = {
       action: "Aggiorna",
     },
     errors: {
+      packageFailed:
+        "Il gestore dei pacchetti ha restituito un errore; consulta l'output per i dettagli.",
+      planChanged:
+        "I pacchetti del server sono cambiati dopo la conferma; non è stato rimosso nulla.",
+      removalBlocked: "Questa rimozione non è consentita; non è stato rimosso nulla.",
       busy: "È già in corso un'altra operazione sui pacchetti (blocco apt).",
       failed: "apt ha restituito un errore; consulta l'output per i dettagli.",
       development:
         "I pacchetti del sistema host non possono essere modificati in modalità di sviluppo.",
     },
+    software: {
+      search: "Cerca programmi",
+      scope: { label: "Mostra", apps: "Applicazioni", all: "Tutti i pacchetti" },
+      manager: { label: "Origine", all: "Tutte", apt: "APT", snap: "Snap", flatpak: "Flatpak" },
+      sort: {
+        label: "Ordina per",
+        name: "Nome",
+        size: "Dimensione",
+        unused: "Inutilizzati da più tempo",
+      },
+      summary: "Visualizzati: {{count}}",
+      autoremove: "Pulisci inutilizzati ({{count}})",
+      columns: {
+        program: "Programma",
+        source: "Origine",
+        version: "Versione",
+        size: "Dimensione",
+        lastUsed: "Ultimo utilizzo",
+        changed: "Installato o aggiornato",
+        actions: "Azioni",
+      },
+      empty: "Nessun programma corrisponde a questo filtro.",
+      truncated:
+        "L'elenco è troppo lungo, quindi vengono mostrate solo le prime {{count}} voci. Scegli la vista «Applicazioni» per un elenco più breve.",
+      unavailable:
+        "Su questo server non è stato trovato alcun gestore di pacchetti APT, Snap o Flatpak.",
+      usage: {
+        running: "In esecuzione",
+        never: "Mai usato dall'installazione",
+        notSeen: "Non visto dal {{date}}",
+        unknown: "Sconosciuto",
+        by: {
+          process: "visto in esecuzione",
+          file: "accesso ai file",
+          service: "attività del servizio",
+        },
+      },
+      note: {
+        observed: "Programmi in esecuzione osservati dal {{date}}.",
+        notObserved: "I programmi in esecuzione non vengono osservati.",
+        strict: "Gli orari di accesso ai file vengono registrati con esattezza.",
+        relative:
+          "Gli orari di accesso ai file vengono registrati con precisione giornaliera (relatime).",
+        disabled:
+          "Gli orari di accesso ai file non vengono registrati (noatime); l'ultimo utilizzo deriva solo dall'osservazione.",
+        unknown: "Non è noto se gli orari di accesso ai file vengano registrati.",
+      },
+      update: "Aggiornamento: {{version}}",
+      upgrade: "Aggiorna",
+      upgradeLabel: "Aggiorna {{name}}",
+      remove: "Rimuovi",
+      removeLabel: "Rimuovi {{name}}",
+      protected: "protetto",
+      dependency: "dipendenza",
+      held: "bloccato",
+      services: "Servizi: {{count}}",
+      protection: {
+        essential: "Indispensabile per il funzionamento del sistema",
+        "base-system": "Parte del sistema di base",
+        everyos: "EveryOS ha bisogno di questo pacchetto",
+        "running-kernel": "Il kernel in esecuzione",
+        "snap-system": "Base o core di Snap",
+        "flatpak-runtime": "Runtime delle applicazioni Flatpak",
+      },
+      confirmUpgrade: {
+        title: "Aggiornare {{name}}?",
+        body: "Il programma viene aggiornato alla versione più recente; impostazioni e dati vengono mantenuti. Se è in esecuzione, potrebbe riavviarsi.",
+      },
+      plan: {
+        title: "Rimuovere {{name}}?",
+        autoremoveTitle: "Rimuovere i pacchetti inutilizzati?",
+        loading: "Calcolo di cosa verrebbe rimosso…",
+        packages: "Pacchetti da rimuovere: {{count}}",
+        freed: "Spazio liberato: circa {{size}}",
+        reason: { selected: "selezionato", dependent: "dipende da questo", unused: "inutilizzato" },
+        purge: {
+          apt: "Elimina anche i file di configurazione (purge)",
+          snap: "Elimina i dati dello snap senza conservare uno snapshot",
+        },
+        keep: {
+          apt: "I file di configurazione restano in /etc e vengono riutilizzati se il pacchetto viene reinstallato.",
+          snap: "I dati dello snap vengono salvati in uno snapshot prima della rimozione.",
+          flatpak:
+            "I dati delle applicazioni di ogni utente restano nella sua cartella home (~/.var/app).",
+        },
+        blockedTitle: "Questa rimozione non è consentita",
+        blocked: {
+          essential: "indispensabile per il funzionamento del sistema",
+          "base-system": "parte del sistema di base",
+          everyos: "EveryOS ha bisogno di questo pacchetto",
+          "running-kernel": "il kernel in esecuzione",
+          "snap-system": "base o core di Snap",
+          "flatpak-runtime": "i runtime Flatpak non possono essere rimossi da soli",
+          "not-installed": "non installato",
+          "installs-packages": "la rimozione installerebbe altri pacchetti",
+          "nothing-to-remove": "niente da rimuovere",
+        },
+        warningsTitle: "Controlla prima di rimuovere",
+        warning: {
+          "remote-access":
+            "potrebbe fornire l'accesso remoto; potresti perdere la connessione al server",
+          network: "potrebbe influire sulla connessione di rete",
+          containers: "container e macchine virtuali potrebbero arrestarsi",
+          metapackage:
+            "un gruppo di pacchetti; i pacchetti che ha installato potranno essere ripuliti in seguito",
+          kernel: "un pacchetto del kernel",
+          running: "in esecuzione; si arresta quando viene rimosso",
+        },
+        changed:
+          "I pacchetti del server sono cambiati dopo questa anteprima. Qui sotto c'è il piano aggiornato; controllalo e conferma di nuovo.",
+        confirm: "Rimuovi",
+      },
+    },
     job: {
+      remove: {
+        running: "Rimozione del software…",
+        succeeded: "Pacchetti rimossi: {{count}}",
+        failed: "La rimozione non è riuscita",
+        interrupted: "La rimozione è stata interrotta",
+      },
+      autoremove: {
+        running: "Rimozione dei pacchetti inutilizzati…",
+        succeeded: "Pacchetti inutilizzati rimossi: {{count}}",
+        failed: "La pulizia non è riuscita",
+        interrupted: "La pulizia è stata interrotta",
+      },
       title: "Operazione di aggiornamento",
       refresh: {
         running: "Aggiornamento degli elenchi dei pacchetti in corso…",

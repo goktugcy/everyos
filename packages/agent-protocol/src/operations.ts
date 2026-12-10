@@ -2,6 +2,7 @@ import { AGENT_FILE_OPERATIONS } from "./file-operations.ts";
 import { NETWORK_SHARING_OPERATIONS } from "./sharing-operations.ts";
 import { LINUX_BACKUP_OPERATIONS } from "./linux-backup-operations.ts";
 import { DISK_UTILITY_OPERATIONS } from "./disk-utility-operations.ts";
+import { SOFTWARE_OPERATIONS } from "./software-operations.ts";
 import type { Permission } from "@everyos/shared";
 import {
   AiDiscoverySchema,
@@ -170,6 +171,7 @@ export const AGENT_OPERATIONS = {
   ...AGENT_FILE_OPERATIONS,
   ...LINUX_BACKUP_OPERATIONS,
   ...DISK_UTILITY_OPERATIONS,
+  ...SOFTWARE_OPERATIONS,
   "ai.discover": unary({
     params: NoParams,
     result: z.strictObject({

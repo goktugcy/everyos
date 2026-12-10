@@ -57,6 +57,9 @@ export const NOTIFICATION_KINDS = {
   "desktop-app-update-failed": { category: "apps", permission: "apps:manage", condition: true },
   "updates-installed": { category: "updates", permission: "system:read", condition: false },
   "updates-failed": { category: "updates", permission: "system:read", condition: false },
+  /** Programs were removed from the host (Installed software). */
+  "software-removed": { category: "updates", permission: "system:read", condition: false },
+  "software-remove-failed": { category: "updates", permission: "system:read", condition: false },
   "backup-succeeded": { category: "backups", permission: "backups:manage", condition: false },
   "backup-failed": { category: "backups", permission: "backups:manage", condition: false },
   "backup-offsite-failed": {

@@ -14,7 +14,9 @@ import {
   createDiskManager,
   createDiskSimulator,
   createInternetProbe,
+  createSoftwareSimulator,
   findExecutable,
+  SoftwareUsageTracker,
 } from "@everyos/system";
 import { selectBackends } from "./backends.ts";
 import { ConfigError, loadAgentConfig, resolveGroupId } from "./config.ts";
@@ -94,6 +96,19 @@ async function main(): Promise<void> {
   // e2e runs use the labelled apt simulator; development never changes host packages.
   const apt =
     config.mode === "development" && config.simulate ? createAptSimulator() : createAptManager();
+  const software =
+    config.mode === "development" && config.simulate ? createSoftwareSimulator() : undefined;
+  // Only the production root agent observes which installed programs run (docs/updates.md).
+  const softwareUsage =
+    config.mode === "production" && isRoot && process.platform === "linux"
+      ? new SoftwareUsageTracker({
+          statePath: "/var/lib/everyos-agent/software-usage.json",
+          onError: (error) => logger.warn("Software usage sample failed", { error }),
+        })
+      : undefined;
+  void softwareUsage
+    ?.start()
+    .catch((error: unknown) => logger.warn("Software usage tracking unavailable", { error }));
   let workers: AccountWorkers | undefined;
   let personalHomes: string | null = null;
   const identities =
@@ -242,6 +257,8 @@ async function main(): Promise<void> {
     isProtectedContainer,
     terminal,
     apt,
+    ...(software ? { software } : {}),
+    ...(softwareUsage ? { softwareUsage } : {}),
     remoteAccessSimulate: config.mode === "development" && config.simulate,
     ...(identities ? { identities } : {}),
     ...(config.tailscaleSocket ? { tailscaleSockets: [config.tailscaleSocket] } : {}),
@@ -264,6 +281,7 @@ async function main(): Promise<void> {
       servicesSource: services.source,
       dockerSource: docker.source,
       aptSource: apt.source,
+      softwareSource: software?.source ?? "host",
       disksSource: disks.source,
       remoteAccessSource: config.mode === "development" && config.simulate ? "simulated" : "host",
       linuxBackupsSource: linuxBackups.source,
@@ -290,7 +308,7 @@ async function main(): Promise<void> {
     terminal.closeAll();
     workers?.closeAll();
     void appData.closeAll();
-    Promise.all([server.close(), linuxBackups.close()])
+    Promise.all([server.close(), linuxBackups.close(), softwareUsage?.stop()])
       .then(() => process.exit(0))
       .catch((error: unknown) => {
         logger.error("Error during shutdown", { error });

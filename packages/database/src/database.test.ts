@@ -300,4 +300,57 @@ describe("migrate", () => {
     expect(db.all("SELECT * FROM ai_agent_imports")).toEqual([]);
     expect(db.all("PRAGMA foreign_key_check")).toEqual([]);
   });
+
+  it("records software removals in update history without losing APT jobs", async () => {
+    const { db } = tempDb();
+    await migrate(db, EVERYOS_MIGRATIONS.slice(0, 21));
+    db.run(
+      "INSERT INTO users (id, username, display_name, password_hash, role, password_changed_at, created_at, updated_at) VALUES ('u1', 'owner', 'Owner', 'x', 'admin', 1, 1, 1)",
+    );
+    db.run(
+      "INSERT INTO update_jobs (id, action, packages, status, user_id, username, started_at, finished_at, upgraded, output) VALUES ('j1', 'upgrade', '[\"curl\"]', 'succeeded', 'u1', 'owner', 10, 20, 1, 'done')",
+    );
+    db.run(
+      "INSERT INTO update_jobs (id, action, status, user_id, username, started_at) VALUES ('j2', 'refresh', 'running', 'u1', 'owner', 30)",
+    );
+    await migrate(db, EVERYOS_MIGRATIONS);
+    expect(
+      db.all(
+        "SELECT id, action, manager, packages, purge, status, upgraded, output FROM update_jobs ORDER BY id",
+      ),
+    ).toEqual([
+      {
+        id: "j1",
+        action: "upgrade",
+        manager: "apt",
+        packages: '["curl"]',
+        purge: 0,
+        status: "succeeded",
+        upgraded: 1,
+        output: "done",
+      },
+      {
+        id: "j2",
+        action: "refresh",
+        manager: null,
+        packages: null,
+        purge: 0,
+        status: "running",
+        upgraded: null,
+        output: "",
+      },
+    ]);
+    db.run(
+      "INSERT INTO update_jobs (id, action, manager, purge, status, started_at) VALUES ('j3', 'autoremove', 'apt', 1, 'running', 40)",
+    );
+    expect(() =>
+      db.run(
+        "INSERT INTO update_jobs (id, action, manager, status, started_at) VALUES ('j4', 'remove', 'pip', 'running', 50)",
+      ),
+    ).toThrow();
+    // History still follows its user.
+    db.run("DELETE FROM users WHERE id = 'u1'");
+    expect(db.all("SELECT user_id FROM update_jobs WHERE id = 'j1'")).toEqual([{ user_id: null }]);
+    expect(db.all("PRAGMA foreign_key_check")).toEqual([]);
+  });
 });

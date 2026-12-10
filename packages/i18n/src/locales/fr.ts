@@ -2921,6 +2921,11 @@ export const fr: LocaleMessages = {
         title: "Mises à jour installées",
         body: "Paquets mis à jour : {{count}}.",
       },
+      "software-removed": { title: "Logiciels supprimés", body: "Paquets supprimés : {{count}}." },
+      "software-remove-failed": {
+        title: "Échec de la suppression",
+        body: "Le logiciel n’a pas pu être supprimé : {{reason}}.",
+      },
       "updates-failed": {
         title: "Échec de la mise à jour",
         body: "La mise à jour des paquets n’a pas abouti : {{reason}}.",
@@ -3432,6 +3437,7 @@ export const fr: LocaleMessages = {
     tabs: {
       everyos: "EveryOS",
       packages: "Paquets",
+      installed: "Logiciels installés",
       history: "Historique",
     },
     summary: "Mises à jour en attente : {{count}}",
@@ -3471,11 +3477,141 @@ export const fr: LocaleMessages = {
       action: "Mettre à niveau",
     },
     errors: {
+      packageFailed:
+        "Le gestionnaire de paquets a signalé une erreur ; consultez la sortie pour plus de détails.",
+      planChanged:
+        "Les paquets du serveur ont changé après la confirmation ; rien n’a été supprimé.",
+      removalBlocked: "Cette suppression n’est pas autorisée ; rien n’a été supprimé.",
       busy: "Une autre opération sur les paquets est en cours (verrou apt).",
       failed: "apt a signalé une erreur ; consultez la sortie pour plus de détails.",
       development: "Les paquets de l’hôte ne peuvent pas être modifiés en mode développement.",
     },
+    software: {
+      search: "Rechercher des programmes",
+      scope: { label: "Afficher", apps: "Applications", all: "Tous les paquets" },
+      manager: { label: "Source", all: "Toutes", apt: "APT", snap: "Snap", flatpak: "Flatpak" },
+      sort: {
+        label: "Trier par",
+        name: "Nom",
+        size: "Taille",
+        unused: "Inutilisés depuis le plus longtemps",
+      },
+      summary: "Affichés : {{count}}",
+      autoremove: "Nettoyer les inutilisés ({{count}})",
+      columns: {
+        program: "Programme",
+        source: "Source",
+        version: "Version",
+        size: "Taille",
+        lastUsed: "Dernière utilisation",
+        changed: "Installé ou mis à jour",
+        actions: "Actions",
+      },
+      empty: "Aucun programme ne correspond à ce filtre.",
+      truncated:
+        "La liste est trop longue : seules les {{count}} premières entrées sont affichées. Choisissez la vue « Applications » pour une liste plus courte.",
+      unavailable:
+        "Aucun gestionnaire de paquets APT, Snap ou Flatpak n’a été trouvé sur ce serveur.",
+      usage: {
+        running: "En cours d’exécution",
+        never: "Inutilisé depuis l’installation",
+        notSeen: "Non vu depuis le {{date}}",
+        unknown: "Inconnue",
+        by: {
+          process: "vu en cours d’exécution",
+          file: "accès aux fichiers",
+          service: "activité du service",
+        },
+      },
+      note: {
+        observed: "Programmes en cours d’exécution observés depuis le {{date}}.",
+        notObserved: "Les programmes en cours d’exécution ne sont pas observés.",
+        strict: "Les heures d’accès aux fichiers sont enregistrées exactement.",
+        relative: "Les heures d’accès aux fichiers sont enregistrées à la journée près (relatime).",
+        disabled:
+          "Les heures d’accès aux fichiers ne sont pas enregistrées (noatime) ; la dernière utilisation provient uniquement de l’observation.",
+        unknown: "On ne sait pas si les heures d’accès aux fichiers sont enregistrées.",
+      },
+      update: "Mise à jour : {{version}}",
+      upgrade: "Mettre à jour",
+      upgradeLabel: "Mettre à jour {{name}}",
+      remove: "Supprimer",
+      removeLabel: "Supprimer {{name}}",
+      protected: "protégé",
+      dependency: "dépendance",
+      held: "bloqué",
+      services: "Services : {{count}}",
+      protection: {
+        essential: "Indispensable au fonctionnement du système",
+        "base-system": "Fait partie du système de base",
+        everyos: "EveryOS a besoin de ce paquet",
+        "running-kernel": "Le noyau en cours d’exécution",
+        "snap-system": "Base ou cœur propre à Snap",
+        "flatpak-runtime": "Environnement d’exécution des applications Flatpak",
+      },
+      confirmUpgrade: {
+        title: "Mettre à jour {{name}} ?",
+        body: "Le programme est mis à jour vers sa dernière version ; ses réglages et ses données sont conservés. S’il est en cours d’exécution, il peut redémarrer.",
+      },
+      plan: {
+        title: "Supprimer {{name}} ?",
+        autoremoveTitle: "Supprimer les paquets inutilisés ?",
+        loading: "Calcul de ce qui serait supprimé…",
+        packages: "Paquets à supprimer : {{count}}",
+        freed: "Espace libéré : environ {{size}}",
+        reason: { selected: "sélectionné", dependent: "en dépend", unused: "inutilisé" },
+        purge: {
+          apt: "Supprimer aussi les fichiers de configuration (purge)",
+          snap: "Supprimer les données du snap sans conserver d’instantané",
+        },
+        keep: {
+          apt: "Les fichiers de configuration restent dans /etc et sont réutilisés si le paquet est réinstallé.",
+          snap: "Les données du snap sont conservées dans un instantané avant la suppression.",
+          flatpak:
+            "Les données d’application de chaque utilisateur restent dans son dossier personnel (~/.var/app).",
+        },
+        blockedTitle: "Cette suppression n’est pas autorisée",
+        blocked: {
+          essential: "indispensable au fonctionnement du système",
+          "base-system": "fait partie du système de base",
+          everyos: "EveryOS a besoin de ce paquet",
+          "running-kernel": "le noyau en cours d’exécution",
+          "snap-system": "base ou cœur propre à Snap",
+          "flatpak-runtime":
+            "les environnements d’exécution Flatpak ne peuvent pas être supprimés seuls",
+          "not-installed": "non installé",
+          "installs-packages": "la suppression installerait d’autres paquets",
+          "nothing-to-remove": "rien à supprimer",
+        },
+        warningsTitle: "À vérifier avant la suppression",
+        warning: {
+          "remote-access":
+            "peut fournir l’accès à distance ; vous pourriez perdre la connexion au serveur",
+          network: "peut affecter la connexion réseau",
+          containers: "les conteneurs et les machines virtuelles peuvent s’arrêter",
+          metapackage:
+            "un groupe de paquets ; les paquets qu’il a installés pourront être nettoyés plus tard",
+          kernel: "un paquet du noyau",
+          running: "en cours d’exécution ; il s’arrête lors de la suppression",
+        },
+        changed:
+          "Les paquets du serveur ont changé après cet aperçu. Le plan actuel est affiché ci-dessous ; vérifiez-le et confirmez de nouveau.",
+        confirm: "Supprimer",
+      },
+    },
     job: {
+      remove: {
+        running: "Suppression des logiciels…",
+        succeeded: "Paquets supprimés : {{count}}",
+        failed: "La suppression a échoué",
+        interrupted: "La suppression a été interrompue",
+      },
+      autoremove: {
+        running: "Suppression des paquets inutilisés…",
+        succeeded: "Paquets inutilisés supprimés : {{count}}",
+        failed: "Le nettoyage a échoué",
+        interrupted: "Le nettoyage a été interrompu",
+      },
       title: "Opération de mise à jour",
       refresh: {
         running: "Actualisation des listes de paquets…",

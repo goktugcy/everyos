@@ -1,11 +1,18 @@
-import { PackageNameSchema, UpgradeRequestSchema } from "@everyos/shared/schemas";
+import {
+  PackageNameSchema,
+  SoftwareInventoryQuerySchema,
+  SoftwarePlanRequestSchema,
+  SoftwareRemoveRequestSchema,
+  SoftwareUpgradeRequestSchema,
+  UpgradeRequestSchema,
+} from "@everyos/shared/schemas";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../../context.ts";
 import { agentActor, toApiError } from "../../http/agent.ts";
-import { notFound } from "../../http/errors.ts";
+import { ApiError, notFound } from "../../http/errors.ts";
 import { openEventStream, untilAborted } from "../../http/event-stream.ts";
-import { parseJsonBody, parseParams } from "../../http/validation.ts";
+import { parseJsonBody, parseParams, parseQuery } from "../../http/validation.ts";
 import { requireAuth, requirePermission } from "../../middleware/auth.ts";
 import type { Services } from "../../services.ts";
 import type { UpdateJobEvent } from "./update-service.ts";
@@ -39,6 +46,59 @@ export function updateRoutes(services: Services): Hono<AppEnv> {
     } catch (error) {
       throw toApiError(error);
     }
+  });
+
+  /** Installed APT, Snap and Flatpak programs with their last use (docs/updates.md). */
+  app.get("/software", async (c) => {
+    const { scope } = parseQuery(c, SoftwareInventoryQuerySchema);
+    try {
+      return c.json(await services.agent.call("software.inventory", { scope }, actor(c)));
+    } catch (error) {
+      throw toApiError(error);
+    }
+  });
+
+  /** A simulated removal: what would be removed, freed, refused and worth a warning. */
+  app.post("/software/plan", requirePermission("system:manage"), async (c) => {
+    const request = await parseJsonBody(c, SoftwarePlanRequestSchema);
+    try {
+      return c.json(await services.agent.call("software.plan", request, actor(c)));
+    } catch (error) {
+      throw toApiError(error);
+    }
+  });
+
+  /** Removes exactly the confirmed plan; the agent re-plans and compares again before acting. */
+  app.post("/software/remove", requirePermission("system:manage"), async (c) => {
+    const body = await parseJsonBody(c, SoftwareRemoveRequestSchema);
+    const plan = await services.agent
+      .call("software.plan", body.request, actor(c))
+      .catch((error: unknown) => {
+        throw toApiError(error);
+      });
+    if (plan.digest !== body.digest)
+      throw new ApiError(409, "CONFLICT", "The removal plan changed; review it again", {
+        details: { reason: "SOFTWARE_PLAN_CHANGED" },
+      });
+    if (plan.blocked.length)
+      throw new ApiError(409, "CONFLICT", "EveryOS does not remove these packages", {
+        details: { reason: "SOFTWARE_REMOVAL_BLOCKED" },
+      });
+    return c.json(
+      updates.start(
+        body.request.kind,
+        plan.packages.map((entry) => entry.id),
+        actor(c),
+        { manager: body.request.manager, removal: { request: body.request, digest: body.digest } },
+      ),
+      202,
+    );
+  });
+
+  /** Snap and Flatpak upgrades; APT upgrades use `/upgrade`. */
+  app.post("/software/upgrade", requirePermission("system:manage"), async (c) => {
+    const body = await parseJsonBody(c, SoftwareUpgradeRequestSchema);
+    return c.json(updates.start("upgrade", body.ids, actor(c), { manager: body.manager }), 202);
   });
 
   app.get("/jobs", (c) => c.json({ jobs: updates.jobs() }));

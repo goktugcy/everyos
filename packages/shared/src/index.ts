@@ -24,6 +24,7 @@ export * from "./system.ts";
 export * from "./self-update.ts";
 export * from "./terminal.ts";
 export * from "./updates.ts";
+export * from "./software.ts";
 export * from "./cron.ts";
 export * from "./tasks.ts";
 export * from "./backups.ts";
