@@ -3452,6 +3452,24 @@ export const ja: LocaleMessages = {
       development: "開発モードではホストのパッケージを変更できません。",
     },
     software: {
+      selection: {
+        all: "表示中の削除可能なプログラムをすべて選択",
+        item: "{{name}}を選択",
+        count: "{{count}} 件を選択中",
+        clear: "選択を解除",
+        review: "{{manager}} · 削除内容を確認（{{count}} 件）",
+        limit: "{{manager}} のプログラムは 1 回につき最大 {{max}} 件まで選択できます。",
+        planTitle: "{{manager}} のプログラム {{count}} 件を削除しますか？",
+      },
+      detail: {
+        title: "プログラムの詳細",
+        label: "{{name}}の詳細を開く",
+        id: "パッケージ ID",
+        aiTitle: "AI による概要",
+        aiAction: "AI で概要を生成",
+        aiPrivacy:
+          "選択したアシスタントには、パッケージ ID、パッケージマネージャー、データがシミュレーションであるかどうかが送信されます。",
+      },
       search: "プログラムを検索",
       scope: { label: "表示", apps: "アプリケーション", all: "すべてのパッケージ" },
       manager: { label: "ソース", all: "すべて", apt: "APT", snap: "Snap", flatpak: "Flatpak" },

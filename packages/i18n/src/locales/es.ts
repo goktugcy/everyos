@@ -3473,6 +3473,24 @@ export const es: LocaleMessages = {
       development: "Los paquetes del host no se pueden modificar en el modo de desarrollo.",
     },
     software: {
+      selection: {
+        all: "Seleccionar todos los programas visibles que se pueden desinstalar",
+        item: "Seleccionar {{name}}",
+        count: "{{count}} seleccionados",
+        clear: "Borrar selección",
+        review: "{{manager}} · Revisar desinstalación ({{count}})",
+        limit: "Selecciona como máximo {{max}} programas de {{manager}} por plan.",
+        planTitle: "¿Desinstalar {{count}} programas de {{manager}}?",
+      },
+      detail: {
+        title: "Detalles del programa",
+        label: "Abrir detalles de {{name}}",
+        id: "ID del paquete",
+        aiTitle: "Resumen de IA",
+        aiAction: "Generar resumen de IA",
+        aiPrivacy:
+          "El asistente seleccionado recibe el ID del paquete, el gestor de paquetes y si los datos son simulados.",
+      },
       search: "Buscar programas",
       scope: { label: "Mostrar", apps: "Aplicaciones", all: "Todos los paquetes" },
       manager: { label: "Origen", all: "Todos", apt: "APT", snap: "Snap", flatpak: "Flatpak" },

@@ -3487,6 +3487,24 @@ export const fr: LocaleMessages = {
       development: "Les paquets de l’hôte ne peuvent pas être modifiés en mode développement.",
     },
     software: {
+      selection: {
+        all: "Sélectionner tous les programmes visibles pouvant être désinstallés",
+        item: "Sélectionner {{name}}",
+        count: "{{count}} sélectionnés",
+        clear: "Effacer la sélection",
+        review: "{{manager}} · Examiner la désinstallation ({{count}})",
+        limit: "Sélectionnez au maximum {{max}} programmes {{manager}} par plan.",
+        planTitle: "Désinstaller {{count}} programmes {{manager}} ?",
+      },
+      detail: {
+        title: "Détails du programme",
+        label: "Ouvrir les détails de {{name}}",
+        id: "Identifiant du paquet",
+        aiTitle: "Résumé par IA",
+        aiAction: "Générer un résumé par IA",
+        aiPrivacy:
+          "L’assistant sélectionné reçoit l’identifiant du paquet, le gestionnaire de paquets et l’indication que les données sont simulées ou non.",
+      },
       search: "Rechercher des programmes",
       scope: { label: "Afficher", apps: "Applications", all: "Tous les paquets" },
       manager: { label: "Source", all: "Toutes", apt: "APT", snap: "Snap", flatpak: "Flatpak" },

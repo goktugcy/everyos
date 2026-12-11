@@ -3477,6 +3477,24 @@ export const it: LocaleMessages = {
         "I pacchetti del sistema host non possono essere modificati in modalità di sviluppo.",
     },
     software: {
+      selection: {
+        all: "Seleziona tutti i programmi visibili che puoi disinstallare",
+        item: "Seleziona {{name}}",
+        count: "{{count}} selezionati",
+        clear: "Azzera selezione",
+        review: "{{manager}} · Esamina la disinstallazione ({{count}})",
+        limit: "Seleziona al massimo {{max}} programmi {{manager}} per piano.",
+        planTitle: "Disinstallare {{count}} programmi {{manager}}?",
+      },
+      detail: {
+        title: "Dettagli del programma",
+        label: "Apri i dettagli di {{name}}",
+        id: "ID pacchetto",
+        aiTitle: "Riepilogo IA",
+        aiAction: "Genera riepilogo IA",
+        aiPrivacy:
+          "L’assistente selezionato riceve l’ID del pacchetto, il gestore dei pacchetti e l’indicazione se i dati sono simulati.",
+      },
       search: "Cerca programmi",
       scope: { label: "Mostra", apps: "Applicazioni", all: "Tutti i pacchetti" },
       manager: { label: "Origine", all: "Tutte", apt: "APT", snap: "Snap", flatpak: "Flatpak" },

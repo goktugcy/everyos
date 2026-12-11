@@ -207,6 +207,47 @@ async function finished(ctx: TestContext, job: AppJobView) {
 }
 
 describe("AI agent integrations", () => {
+  it("summarizes only the selected installed package without sending host details or creating a conversation", async () => {
+    const { ctx, admin, operator } = await roles();
+    const fixture = await gateway("hermes");
+    expect(
+      (await put(admin, "/api/ai-agents/hermes", external("hermes", fixture.baseUrl))).status,
+    ).toBe(200);
+    const endpoint = "/api/ai-agents/hermes/software-explanation";
+    const input = { manager: "apt", id: "nginx", scope: "apps", locale: "tr" };
+    expect((await operator.post(endpoint, input)).status).toBe(403);
+    expect((await admin.post(endpoint, { ...input, summary: "client supplied" })).status).toBe(400);
+    expect((await admin.post(endpoint, { ...input, id: "package-not-installed" })).status).toBe(
+      404,
+    );
+    expect(fixture.requests).toHaveLength(0);
+
+    const response = await admin.post(endpoint, input);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('"answer":"Merhaba');
+    expect(fixture.requests).toHaveLength(1);
+    expect(fixture.requests[0]).toMatchObject({
+      tool_choice: "none",
+      user: expect.stringMatching(/^everyos-software-[a-f0-9-]{36}$/),
+      messages: [
+        { role: "system", content: expect.stringContaining("Turkish") },
+        {
+          role: "user",
+          content:
+            'Explain what the selected package is used for:\n{"id":"nginx","manager":"apt","source":"simulated"}',
+        },
+      ],
+    });
+    expect(await json(await admin.get("/api/ai-agents/hermes/conversations"))).toEqual({
+      conversations: [],
+    });
+    expect(ctx.services.audit.query({ limit: 10 }).events).toContainEqual(
+      expect.objectContaining({
+        action: "ai-agent.software-explanation",
+        details: expect.objectContaining({ manager: "apt" }),
+      }),
+    );
+  });
   it.each([
     { kind: "hermes", protocol: "openai" },
     { kind: "openclaw", protocol: "openai" },

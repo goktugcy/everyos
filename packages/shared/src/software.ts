@@ -12,6 +12,9 @@ export type SoftwareManager = (typeof SOFTWARE_MANAGERS)[number];
 export const SOFTWARE_SCOPES = ["apps", "all"] as const;
 export type SoftwareScope = (typeof SOFTWARE_SCOPES)[number];
 
+/** At most this many programs are removed by one confirmed request. */
+export const SOFTWARE_REMOVE_LIMIT = 20;
+
 /** Why EveryOS never offers to remove a package. */
 export const SOFTWARE_PROTECTIONS = [
   /** dpkg `Essential: yes`. */

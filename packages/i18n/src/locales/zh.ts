@@ -3320,6 +3320,23 @@ export const zh: LocaleMessages = {
       development: "开发模式下无法更改主机软件包。",
     },
     software: {
+      selection: {
+        all: "选择所有可见且可卸载的程序",
+        item: "选择 {{name}}",
+        count: "已选择 {{count}} 个程序",
+        clear: "清除选择",
+        review: "{{manager}} · 查看卸载计划（{{count}} 个）",
+        limit: "每份计划最多可选择 {{max}} 个 {{manager}} 程序。",
+        planTitle: "要卸载 {{count}} 个 {{manager}} 程序吗？",
+      },
+      detail: {
+        title: "程序详情",
+        label: "打开 {{name}} 的详情",
+        id: "软件包 ID",
+        aiTitle: "AI 摘要",
+        aiAction: "生成 AI 摘要",
+        aiPrivacy: "所选助手会收到软件包 ID、包管理器和数据是否为模拟的信息。",
+      },
       search: "搜索程序",
       scope: { label: "显示", apps: "应用程序", all: "所有软件包" },
       manager: { label: "来源", all: "全部", apt: "APT", snap: "Snap", flatpak: "Flatpak" },

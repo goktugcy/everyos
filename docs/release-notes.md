@@ -1,3 +1,12 @@
+EveryOS 0.1.62-beta.2 adds bulk selection and program details to Installed software.
+
+- Select individual programs or all visible removable programs. Preview and confirm a separate
+  removal plan for each package manager.
+- Right-click a program or use its details button to view its package ID, version, size,
+  installation or update date, and evidence of last use.
+- Generate a short explanation of what the selected program does with a configured AI assistant.
+- This signed pre-release is available through the optional beta channel.
+
 EveryOS 0.1.62-beta.1 adds Installed software to the Updates app.
 
 - View APT packages and system-installed Snap and Flatpak apps in one place. Switch to the

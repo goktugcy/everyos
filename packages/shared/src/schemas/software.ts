@@ -1,13 +1,16 @@
 import { z } from "zod";
+import { SUPPORTED_LOCALES } from "../locale.ts";
 import {
   SOFTWARE_BLOCKS,
   SOFTWARE_MANAGERS,
   SOFTWARE_PROTECTIONS,
+  SOFTWARE_REMOVE_LIMIT,
   SOFTWARE_SCOPES,
   SOFTWARE_USAGE_SOURCES,
   SOFTWARE_WARNINGS,
   type SoftwareManager,
 } from "../software.ts";
+export { SOFTWARE_REMOVE_LIMIT } from "../software.ts";
 
 /** Package identifiers never start with "-", so they cannot be read as options. */
 export const SOFTWARE_ID_PATTERNS: Record<SoftwareManager, RegExp> = {
@@ -79,8 +82,14 @@ export const SoftwareInventoryQuerySchema = z.strictObject({
   scope: SoftwareScopeSchema.default("apps"),
 });
 
-/** At most this many programs are removed by one confirmed request. */
-export const SOFTWARE_REMOVE_LIMIT = 20;
+export const SoftwareExplanationRequestSchema = z
+  .strictObject({
+    manager: SoftwareManagerSchema,
+    id: SoftwareIdSchema,
+    scope: SoftwareScopeSchema,
+    locale: z.enum(SUPPORTED_LOCALES),
+  })
+  .refine(({ manager, id }) => isSoftwareId(manager, id), { path: ["id"] });
 
 export const SoftwarePlanRequestSchema = z
   .discriminatedUnion("kind", [

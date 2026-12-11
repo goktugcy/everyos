@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers.ts";
-import type { SelfUpdateStatus } from "../../packages/shared/src/index.ts";
+import type { AiAgentView, SelfUpdateStatus } from "../../packages/shared/src/index.ts";
 
 test("EveryOS installation confirms and prepares a backup without requesting a password", async ({
   page,
@@ -176,4 +176,83 @@ test("installed programs show their last use and are removed only after a previe
   await app.getByRole("tab", { name: "Geçmiş" }).click();
   await expect(app).toContainText("Kaldırılan paket: 1");
   await expect(app).toContainText("cowsay");
+});
+
+test("installed programs support bulk selection, right-click details and an explicit AI summary", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { agents } = (await (await page.request.get("/api/ai-agents")).json()) as {
+    agents: AiAgentView[];
+  };
+  const local = agents.find((agent) => agent.kind === "local")!;
+  await page.route("**/api/ai-agents", (route) =>
+    route.fulfill({
+      json: { agents: [{ ...local, configured: true, busy: false, status: "running" }] },
+    }),
+  );
+  let summaryRequest: unknown = null;
+  const answer = "htop, çalışan işlemleri ve kaynak kullanımını izlemeye yarar.";
+  await page.route("**/api/ai-agents/local/software-explanation", (route) => {
+    summaryRequest = route.request().postDataJSON();
+    return route.fulfill({
+      contentType: "text/event-stream",
+      body: `event: complete\ndata: ${JSON.stringify({ answer, model: null, name: "htop", source: "simulated" })}\n\n`,
+    });
+  });
+
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: "Uygulama veya komut ara…" }).fill("güncelleme");
+  await page.getByRole("option", { name: "Güncellemeler" }).click();
+  const app = page.locator('[data-app-id="everyos.updates"]');
+  await app.getByRole("tab", { name: "Kurulu programlar", exact: true }).click();
+  const list = app.getByTestId("installed-software");
+  const program = (name: string) => list.getByRole("checkbox", { name: `${name} programını seç` });
+  const selectAll = list.getByRole("checkbox", {
+    name: "Görünen kaldırılabilir programların tümünü seç",
+  });
+  await selectAll.check();
+  await expect(program("vim")).toBeChecked();
+  await expect(program("python3")).toBeDisabled();
+  await expect(program("python3")).not.toBeChecked();
+  await selectAll.uncheck();
+  await program("vim").check();
+  await program("htop").check();
+  await program("hello-world").check();
+  await expect(selectAll).toHaveJSProperty("indeterminate", true);
+  await expect(list).toContainText("3 program seçildi");
+  await expect(list.getByRole("button", { name: "Snap · Kaldırmayı incele (1)" })).toBeEnabled();
+
+  const previewRequest = page.waitForRequest((request) =>
+    request.url().endsWith("/api/updates/software/plan"),
+  );
+  await list.getByRole("button", { name: "APT · Kaldırmayı incele (2)" }).click();
+  const preview = page.getByRole("dialog");
+  const payload = (await previewRequest).postDataJSON() as { ids: string[] };
+  expect(payload).toMatchObject({
+    manager: "apt",
+    ids: expect.arrayContaining(["vim", "htop"]),
+  });
+  expect(payload.ids).toHaveLength(2);
+  await expect(preview).toContainText("Kaldırılacak paket: 2");
+  await preview.getByRole("button", { name: "Vazgeç" }).click();
+
+  const row = list
+    .getByTestId("software-row")
+    .filter({ has: page.getByText("htop", { exact: true }) });
+  await row.getByText("htop", { exact: true }).click({ button: "right" });
+  const details = page.getByRole("dialog", { name: "htop" });
+  await expect(details.getByTestId("software-details")).toContainText("3.3.0-4build1");
+  await expect(details).toContainText("interactive processes viewer");
+  expect(summaryRequest).toBeNull();
+  await details.getByRole("button", { name: "Yapay zekâ özeti oluştur" }).click();
+  await expect(details.getByTestId("ai-chat-messages")).toContainText(answer);
+  expect(summaryRequest).toEqual({ manager: "apt", id: "htop", scope: "apps", locale: "tr" });
+  await details.getByRole("button", { name: "Kapat" }).click();
+  await expect(
+    list.getByRole("button", { name: "htop programının ayrıntılarını aç" }),
+  ).toBeFocused();
+  await list.getByRole("searchbox", { name: "Program ara" }).fill("htop");
+  await expect(list.getByTestId("software-row")).toHaveCount(1);
+  await expect(program("htop")).not.toBeChecked();
 });

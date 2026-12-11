@@ -4,6 +4,7 @@ import type { Database } from "@everyos/database";
 import type { SecretBox } from "@everyos/security";
 import {
   isOpenWebUiTask,
+  type AiExplanationResult,
   type AiAgentKind,
   type AiAgentSettings,
   type AiAgentView,
@@ -15,10 +16,12 @@ import {
   type AiModelGroup,
   type AiModelRef,
   type AppJobView,
+  type InstalledSoftware,
   type LocalBehavior,
   type Locale,
   type ProcessDetail,
   type ProcessExplanationResult,
+  type SoftwareInventory,
 } from "@everyos/shared";
 import type { AiAgentSettingsSchema } from "@everyos/shared/schemas";
 import { z } from "zod";
@@ -36,6 +39,7 @@ import {
 import { localRequest } from "./behavior.ts";
 import { AgentRunError, streamAgentChat } from "./chat-client.ts";
 import { processExplanationTask } from "./process-explanation.ts";
+import { softwareExplanationTask } from "./software-explanation.ts";
 import type { LocalModelService } from "./local-models.ts";
 import {
   AGENT_MODELS,
@@ -955,7 +959,7 @@ export class AiAgentService {
       signal: AbortSignal;
       onDelta: (text: string) => Promise<void>;
       behavior?: LocalBehavior;
-      processInstructions?: string;
+      explanationInstructions?: string;
     },
   ): Promise<string> {
     const local = row.kind === "local";
@@ -966,8 +970,8 @@ export class AiAgentService {
     // Hermes answers with another model when a request names it together with its provider.
     const chosen = row.kind === "hermes" ? stored.chatModel : null;
     const turns = messages.map(({ role, content }) => ({ role, content }));
-    const system = options.processInstructions ?? request?.system;
-    const parameters = options.processInstructions
+    const system = options.explanationInstructions ?? request?.system;
+    const parameters = options.explanationInstructions
       ? {
           ...request?.parameters,
           temperature: 0.2,
@@ -985,13 +989,12 @@ export class AiAgentService {
       redactSecrets: [stored.providerKey],
       fields: {
         ...(chosen?.provider ? { provider: chosen.provider } : {}),
-        ...(options.processInstructions ? { tool_choice: "none" } : {}),
+        ...(options.explanationInstructions ? { tool_choice: "none" } : {}),
       },
       ...(parameters ? { protocol, parameters } : {}),
       ...(this.#resolve ? { resolve: this.#resolve } : {}),
     });
   }
-  /** A fresh diagnostic turn, isolated from chat history and general conversation personas. */
   beginProcessExplanation(
     userId: string,
     kind: AiAgentKind,
@@ -999,15 +1002,61 @@ export class AiAgentService {
     locale: Locale,
     actor: Actor,
   ) {
+    const run = this.#beginExplanation(userId, kind, actor, {
+      type: "process",
+      task: processExplanationTask(detail, locale),
+      auditDetails: { pid: detail.pid },
+    });
+    return async (signal: AbortSignal, onDelta: (text: string) => Promise<void>) =>
+      ({
+        ...(await run(signal, onDelta)),
+        name: detail.name,
+        pid: detail.pid,
+        startedAt: detail.startedAt,
+        source: detail.source,
+      }) satisfies ProcessExplanationResult;
+  }
+  beginSoftwareExplanation(
+    userId: string,
+    kind: AiAgentKind,
+    entry: Pick<InstalledSoftware, "manager" | "id"> & { name?: string | undefined },
+    source: SoftwareInventory["source"],
+    locale: Locale,
+    actor: Actor,
+  ) {
+    const run = this.#beginExplanation(userId, kind, actor, {
+      type: "software",
+      task: softwareExplanationTask(entry, source, locale),
+      auditDetails: { manager: entry.manager },
+    });
+    return async (signal: AbortSignal, onDelta: (text: string) => Promise<void>) =>
+      ({
+        ...(await run(signal, onDelta)),
+        name: entry.name ?? entry.id,
+        source,
+      }) satisfies AiExplanationResult;
+  }
+  /** A fresh diagnostic turn, isolated from chat history and general conversation personas. */
+  #beginExplanation(
+    userId: string,
+    kind: AiAgentKind,
+    actor: Actor,
+    options: {
+      type: "process" | "software";
+      task: { system: string; content: string };
+      auditDetails: Record<string, string | number>;
+    },
+  ) {
     this.#assertFree(userId, kind);
     const row = this.#row(userId, kind);
     if (!row) throw new ApiError(409, "CONFLICT", "Configure the agent first");
-    const task = processExplanationTask(detail, locale);
+    const { type, task, auditDetails } = options;
     const key = this.#key(userId, kind);
+    const action = `${type}-explanation`;
     return async (
       signal: AbortSignal,
       onDelta: (text: string) => Promise<void>,
-    ): Promise<ProcessExplanationResult> => {
+    ): Promise<Pick<AiExplanationResult, "answer" | "model">> => {
       this.#assertFree(userId, kind);
       if (signal.aborted) throw new ApiError(409, "CONFLICT", "Explanation cancelled");
       if (this.#row(userId, kind)?.sealed_settings !== row.sealed_settings)
@@ -1022,35 +1071,36 @@ export class AiAgentService {
           base,
           [{ role: "user", content: task.content }],
           {
-            user: `everyos-${userId}-process-${randomUUID()}`,
+            user: `everyos-${type}-${randomUUID()}`,
             signal,
             onDelta,
-            processInstructions: task.system,
+            explanationInstructions: task.system,
           },
         );
         if (signal.aborted) throw new ApiError(409, "CONFLICT", "Explanation cancelled");
-        if (!answer.trim()) throw new IntegrationHttpError("invalid", "Empty process explanation");
-        this.#event("process-explanation", actor, kind, "success", { pid: detail.pid });
+        if (!answer.trim()) throw new IntegrationHttpError("invalid", `Empty ${type} explanation`);
+        this.#event(action, actor, kind, "success", auditDetails);
         return {
           answer,
           model: this.#chatModel(userId, kind, stored).ref,
-          name: detail.name,
-          pid: detail.pid,
-          startedAt: detail.startedAt,
-          source: detail.source,
         };
       } catch (error) {
-        this.#event("process-explanation", actor, kind, "failure", {
-          pid: detail.pid,
+        this.#event(action, actor, kind, "failure", {
+          ...auditDetails,
           cancelled: signal.aborted,
         });
         if (error instanceof ApiError) throw error;
-        throw new ApiError(502, "AGENT_OPERATION_FAILED", "Process explanation failed", {
-          details:
-            error instanceof AgentRunError
-              ? { reason: "agent-error", message: error.detail }
-              : { reason: error instanceof IntegrationHttpError ? error.kind : "offline" },
-        });
+        throw new ApiError(
+          502,
+          "AGENT_OPERATION_FAILED",
+          `${type === "process" ? "Process" : "Software"} explanation failed`,
+          {
+            details:
+              error instanceof AgentRunError
+                ? { reason: "agent-error", message: error.detail }
+                : { reason: error instanceof IntegrationHttpError ? error.kind : "offline" },
+          },
+        );
       } finally {
         this.#busy.delete(key);
       }
