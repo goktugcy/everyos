@@ -92,6 +92,13 @@ test("first-run setup creates the administrator and opens the shell", async ({ p
   await expect(privacy.getByRole("button", { name: "Gönder", exact: true })).toBeVisible();
   await privacy.getByRole("button", { name: "Düzenle", exact: true }).click();
   await expect(message).toHaveValue(feedback);
+  await expect
+    .poll(async () =>
+      (await preferences(page)).windows?.windows.some(
+        (window) => window.appId === "everyos.settings" && !window.minimized,
+      ),
+    )
+    .toBe(true);
 });
 
 test("sign out and sign back in, switching the language", async ({ page }) => {
@@ -111,7 +118,10 @@ test("sign out and sign back in, switching the language", async ({ page }) => {
   await expect(page.getByTestId("desktop")).toBeVisible();
 
   // Switch to English; the preference is saved to the account.
-  await page.getByTestId("dock").getByRole("button", { name: "Ayarlar", exact: true }).click();
+  // The prior session may restore Settings already focused. The launcher always opens or raises it.
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: "Uygulama veya komut ara…" }).fill("Ayarlar");
+  await page.getByRole("option", { name: "Ayarlar", exact: true }).click();
   await page
     .locator('[data-app-id="everyos.settings"]')
     .getByRole("button", { name: "Hesap", exact: true })
