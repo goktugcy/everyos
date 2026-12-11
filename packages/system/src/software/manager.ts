@@ -478,11 +478,12 @@ export class HostSoftwareManager implements SoftwareManagerApi {
           entry.accessTracked = true;
         entries.push(entry);
       }
+      const listsUpdatedAt = updates?.listsUpdatedAt ?? null;
       managers.push({
         manager: "apt",
         available: true,
         total: selected.length,
-        checkedAt: updates?.listsUpdatedAt ?? null,
+        checkedAt: listsUpdatedAt !== null && listsUpdatedAt >= 0 ? Math.round(listsUpdatedAt) : null,
       });
       autoremovable = await this.#simulate(["autoremove"])
         .then((simulation) => simulation.removed.length)
