@@ -18,6 +18,7 @@ export * from "./drive.ts";
 export * from "./files.ts";
 export * from "./terminal.ts";
 export * from "./updates.ts";
+export * from "./software.ts";
 export * from "./tasks.ts";
 export * from "./backups.ts";
 export * from "./linux-backups.ts";

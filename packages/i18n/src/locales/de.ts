@@ -2909,6 +2909,11 @@ export const de: LocaleMessages = {
         title: "Updates installiert",
         body: "Aktualisierte Pakete: {{count}}.",
       },
+      "software-removed": { title: "Software entfernt", body: "Entfernte Pakete: {{count}}." },
+      "software-remove-failed": {
+        title: "Entfernung fehlgeschlagen",
+        body: "Die Software konnte nicht entfernt werden: {{reason}}.",
+      },
       "updates-failed": {
         title: "Update fehlgeschlagen",
         body: "Die Paketaktualisierung konnte nicht abgeschlossen werden: {{reason}}.",
@@ -3420,6 +3425,7 @@ export const de: LocaleMessages = {
     tabs: {
       everyos: "EveryOS",
       packages: "Pakete",
+      installed: "Installierte Software",
       history: "Verlauf",
     },
     summary: "Ausstehende Updates: {{count}}",
@@ -3459,11 +3465,135 @@ export const de: LocaleMessages = {
       action: "Aktualisieren",
     },
     errors: {
+      packageFailed:
+        "Der Paketmanager hat einen Fehler gemeldet; Details findest du in der Ausgabe.",
+      planChanged:
+        "Die Pakete des Servers haben sich nach der Bestätigung geändert; es wurde nichts entfernt.",
+      removalBlocked: "Diese Entfernung ist nicht erlaubt; es wurde nichts entfernt.",
       busy: "Ein anderer Paketvorgang läuft bereits (apt-Sperre).",
       failed: "apt hat einen Fehler gemeldet; Details findest du in der Ausgabe.",
       development: "Host-Pakete können im Entwicklungsmodus nicht geändert werden.",
     },
+    software: {
+      search: "Programme suchen",
+      scope: { label: "Anzeigen", apps: "Anwendungen", all: "Alle Pakete" },
+      manager: { label: "Quelle", all: "Alle", apt: "APT", snap: "Snap", flatpak: "Flatpak" },
+      sort: {
+        label: "Sortieren nach",
+        name: "Name",
+        size: "Größe",
+        unused: "Am längsten unbenutzt",
+      },
+      summary: "Angezeigt: {{count}}",
+      autoremove: "Unbenutzte bereinigen ({{count}})",
+      columns: {
+        program: "Programm",
+        source: "Quelle",
+        version: "Version",
+        size: "Größe",
+        lastUsed: "Zuletzt verwendet",
+        changed: "Installiert oder aktualisiert",
+        actions: "Aktionen",
+      },
+      empty: "Keine Programme entsprechen diesem Filter.",
+      truncated:
+        "Die Liste ist zu lang, daher werden nur die ersten {{count}} Einträge angezeigt. Wähle die Ansicht „Anwendungen“ für eine kürzere Liste.",
+      unavailable: "Auf diesem Server wurde kein APT-, Snap- oder Flatpak-Paketmanager gefunden.",
+      usage: {
+        running: "Läuft gerade",
+        never: "Seit der Installation nicht verwendet",
+        notSeen: "Seit {{date}} nicht gesehen",
+        unknown: "Unbekannt",
+        by: { process: "laufend gesehen", file: "Dateizugriff", service: "Dienstaktivität" },
+      },
+      note: {
+        observed: "Laufende Programme werden seit {{date}} beobachtet.",
+        notObserved: "Laufende Programme werden nicht beobachtet.",
+        strict: "Dateizugriffszeiten werden genau aufgezeichnet.",
+        relative: "Dateizugriffszeiten werden tagesgenau aufgezeichnet (relatime).",
+        disabled:
+          "Dateizugriffszeiten werden nicht aufgezeichnet (noatime); die letzte Verwendung stammt nur aus der Beobachtung.",
+        unknown: "Unbekannt, ob Dateizugriffszeiten aufgezeichnet werden.",
+      },
+      update: "Update: {{version}}",
+      upgrade: "Aktualisieren",
+      upgradeLabel: "{{name}} aktualisieren",
+      remove: "Entfernen",
+      removeLabel: "{{name}} entfernen",
+      protected: "geschützt",
+      dependency: "Abhängigkeit",
+      held: "zurückgehalten",
+      services: "Dienste: {{count}}",
+      protection: {
+        essential: "Für den Systembetrieb unverzichtbar",
+        "base-system": "Teil des Basissystems",
+        everyos: "EveryOS benötigt dieses Paket",
+        "running-kernel": "Der gerade laufende Kernel",
+        "snap-system": "Eigene Basis oder Kern von Snap",
+        "flatpak-runtime": "Laufzeitumgebung für Flatpak-Anwendungen",
+      },
+      confirmUpgrade: {
+        title: "{{name}} aktualisieren?",
+        body: "Das Programm wird auf die neueste Version aktualisiert; Einstellungen und Daten bleiben erhalten. Läuft es gerade, kann es neu starten.",
+      },
+      plan: {
+        title: "{{name}} entfernen?",
+        autoremoveTitle: "Unbenutzte Pakete entfernen?",
+        loading: "Es wird ermittelt, was entfernt würde…",
+        packages: "Zu entfernende Pakete: {{count}}",
+        freed: "Freigegebener Speicher: etwa {{size}}",
+        reason: { selected: "ausgewählt", dependent: "hängt davon ab", unused: "unbenutzt" },
+        purge: {
+          apt: "Auch Konfigurationsdateien löschen (purge)",
+          snap: "Snap-Daten ohne Snapshot löschen",
+        },
+        keep: {
+          apt: "Konfigurationsdateien bleiben unter /etc und werden bei einer Neuinstallation wieder verwendet.",
+          snap: "Snap-Daten werden vor dem Entfernen in einem Snapshot gesichert.",
+          flatpak:
+            "Die Anwendungsdaten jedes Benutzers bleiben in seinem Home-Ordner (~/.var/app).",
+        },
+        blockedTitle: "Diese Entfernung ist nicht erlaubt",
+        blocked: {
+          essential: "für den Systembetrieb unverzichtbar",
+          "base-system": "Teil des Basissystems",
+          everyos: "EveryOS benötigt dieses Paket",
+          "running-kernel": "der gerade laufende Kernel",
+          "snap-system": "eigene Basis oder Kern von Snap",
+          "flatpak-runtime": "Flatpak-Laufzeitumgebungen können nicht einzeln entfernt werden",
+          "not-installed": "nicht installiert",
+          "installs-packages": "die Entfernung würde andere Pakete installieren",
+          "nothing-to-remove": "nichts zu entfernen",
+        },
+        warningsTitle: "Vor dem Entfernen prüfen",
+        warning: {
+          "remote-access":
+            "stellt eventuell den Fernzugriff bereit; du könntest die Verbindung zum Server verlieren",
+          network: "kann die Netzwerkverbindung beeinträchtigen",
+          containers: "Container und virtuelle Maschinen können anhalten",
+          metapackage:
+            "eine Paketgruppe; die mitinstallierten Pakete können später bereinigt werden",
+          kernel: "ein Kernel-Paket",
+          running: "läuft gerade; wird beim Entfernen beendet",
+        },
+        changed:
+          "Die Pakete des Servers haben sich nach dieser Vorschau geändert. Unten steht der aktuelle Plan; prüfe ihn und bestätige erneut.",
+        confirm: "Entfernen",
+      },
+    },
     job: {
+      remove: {
+        running: "Software wird entfernt…",
+        succeeded: "Entfernte Pakete: {{count}}",
+        failed: "Die Entfernung ist fehlgeschlagen",
+        interrupted: "Die Entfernung wurde unterbrochen",
+      },
+      autoremove: {
+        running: "Unbenutzte Pakete werden entfernt…",
+        succeeded: "Entfernte unbenutzte Pakete: {{count}}",
+        failed: "Die Bereinigung ist fehlgeschlagen",
+        interrupted: "Die Bereinigung wurde unterbrochen",
+      },
       title: "Update-Vorgang",
       refresh: {
         running: "Paketlisten werden aktualisiert…",

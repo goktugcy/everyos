@@ -131,6 +131,10 @@ export class AccountWorkers {
       "sharing.mount.access",
       "backups.linux.status",
       "backups.linux.job",
+      // Package inventory and removal simulations read world-readable package data; usage is
+      // kept per package only, no more than `ps` shows any local user.
+      "software.inventory",
+      "software.plan",
     ]);
     for (const [op, contract] of Object.entries(AGENT_OPERATIONS)) {
       if (op.startsWith("identity.") || op.startsWith("terminal.") || publicReads.has(op)) continue;
@@ -158,6 +162,7 @@ export class AccountWorkers {
           op.startsWith("apps.") ||
           op === "release.install" ||
           (op.startsWith("apt.") && contract.mutating) ||
+          (op.startsWith("software.") && contract.mutating) ||
           op === "services.control" ||
           op === "power.control" ||
           op === "tailscale.serve" ||

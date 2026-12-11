@@ -31,6 +31,9 @@ export * from "./simulated/simulator.ts";
 export * from "./unavailable.ts";
 export * from "./apt/manager.ts";
 export * from "./simulated/apt-simulator.ts";
+export * from "./simulated/software-simulator.ts";
+export * from "./software/manager.ts";
+export * from "./software/usage.ts";
 
 export * from "./collect/power.ts";
 export * from "./collect/reboot.ts";

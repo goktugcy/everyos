@@ -1312,3 +1312,22 @@ automatic delivery independently of the update channel and deliberate feedback s
 The diagnostics.everyos.net collector starts in counter mode. The public contact address is
 privacy@everyos.net. See [beta and diagnostics](beta-and-diagnostics.md) for the rollout and
 release checks.
+
+## Installed software with last use and plan-bound removal (2026-12-10)
+
+Add an **Installed software** tab to the update manager instead of a separate app or a root
+terminal: listing, removal and Snap/Flatpak upgrades reuse the update job, its single-job lock,
+history, audit and notifications. Cover APT, Snap and Flatpak (system installation) through typed
+`software.*` operations; never add a generic command operation.
+
+Last use has no authoritative source on Linux, so combine evidence and show its quality: a
+package-level `/proc` observer in the root agent (exe, Snap/Flatpak cgroups, interpreter scripts),
+systemd unit activity, and program access times only when they postdate the last change by ten
+minutes and the mount records them. Store only package keys and times; show since when observation
+runs and how the mount records access times rather than presenting guesses as facts.
+
+Bind removal to a previewed outcome: the plan's digest covers the request, every package removed
+and every refusal, and both the API and the root agent re-plan and compare before acting. Keep
+protections absolute (essential, base system, EveryOS and its `Depends`, the running kernel, Snap
+system snaps, Flatpak runtimes) and consequences as warnings. Do not offer Flatpak data deletion:
+a root-run `--delete-data` only reaches root's own copy and would mislead.

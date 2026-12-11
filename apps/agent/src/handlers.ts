@@ -15,7 +15,11 @@ import {
 } from "@everyos/shared";
 import {
   createAptManager,
+  createSoftwareManager,
+  SoftwareError,
   type AptManager,
+  type SoftwareManagerApi,
+  type UsageSource,
   collectHardware,
   collectPower,
   collectRebootStatus,
@@ -81,6 +85,10 @@ export interface HandlerDependencies {
   appData?: AppDataBackups;
   /** Package updates (the development simulator in e2e runs). */
   apt?: AptManager;
+  /** Installed APT, Snap and Flatpak software (the simulator in e2e runs). */
+  software?: SoftwareManagerApi;
+  /** Running-program observations for the host software manager. */
+  softwareUsage?: UsageSource;
   /** Browser terminals; disabled when absent. */
   terminal?: TerminalManager;
   identities?: LinuxIdentities;
@@ -128,6 +136,18 @@ function cached<T>(
 /** Translates collector errors into protocol errors with safe messages. */
 function toOperationError(error: unknown): never {
   if (error instanceof OperationError) throw error;
+  if (error instanceof SoftwareError) {
+    switch (error.kind) {
+      case "conflict":
+        throw new OperationError("conflict", error.message);
+      case "blocked":
+        throw new OperationError("policy_denied", error.message);
+      case "invalid":
+        throw new OperationError("invalid_params", error.message);
+      case "failed":
+        throw new OperationError("failed", error.message);
+    }
+  }
   // "<reason>: …" lets the API show the capability reason instead of a generic error.
   if (error instanceof UnavailableError)
     throw new OperationError("unsupported", `${error.reason}: ${error.message}`);
@@ -203,6 +223,14 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
   /** apt reads large package lists; its data only changes when the lists are refreshed. */
   const apt = deps.apt ?? createAptManager();
   const aptUpdates = cached(30 * 60_000, now, () => apt.updates());
+  const software =
+    deps.software ??
+    createSoftwareManager({
+      paths,
+      now,
+      aptUpdates,
+      ...(deps.softwareUsage ? { usage: deps.softwareUsage } : {}),
+    });
   const processesBy = {
     cpu: cached(PROCESSES_TTL_MS, now, () => collectProcesses({ paths, sort: "cpu", limit: 500 })),
     memory: cached(PROCESSES_TTL_MS, now, () =>
@@ -631,6 +659,33 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
       docker.postgresStats(container, user, database, signal).catch(toOperationError),
 
     "apt.package": ({ name }) => apt.package(name).catch(toOperationError),
+
+    "software.inventory": ({ scope }) => software.inventory(scope).catch(toOperationError),
+
+    "software.plan": (request) => software.plan(request).catch(toOperationError),
+
+    "software.check": (_params, { signal }) =>
+      software.check(signal).catch((error: unknown) => {
+        if (error instanceof CommandError)
+          throw new OperationError(error.kind === "timeout" ? "timeout" : "failed", error.message);
+        toOperationError(error);
+      }),
+
+    "software.apply": async function* (params, { signal }) {
+      try {
+        for await (const event of software.apply(params, signal)) yield event;
+      } catch (error) {
+        if (signal.aborted) return;
+        const reason = error instanceof SoftwareError || error instanceof CommandError;
+        if (reason)
+          yield { type: "line", text: `Error: ${(error as Error).message}`.slice(0, 2000) };
+        if (error instanceof CommandError)
+          throw new OperationError(error.kind === "timeout" ? "timeout" : "failed", error.message);
+        toOperationError(error);
+      } finally {
+        aptUpdates.invalidate();
+      }
+    },
 
     "apt.refresh": async (_params, { signal }) => {
       const result = await apt.refresh(signal).catch((error: unknown) => {

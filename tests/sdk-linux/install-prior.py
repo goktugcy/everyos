@@ -1,4 +1,4 @@
-import os, socket, subprocess, pathlib, sys, json, hashlib
+import base64, json, pathlib, re, subprocess, sys
 from host_guard import require_disposable_host
 require_disposable_host()
 root=pathlib.Path('/srv/everyos-sdk-qualification')
@@ -7,7 +7,11 @@ if pathlib.Path('/var/lib/everyos/everyos.db').exists():
 root.mkdir(mode=0o700,exist_ok=True)
 public=pathlib.Path(sys.argv[1])
 source=root/'releases'
-version=source/'download/v0.1.36'; version.mkdir(parents=True,exist_ok=True)
+payload = json.loads(base64.b64decode(json.loads((public/'release.json').read_bytes())['payload'], validate=True))
+baseline = payload['version']
+if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', baseline):
+    raise SystemExit('Expected a published stable baseline')
+version=source/f'download/v{baseline}'; version.mkdir(parents=True,exist_ok=True)
 latest=source/'latest/download'; latest.mkdir(parents=True,exist_ok=True)
 for file in public.iterdir():
     if file.is_file():

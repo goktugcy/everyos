@@ -86,6 +86,8 @@ const ACTIONS: Partial<
   "task-failed": { appId: "everyos.tasks" },
   "updates-installed": { appId: "everyos.updates", appState: { tab: "history" } },
   "updates-failed": { appId: "everyos.updates", appState: { tab: "history" } },
+  "software-removed": { appId: "everyos.updates", appState: { tab: "history" } },
+  "software-remove-failed": { appId: "everyos.updates", appState: { tab: "history" } },
 };
 
 /** Where a notification leads, if the user may open that app. */

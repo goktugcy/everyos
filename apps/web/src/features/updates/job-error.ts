@@ -7,6 +7,9 @@ export function updateJobError(t: TFunction, error: string): string {
   const linux = linuxErrorMessage(t, error);
   if (linux) return linux;
   if (error === "busy") return t("updates.errors.busy");
+  if (error === "package-failed") return t("updates.errors.packageFailed");
+  if (error === "SOFTWARE_PLAN_CHANGED") return t("updates.errors.planChanged");
+  if (error === "SOFTWARE_REMOVAL_BLOCKED") return t("updates.errors.removalBlocked");
   if (error === "DEVELOPMENT_MODE") return t("updates.errors.development");
   if (error === "AGENT_UNAVAILABLE") return t("errors.AGENT_UNAVAILABLE");
   if (error === "AGENT_TIMEOUT") return t("errors.AGENT_TIMEOUT");

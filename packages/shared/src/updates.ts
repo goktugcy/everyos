@@ -3,6 +3,7 @@
  * the operating system on its own: every refresh and upgrade is started by an
  * administrator.
  */
+import type { SoftwareManager } from "./software.ts";
 
 export interface PackageInfo {
   name: string;
@@ -21,20 +22,27 @@ export interface PackageInfo {
   origins: string[];
 }
 
-export const UPDATE_JOB_ACTIONS = ["refresh", "upgrade"] as const;
+export const UPDATE_JOB_ACTIONS = ["refresh", "upgrade", "remove", "autoremove"] as const;
 
 export type UpdateJobAction = (typeof UPDATE_JOB_ACTIONS)[number];
 
 export interface UpdateJobView {
   id: string;
   action: UpdateJobAction;
-  /** Upgrade: the selected packages; null upgrades everything that is upgradable. */
+  /** Package manager of an upgrade or removal; null for list refreshes and older APT jobs. */
+  manager: SoftwareManager | null;
+  /**
+   * Upgrade: the selected packages, or null for everything upgradable.
+   * Remove: the confirmed packages (including dependents); autoremove: those removed.
+   */
   packages: string[] | null;
+  /** Removal also deleted configuration and data. */
+  purge: boolean;
   status: "running" | "succeeded" | "failed" | "interrupted";
   username: string | null;
   startedAt: number;
   finishedAt: number | null;
-  /** Packages upgraded, from apt's summary line. */
+  /** Packages upgraded or removed. */
   upgraded: number | null;
   error: string | null;
   /** The end of apt's output (bounded). */

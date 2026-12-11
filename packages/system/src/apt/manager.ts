@@ -48,7 +48,7 @@ export interface AptManager {
 export const PACKAGE_NAME = /^[a-z0-9][a-z0-9+.-]{0,127}$/;
 
 /** Unattended, non-interactive apt that keeps existing configuration files. */
-const APT_ENV = {
+export const APT_ENV = {
   ...SAFE_ENV,
   DEBIAN_FRONTEND: "noninteractive",
   // needrestart (Ubuntu) would otherwise ask which services to restart.
@@ -65,8 +65,23 @@ const UPGRADE_OPTIONS = [
   "-o",
   "Dpkg::Use-Pty=0",
 ];
-const LOCKED =
+export const APT_LOCKED =
   /Could not get lock|Unable to acquire the dpkg frontend lock|is another process using it/;
+const LOCKED = APT_LOCKED;
+
+/** `dpkg --audit` must be clean before and after any package mutation. */
+export async function auditPackageDatabase(signal: AbortSignal): Promise<void> {
+  const dpkg = await findExecutable("dpkg");
+  if (!dpkg) throw new UnavailableError("tool-missing", "dpkg is not installed");
+  const audit = await runCapture(dpkg, ["--audit"], {
+    timeoutMs: 20_000,
+    signal,
+    env: APT_ENV,
+    maxOutputBytes: 32 * 1024,
+  });
+  if (audit.exitCode !== 0 || audit.output.trim())
+    throw new CommandError("failed", "PACKAGE_STATE_UNSAFE");
+}
 
 function summaryOf(text: string): string | null {
   const first = /^(.+?)(?:\n|$)/.exec(text.trim())?.[1];
@@ -87,16 +102,7 @@ export function createAptManager(): AptManager {
     if (!path) throw new UnavailableError("tool-missing", `${name} is not installed`);
     return path;
   };
-  const checkDatabase = async (signal: AbortSignal) => {
-    const audit = await runCapture(await tool("dpkg"), ["--audit"], {
-      timeoutMs: 20_000,
-      signal,
-      env: APT_ENV,
-      maxOutputBytes: 32 * 1024,
-    });
-    if (audit.exitCode !== 0 || audit.output.trim())
-      throw new CommandError("failed", "PACKAGE_STATE_UNSAFE");
-  };
+  const checkDatabase = auditPackageDatabase;
   async function installDependency(
     manager: AptManager,
     name:

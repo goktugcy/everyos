@@ -129,3 +129,51 @@ test("pending updates are listed, inspected and upgraded only after confirmation
   await expect(app).toContainText("1 paket güncellendi");
   await expect(app).toContainText("curl");
 });
+
+test("installed programs show their last use and are removed only after a previewed plan", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: "Uygulama veya komut ara…" }).fill("güncelleme");
+  await page.getByRole("option", { name: "Güncellemeler" }).click();
+  const app = page.locator('[data-app-id="everyos.updates"]');
+  await app.getByRole("tab", { name: "Kurulu programlar", exact: true }).click();
+  const list = app.getByTestId("installed-software");
+  // The e2e agent answers from the software simulator and says so.
+  await expect(list.getByTestId("simulated-badge")).toBeVisible();
+  await expect(list).toContainText("gün hassasiyetinde");
+  const rows = list.getByTestId("software-row");
+  await expect(rows.filter({ hasText: "openssh-server" })).toContainText("Şu an çalışıyor");
+  await expect(rows.filter({ hasText: "cowsay" })).toContainText("Kurulumdan beri kullanılmadı");
+  // The running kernel stays locked.
+  await expect(
+    rows
+      .filter({ hasText: "linux-image-6.8.0-1015-raspi" })
+      .getByRole("button", { name: "linux-image-6.8.0-1015-raspi programını kaldır" }),
+  ).toBeDisabled();
+
+  await list.getByRole("searchbox", { name: "Program ara" }).fill("cow");
+  await expect(rows).toHaveCount(1);
+  await rows.getByRole("button", { name: "cowsay programını kaldır", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("cowsay kaldırılsın mı?");
+  await expect(dialog.getByTestId("software-plan")).toContainText("Kaldırılacak paket: 1");
+  await expect(dialog).toContainText("Yapılandırma dosyaları /etc altında kalır");
+  const request = page.waitForRequest((value) =>
+    value.url().endsWith("/api/updates/software/remove"),
+  );
+  await dialog.getByTestId("software-remove-confirm").click();
+  expect((await request).postDataJSON()).toMatchObject({
+    request: { kind: "remove", manager: "apt", ids: ["cowsay"], purge: false },
+    digest: expect.stringMatching(/^[a-f0-9]{64}$/),
+    confirm: true,
+  });
+  await expect(app.getByTestId("update-job")).toContainText("Kaldırılan paket: 1");
+  await expect(app.getByTestId("update-job")).toContainText("Removing cowsay");
+  await expect(list).toContainText("Bu filtreyle eşleşen program yok.");
+
+  await app.getByRole("tab", { name: "Geçmiş" }).click();
+  await expect(app).toContainText("Kaldırılan paket: 1");
+  await expect(app).toContainText("cowsay");
+});

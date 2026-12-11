@@ -7,13 +7,18 @@ import { silentLogger } from "@everyos/logger";
 import {
   createAptSimulator,
   createDiskSimulator,
+  createSoftwareSimulator,
   DiskError,
   createDockerSimulator,
   DockerError,
+  SoftwareError,
   type DockerApi,
+  type SoftwareApplyParams,
 } from "@everyos/system";
 import {
   CSRF_HEADER,
+  type SoftwarePlanRequest,
+  type SoftwareScope,
   type LogEntry,
   type MetricsSample,
   type ServiceDetail,
@@ -175,6 +180,24 @@ export function sampleLogEntry(n: number): LogEntry {
 
 type FakeHandler = (params: unknown) => unknown;
 
+/** Like the agent: refusals of the software manager keep their reason codes. */
+function softwareFailure(error: unknown): never {
+  if (!(error instanceof SoftwareError)) throw error;
+  const code =
+    error.kind === "conflict"
+      ? "conflict"
+      : error.kind === "blocked"
+        ? "policy_denied"
+        : error.kind === "invalid"
+          ? "invalid_params"
+          : "failed";
+  throw new AgentClientError(
+    code === "policy_denied" ? "AGENT_OPERATION_DENIED" : "AGENT_OPERATION_FAILED",
+    error.message,
+    code,
+  );
+}
+
 /** Maps simulator errors to what the real agent client would report. */
 function toAgentError(error: unknown): Error {
   if (error instanceof DiskError)
@@ -217,6 +240,7 @@ export class FakeAgent implements AgentGateway {
   now: () => number = Date.now;
   /** Package updates, answered by the development simulator. */
   readonly apt = createAptSimulator(() => this.now());
+  readonly software = createSoftwareSimulator(() => this.now());
   /** Disks, answered by the development simulator under a throwaway mount root. */
   readonly disks = createDiskSimulator({
     mountRoot: temporaryDir("everyos-disks-"),
@@ -359,6 +383,12 @@ export class FakeAgent implements AgentGateway {
         return this.apt
           .refresh(new AbortController().signal)
           .then((result) => ({ source: this.apt.source, ...result }));
+      case "software.inventory":
+        return this.software.inventory((params as { scope: SoftwareScope }).scope);
+      case "software.plan":
+        return this.software.plan(params as SoftwarePlanRequest).catch(softwareFailure);
+      case "software.check":
+        return this.software.check(new AbortController().signal);
       case "services.timers":
         return {
           source: "host",
@@ -483,6 +513,14 @@ export class FakeAgent implements AgentGateway {
     }
     if (op === "apt.upgrade") {
       yield* this.apt.upgrade((params as { packages: string[] | null }).packages, signal);
+      return;
+    }
+    if (op === "software.apply") {
+      try {
+        yield* this.software.apply(params as SoftwareApplyParams, signal);
+      } catch (error) {
+        softwareFailure(error);
+      }
       return;
     }
     for (const entry of this.logEntries) yield entry;

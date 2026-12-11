@@ -117,6 +117,29 @@ describe("account workers", () => {
     expect(unlocked.identities.requirePrivilege).toHaveBeenCalledTimes(2);
   });
 
+  it("lists and previews software removals in the root agent but changes packages only with sudo", async () => {
+    const locked = wrapped(false);
+    expect(await locked.call("software.inventory", { scope: "apps" })).toEqual({ ok: true });
+    expect(
+      await locked.call("software.plan", { kind: "autoremove", manager: "apt", purge: false }),
+    ).toEqual({ ok: true });
+    expect(locked.identities.resolve).not.toHaveBeenCalled();
+    locked.identities.resolve.mockImplementation(() => ({}) as never);
+    await expect(Promise.resolve(locked.call("software.check", {}))).rejects.toThrow(
+      "LINUX_SUDO_REQUIRED",
+    );
+    // A stream checks the grant when it is first read.
+    const stream = locked.call("software.apply", {}) as AsyncGenerator<unknown>;
+    await expect(stream.next()).rejects.toThrow("LINUX_SUDO_REQUIRED");
+    expect(locked.reached).toEqual(["software.inventory", "software.plan"]);
+
+    const unlocked = wrapped(true);
+    unlocked.identities.resolve.mockImplementation(() => ({}) as never);
+    await unlocked.call("software.check", {});
+    expect(unlocked.reached).toEqual(["software.check"]);
+    expect(unlocked.identities.requirePrivilege).toHaveBeenCalledOnce();
+  });
+
   it("refuses power and mounts without a linked Linux account", async () => {
     const { reached, call } = wrapped(true);
     await expect(

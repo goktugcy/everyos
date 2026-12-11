@@ -24,6 +24,7 @@ export * from "./system.ts";
 export * from "./self-update.ts";
 export * from "./terminal.ts";
 export * from "./updates.ts";
+export * from "./software.ts";
 export * from "./cron.ts";
 export * from "./tasks.ts";
 export * from "./backups.ts";
@@ -105,7 +106,7 @@ export type {
 } from "./schemas/api.ts";
 
 /** Single coordinated product version (see docs/decisions.md). */
-export const EVERYOS_VERSION = "0.1.61";
+export const EVERYOS_VERSION = "0.1.62-beta.1";
 
 /** HTTP header carrying the per-session CSRF token on state-changing requests. */
 export const CSRF_HEADER = "x-everyos-csrf";

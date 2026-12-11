@@ -290,6 +290,32 @@ describe("unit protection and policy", () => {
     });
     expect(simulated("power.control", { action: "shutdown" }, admin).allowed).toBe(true);
   });
+
+  it("removes and upgrades software in development only through the simulator", () => {
+    const options = {
+      mode: "development",
+      isProtected,
+      servicesSource: "host",
+      dockerSource: "host",
+    } as const;
+    const onHost = createPolicy({ ...options, softwareSource: "host" });
+    const simulated = createPolicy({ ...options, softwareSource: "simulated" });
+    for (const op of ["software.apply", "software.check"] as const) {
+      expect(onHost(op, {}, admin)).toMatchObject({
+        allowed: false,
+        reason: expect.stringContaining("DEVELOPMENT_MODE") as string,
+      });
+      expect(simulated(op, {}, admin).allowed).toBe(true);
+    }
+    expect(onHost("software.inventory", { scope: "apps" }, admin).allowed).toBe(true);
+    expect(
+      createPolicy({ ...options, mode: "production", softwareSource: "host" })(
+        "software.apply",
+        {},
+        admin,
+      ).allowed,
+    ).toBe(true);
+  });
 });
 
 describe("host operation handlers", () => {
