@@ -231,8 +231,10 @@ The **Installed software** tab lists what is installed through APT, Snap and Fla
 program was last used, and provides administrator actions for removal and upgrade. It answers through the
 agent (`software.*` operations); there is no generic command operation.
 
-Right-click a program or use its **Program details** button to see its package identity, version,
-size and usage. An administrator can select visible removable programs with the checkboxes and
+Click a program row or use its **Program details** button to see its package identity, version,
+size and usage. Right-click the row for **Info**, **Update** when a newer version is available,
+and **Remove**. Update and removal respect package permissions and require confirmation. An
+administrator can select visible removable programs with the checkboxes and
 review a separate removal plan for each package manager. Each plan supports up to 20 selected
 programs and requires explicit confirmation. Changing the filter clears the selection.
 

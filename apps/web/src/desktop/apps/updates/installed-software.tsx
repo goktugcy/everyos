@@ -10,7 +10,7 @@ import {
 } from "@everyos/shared";
 import type { TFunction } from "i18next";
 import { AlertTriangle, ArrowUpCircle, Info, Lock, Search, Sparkles, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert } from "../../../components/ui/alert.tsx";
 import { Button } from "../../../components/ui/button.tsx";
@@ -21,6 +21,8 @@ import { api, ApiRequestError } from "../../../lib/api.ts";
 import { cn } from "../../../lib/cn.ts";
 import { errorMessage } from "../../../lib/errors.ts";
 import { formatBytes, formatDateTime, formatRelative } from "../../../lib/format.ts";
+import type { MenuEntry } from "../../menus/menu-model.ts";
+import { ContextMenuArea } from "../../menus/menus.tsx";
 import { LoadingBlock, ResourceError, SimulatedBadge } from "../system/parts.tsx";
 import { softwareName, SoftwareDetails, SoftwareUsage } from "./software-details.tsx";
 
@@ -245,6 +247,7 @@ export function InstalledSoftware({
   launch: (path: string, body: object) => Promise<void>;
 }) {
   const { t, i18n } = useTranslation();
+  const detailsId = useId();
   const [scope, setScope] = useState<SoftwareScope>("apps");
   const [manager, setManager] = useState<ManagerFilter>("all");
   const [sort, setSort] = useState<SortOrder>("name");
@@ -499,172 +502,209 @@ export function InstalledSoftware({
             </thead>
             <tbody>
               {entries.map((entry) => {
+                const key = softwareKey(entry);
                 const name = softwareName(entry);
-                const checked = canManage && !entry.protection && selected.has(softwareKey(entry));
-                const aptUpgradable =
-                  entry.manager === "apt" && entry.candidate && !entry.id.includes(":");
+                const checked = canManage && !entry.protection && selected.has(key);
+                const canUpgrade =
+                  canManage &&
+                  Boolean(entry.candidate) &&
+                  (entry.manager !== "apt" || !entry.id.includes(":"));
+                const removeDisabled = busy || Boolean(entry.protection);
+                const triggerId = `${detailsId}-${encodeURIComponent(key)}`;
+                const openDetails = () => showDetails(entry, document.getElementById(triggerId));
+                const reviewRemoval = () =>
+                  setRemoving({
+                    kind: "remove",
+                    manager: entry.manager,
+                    ids: [entry.id],
+                    purge: false,
+                  });
+                const reviewUpgrade = () =>
+                  void start(
+                    entry.manager === "apt" ? "upgrade" : "software/upgrade",
+                    entry.manager === "apt"
+                      ? { packages: [entry.id], confirm: true }
+                      : { manager: entry.manager, ids: [entry.id], confirm: true },
+                    {
+                      title: t("updates.software.confirmUpgrade.title", { name }),
+                      body: t("updates.software.confirmUpgrade.body"),
+                      label: t("updates.software.upgrade"),
+                    },
+                  );
                 return (
-                  <tr
-                    key={softwareKey(entry)}
-                    className={cn(
-                      "border-t border-line align-top hover:bg-hover/5",
-                      checked && "bg-accent/10",
-                    )}
-                    data-testid="software-row"
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      showDetails(
-                        entry,
-                        event.currentTarget.querySelector<HTMLElement>(
-                          "[data-software-details-trigger]",
-                        ),
-                      );
+                  <ContextMenuArea
+                    key={key}
+                    entries={() => {
+                      const actions: MenuEntry[] = [
+                        {
+                          kind: "item",
+                          id: "info",
+                          label: t("applications.menu.info"),
+                          icon: <Info />,
+                          onSelect: openDetails,
+                        },
+                      ];
+                      if (canUpgrade)
+                        actions.push({
+                          kind: "item",
+                          id: "upgrade",
+                          label: t("updates.software.upgrade"),
+                          icon: <ArrowUpCircle />,
+                          disabled: busy,
+                          onSelect: reviewUpgrade,
+                        });
+                      if (canManage)
+                        actions.push({
+                          kind: "item",
+                          id: "remove",
+                          label: t("updates.software.remove"),
+                          icon: <Trash2 />,
+                          disabled: removeDisabled,
+                          danger: true,
+                          onSelect: reviewRemoval,
+                        });
+                      return actions;
                     }}
                   >
-                    {canManage ? (
-                      <td className="px-2 py-1.5 text-center">
-                        <input
-                          type="checkbox"
-                          aria-label={t("updates.software.selection.item", { name })}
-                          checked={checked}
-                          disabled={Boolean(entry.protection)}
-                          onChange={(event) => toggle(entry, event.currentTarget.checked)}
-                          className={selectionCheckboxClass}
+                    <tr
+                      className={cn(
+                        "cursor-pointer border-t border-line align-top hover:bg-hover/5",
+                        checked && "bg-accent/10",
+                      )}
+                      data-testid="software-row"
+                      onClick={(event) => {
+                        if (
+                          event.target instanceof Element &&
+                          !event.target.closest("button, input")
+                        )
+                          openDetails();
+                      }}
+                    >
+                      {canManage ? (
+                        <td className="px-2 py-1.5 text-center">
+                          <input
+                            type="checkbox"
+                            aria-label={t("updates.software.selection.item", { name })}
+                            checked={checked}
+                            disabled={Boolean(entry.protection)}
+                            onChange={(event) => toggle(entry, event.currentTarget.checked)}
+                            className={selectionCheckboxClass}
+                          />
+                        </td>
+                      ) : null}
+                      <td className="max-w-72 px-3 py-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5 font-medium">
+                          <span className="break-all">{name}</span>
+                          {entry.protection ? (
+                            <span
+                              className="inline-flex items-center gap-0.5 text-xs text-fg-subtle"
+                              title={t(`updates.software.protection.${entry.protection}`)}
+                            >
+                              <Lock className="size-3" aria-hidden />
+                              <span>{t("updates.software.protected")}</span>
+                            </span>
+                          ) : null}
+                          {entry.dependency && !entry.protection ? (
+                            <span className="text-xs text-fg-subtle">
+                              {t("updates.software.dependency")}
+                            </span>
+                          ) : null}
+                          {entry.held ? (
+                            <span className="text-xs text-fg-subtle">
+                              {t("updates.software.held")}
+                            </span>
+                          ) : null}
+                          {entry.candidate ? (
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-0.5 text-xs font-semibold",
+                                entry.security ? "text-warning" : "text-accent",
+                              )}
+                            >
+                              {entry.security ? (
+                                <AlertTriangle className="size-3" aria-hidden />
+                              ) : null}
+                              {t("updates.software.update", { version: entry.candidate })}
+                            </span>
+                          ) : null}
+                        </div>
+                        {entry.summary ? (
+                          <p className="truncate text-xs text-fg-muted">{entry.summary}</p>
+                        ) : null}
+                        {entry.services ? (
+                          <p className="text-xs text-fg-subtle">
+                            {t("updates.software.services", { count: entry.services })}
+                          </p>
+                        ) : null}
+                      </td>
+                      <td className="px-2 py-1.5 text-xs text-fg-muted">
+                        {t(`updates.software.manager.${entry.manager}`)}
+                      </td>
+                      <td className="max-w-40 truncate px-2 py-1.5 font-mono text-xs">
+                        {entry.version || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs">
+                        {entry.size !== undefined ? formatBytes(entry.size, i18n.language) : "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-1.5 text-xs">
+                        <SoftwareUsage
+                          entry={entry}
+                          observedSince={data?.usage.observedSince ?? null}
                         />
                       </td>
-                    ) : null}
-                    <td className="max-w-72 px-3 py-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5 font-medium">
-                        <span className="break-all">{name}</span>
-                        {entry.protection ? (
-                          <span
-                            className="inline-flex items-center gap-0.5 text-xs text-fg-subtle"
-                            title={t(`updates.software.protection.${entry.protection}`)}
-                          >
-                            <Lock className="size-3" aria-hidden />
-                            <span>{t("updates.software.protected")}</span>
-                          </span>
-                        ) : null}
-                        {entry.dependency && !entry.protection ? (
-                          <span className="text-xs text-fg-subtle">
-                            {t("updates.software.dependency")}
-                          </span>
-                        ) : null}
-                        {entry.held ? (
-                          <span className="text-xs text-fg-subtle">
-                            {t("updates.software.held")}
-                          </span>
-                        ) : null}
-                        {entry.candidate ? (
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-0.5 text-xs font-semibold",
-                              entry.security ? "text-warning" : "text-accent",
-                            )}
-                          >
-                            {entry.security ? (
-                              <AlertTriangle className="size-3" aria-hidden />
-                            ) : null}
-                            {t("updates.software.update", { version: entry.candidate })}
-                          </span>
-                        ) : null}
-                      </div>
-                      {entry.summary ? (
-                        <p className="truncate text-xs text-fg-muted">{entry.summary}</p>
-                      ) : null}
-                      {entry.services ? (
-                        <p className="text-xs text-fg-subtle">
-                          {t("updates.software.services", { count: entry.services })}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td className="px-2 py-1.5 text-xs text-fg-muted">
-                      {t(`updates.software.manager.${entry.manager}`)}
-                    </td>
-                    <td className="max-w-40 truncate px-2 py-1.5 font-mono text-xs">
-                      {entry.version || "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs">
-                      {entry.size !== undefined ? formatBytes(entry.size, i18n.language) : "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-1.5 text-xs">
-                      <SoftwareUsage
-                        entry={entry}
-                        observedSince={data?.usage.observedSince ?? null}
-                      />
-                    </td>
-                    <td
-                      className="whitespace-nowrap px-2 py-1.5 text-xs text-fg-muted"
-                      title={
-                        entry.changedAt ? formatDateTime(entry.changedAt, i18n.language) : undefined
-                      }
-                    >
-                      {entry.changedAt ? formatRelative(entry.changedAt, i18n.language) : "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-1 text-right">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={t("updates.software.detail.label", { name })}
-                        title={t("updates.software.detail.title")}
-                        onClick={(event) => showDetails(entry, event.currentTarget)}
-                        data-software-details-trigger
+                      <td
+                        className="whitespace-nowrap px-2 py-1.5 text-xs text-fg-muted"
+                        title={
+                          entry.changedAt
+                            ? formatDateTime(entry.changedAt, i18n.language)
+                            : undefined
+                        }
                       >
-                        <Info className="size-4" aria-hidden />
-                      </Button>
-                      {canManage &&
-                      entry.candidate &&
-                      (entry.manager !== "apt" || aptUpgradable) ? (
+                        {entry.changedAt ? formatRelative(entry.changedAt, i18n.language) : "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-1 text-right">
                         <Button
+                          id={triggerId}
                           size="sm"
                           variant="ghost"
-                          disabled={busy}
-                          aria-label={t("updates.software.upgradeLabel", { name })}
-                          title={t("updates.software.upgrade")}
-                          onClick={() =>
-                            void start(
-                              entry.manager === "apt" ? "upgrade" : "software/upgrade",
-                              entry.manager === "apt"
-                                ? { packages: [entry.id], confirm: true }
-                                : { manager: entry.manager, ids: [entry.id], confirm: true },
-                              {
-                                title: t("updates.software.confirmUpgrade.title", { name }),
-                                body: t("updates.software.confirmUpgrade.body"),
-                                label: t("updates.software.upgrade"),
-                              },
-                            )
-                          }
+                          aria-label={t("updates.software.detail.label", { name })}
+                          title={t("updates.software.detail.title")}
+                          onClick={openDetails}
                         >
-                          <ArrowUpCircle className="size-4" aria-hidden />
+                          <Info className="size-4" aria-hidden />
                         </Button>
-                      ) : null}
-                      {canManage ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy || Boolean(entry.protection)}
-                          aria-label={t("updates.software.removeLabel", { name })}
-                          title={
-                            entry.protection
-                              ? t(`updates.software.protection.${entry.protection}`)
-                              : t("updates.software.remove")
-                          }
-                          onClick={() =>
-                            setRemoving({
-                              kind: "remove",
-                              manager: entry.manager,
-                              ids: [entry.id],
-                              purge: false,
-                            })
-                          }
-                          data-testid="software-remove"
-                        >
-                          <Trash2 className="size-4" aria-hidden />
-                        </Button>
-                      ) : null}
-                    </td>
-                  </tr>
+                        {canUpgrade ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            aria-label={t("updates.software.upgradeLabel", { name })}
+                            title={t("updates.software.upgrade")}
+                            onClick={reviewUpgrade}
+                          >
+                            <ArrowUpCircle className="size-4" aria-hidden />
+                          </Button>
+                        ) : null}
+                        {canManage ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={removeDisabled}
+                            aria-label={t("updates.software.removeLabel", { name })}
+                            title={
+                              entry.protection
+                                ? t(`updates.software.protection.${entry.protection}`)
+                                : t("updates.software.remove")
+                            }
+                            onClick={reviewRemoval}
+                            data-testid="software-remove"
+                          >
+                            <Trash2 className="size-4" aria-hidden />
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  </ContextMenuArea>
                 );
               })}
             </tbody>

@@ -1,3 +1,9 @@
+EveryOS 0.1.62-beta.3 adds context menus to Installed software.
+
+- Click a program to open its details and AI summary.
+- Right-click a program for Info, Remove, and Update when available. Update and removal use
+  the existing confirmation flows.
+
 EveryOS 0.1.62-beta.2 adds bulk selection and program details to Installed software.
 
 - Select individual programs or all visible removable programs. Preview and confirm a separate
