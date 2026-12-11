@@ -60,7 +60,16 @@ jobs:
       - name: Download the immutable published upgrade baseline
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v0.1.36 --repo goktugcy/everyos --dir dist/sdk-linux-prior
+          PACKAGE_ARCH: ${{ matrix.arch }}
+        run: |
+          baseline=0.1.36
+          if [[ $(jq -r .version package.json) == *-beta.* ]]; then
+            baseline=$(jq -er .betaMinVersion packaging/release-policy.json)
+          fi
+          gh release download "v$baseline" --repo goktugcy/everyos --dir dist/sdk-linux-prior \
+            --pattern "everyos_${baseline}_${PACKAGE_ARCH}.deb" --pattern release.json \
+            --pattern everyos-release-public.pem --pattern install.py \
+            --pattern install.sh --pattern install.sh.sig
       - name: Prepare ephemeral signed candidate and app fixtures
         run: |
           node tests/sdk-linux/candidate.ts

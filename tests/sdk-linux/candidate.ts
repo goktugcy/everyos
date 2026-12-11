@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { SignedReleaseSchema, verifyRelease } from "../../packages/release/src/manifest.ts";
-import { EVERYOS_VERSION } from "../../packages/shared/src/index.ts";
+import { EVERYOS_VERSION, releaseChannel } from "../../packages/shared/src/index.ts";
 
 const root = resolve(import.meta.dirname, "../..");
 const prior = join(root, "dist/sdk-linux-prior");
@@ -18,7 +18,12 @@ const baseline = verifyRelease(
   JSON.stringify(envelope),
   await readFile(join(prior, "everyos-release-public.pem"), "utf8"),
 );
-if (baseline.version !== "0.1.36") throw new Error("Unexpected baseline release");
+const beta = releaseChannel(EVERYOS_VERSION) === "beta";
+const policy = JSON.parse(await readFile(join(root, "packaging/release-policy.json"), "utf8")) as {
+  betaMinVersion: string;
+};
+const baselineVersion = beta ? policy.betaMinVersion : "0.1.36";
+if (baseline.version !== baselineVersion) throw new Error("Unexpected baseline release");
 const key = generateKeyPairSync("ed25519").privateKey;
 const keyFile = join(directory, "test.key");
 await writeFile(keyFile, key.export({ type: "pkcs8", format: "pem" }), { mode: 0o600, flag: "wx" });
@@ -33,10 +38,11 @@ await promisify(execFile)(
   process.execPath,
   [
     "scripts/sign-release.ts",
+    ...(beta ? ["--beta"] : []),
     "--version",
     EVERYOS_VERSION,
     "--min-version",
-    "0.1.0",
+    beta ? baselineVersion : "0.1.0",
     "--key-file",
     keyFile,
   ],

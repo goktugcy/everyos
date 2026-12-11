@@ -1,3 +1,14 @@
+EveryOS 0.1.62-beta.1 adds Installed software to the Updates app.
+
+- View APT packages and system-installed Snap and Flatpak apps in one place. Switch to the
+  full package view to include dependencies. Where the host provides evidence, the list
+  shows last use and its source.
+- Review what a removal would affect before confirming. The agent checks the plan again
+  before acting and protects essential, system and EveryOS packages.
+- Run supported Snap and Flatpak upgrades through the existing update jobs and history.
+- Install this pre-release from an opted-in EveryOS 0.1.61 or later installation.
+  Automatic error reporting and written feedback remain disabled in production.
+
 EveryOS 0.1.61 adds an optional beta channel for signed EveryOS updates.
 
 - An administrator can enable the beta channel in Updates with linked Linux sudo authorization.

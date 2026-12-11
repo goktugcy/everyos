@@ -75,7 +75,7 @@ export const SoftwareInventorySchema = z.strictObject({
 
 export const SoftwareInventoryParamsSchema = z.strictObject({ scope: SoftwareScopeSchema });
 /** `GET /api/updates/software`: applications unless the full package list is asked for. */
-export const SoftwareInventoryQuerySchema = z.object({
+export const SoftwareInventoryQuerySchema = z.strictObject({
   scope: SoftwareScopeSchema.default("apps"),
 });
 

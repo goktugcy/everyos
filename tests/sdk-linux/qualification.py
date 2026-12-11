@@ -131,7 +131,11 @@ def main():
     environment = require_disposable_host()
     architecture = command('dpkg', '--print-architecture').stdout.strip()
     assert architecture in ('arm64', 'amd64')
-    assert command('everyos', 'version').stdout.strip() == '0.1.36'
+    baseline_metadata = (args.candidate/'signed-prior.json').read_bytes()
+    baseline_payload = json.loads(base64.b64decode(json.loads(baseline_metadata)['payload'], validate=True))
+    baseline = baseline_payload['version']
+    assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', baseline)
+    assert command('everyos', 'version').stdout.strip() == baseline
     credential_file = ROOT/'credentials.json'
     if args.resume:
         credentials = json.loads(credential_file.read_text())
@@ -163,7 +167,7 @@ def main():
     config.write_text(config.read_text() + '\n# Disposable owner configuration preservation check.\n')
     original = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in
                 (sentinel, config, DATA/'secret.key', Path('/etc/everyos/agent.key'))}
-    record('published-0.1.36-install-and-account-home', {'architecture': command('dpkg', '--print-architecture').stdout.strip()})
+    record(f'published-{baseline}-install-and-account-home', {'architecture': architecture})
 
     # The published baseline was verified with its real key by install-prior.py. The unreleased
     # candidate uses an explicitly ephemeral trust root; production private keys are never used.
@@ -172,22 +176,37 @@ def main():
     candidate_payload = json.loads(base64.b64decode(candidate_envelope['payload'], validate=True))
     candidate_version = candidate_payload['version']
     assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?', candidate_version)
+    beta = candidate_payload.get('channel') == 'beta'
     version = source/f'download/v{candidate_version}'
     version.mkdir(parents=True, exist_ok=True)
     for name in ('release.json', f'everyos_{candidate_version}_{architecture}.deb'):
         (version/name).write_bytes((args.candidate/name).read_bytes())
-    (source/'latest/download/release.json').write_bytes((version/'release.json').read_bytes())
+    (source/'latest/download/release.json').write_bytes(baseline_metadata if beta else (version/'release.json').read_bytes())
+    if beta:
+        beta_feed = source/'download/channel-beta'
+        beta_feed.mkdir(parents=True, exist_ok=True)
+        (beta_feed/'release.json').write_bytes((version/'release.json').read_bytes())
     # Keep the actual old package bytes available for rollback under the same test trust root.
-    baseline_metadata = (args.candidate/'signed-prior.json').read_bytes()
-    (source/'download/v0.1.36/release.json').write_bytes(baseline_metadata)
-    Path('/var/lib/everyos-updates/packages/0.1.36/release.json').write_bytes(baseline_metadata)
+    (source/f'download/v{baseline}/release.json').write_bytes(baseline_metadata)
+    Path(f'/var/lib/everyos-updates/packages/{baseline}/release.json').write_bytes(baseline_metadata)
     release_config = Path('/etc/everyos/release.json')
     release_config.write_text(json.dumps({'source': source.as_uri(), 'publicKey': (args.candidate/'everyos-release-public.pem').read_text(), 'redirectHosts': []}))
     release_config.chmod(0o600)
     command('systemctl', 'restart', 'everyos-api', 'everyos-update')
     wait(lambda: request('/health')['status'] == 'ok')
     available = request('/self-update/check', {})
-    assert available['available']['version'] == candidate_version
+    if beta:
+        assert available['betaEnabled'] is False and available['betaAvailable'] is None
+        assert available['available'] is None
+        request('/account/linux/unlock', {'linuxPassword': credentials['password']})
+        status = request('/self-update/beta', {'enabled': True})
+        assert status['betaEnabled'] is True
+        assert status['betaAvailable']['version'] == candidate_version
+        assert status['available'] is None
+        assert request('/bootstrap')['diagnosticsAvailable'] is False
+        record('signed-beta-visible-only-after-explicit-opt-in')
+    else:
+        assert available['available']['version'] == candidate_version
     prepared = request('/self-update/prepare', {})
     def backed_up():
         view = request('/backups/job')
@@ -195,7 +214,10 @@ def main():
         return backup_job if backup_job and backup_job['id'] == prepared['id'] and backup_job['status'] != 'running' else None
     prepared = wait(backed_up)
     assert prepared['status'] == 'succeeded'
-    job = request('/self-update/install', {'version': candidate_version, 'backupId': prepared['backupId'], 'password': credentials['password'], 'confirm': True})
+    install = {'version': candidate_version, 'backupId': prepared['backupId'], 'confirm': True}
+    if not beta:
+        install['password'] = credentials['password']
+    job = request('/self-update/install', install)
     assert job['id']
     def completed():
         current = json.loads(Path('/var/lib/everyos-updates/job.json').read_text())['job']
@@ -207,7 +229,7 @@ def main():
     for name, digest in original.items():
         assert hashlib.sha256(Path(name).read_bytes()).hexdigest() == digest
     assert request('/auth/login', credentials)['status'] == 'authenticated'
-    record(f'authenticated-0.1.36-to-{candidate_version}-update-preserves-account-home-config-and-keys', {'candidateTrust': 'ephemeral-test-key', 'jobState': finished['state']})
+    record(f'authenticated-{baseline}-to-{candidate_version}-update-preserves-account-home-config-and-keys', {'candidateTrust': 'ephemeral-test-key', 'jobState': finished['state']})
 
     fixtures = ROOT/'app-fixtures'
     fixtures.mkdir(exist_ok=True)
@@ -229,6 +251,12 @@ def main():
     csrf = session['csrfToken']
     assert request('/account/linux')['account']['name'] == 'sdk-qualification'
     request('/account/linux/unlock', {'linuxPassword': credentials['password']})
+    if beta:
+        software = request('/updates/software?scope=all')
+        assert software['source'] == 'host'
+        assert any(entry['manager'] == 'apt' and entry['id'].split(':')[0] == 'everyos'
+                   and entry.get('protection') for entry in software['entries'])
+        record('installed-software-reads-real-apt-inventory-and-protects-everyos')
     app_id = 'com.example.qualification'
     check_workspace_terminal(home)
     catalog = wait(lambda: request('/desktop-apps/catalog')['apps'], 10)
@@ -289,8 +317,8 @@ def main():
     for metrics in units.values():
         metrics['idleCpuPercent'] = round(100 * (counters(metrics['pid']) - metrics.pop('startCpuSeconds')) / (time.monotonic() - begin), 3)
         del metrics['pid']
-    inputs = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in {'priorPackage': source/f'download/v0.1.36/everyos_0.1.36_{architecture}.deb', 'candidatePackage': args.candidate/f'everyos_{candidate_version}_{architecture}.deb'}.items()}
-    report = {'format': 'everyos-sdk-linux-qualification/1', 'status': 'passed', 'fromVersion': '0.1.36', 'toVersion': candidate_version, 'inputs': inputs, 'platform': {'os': 'Ubuntu 24.04', 'architecture': architecture, 'environment': environment, 'physicalPi': False}, 'productionCommunityTested': False, 'startupToHealthyMs': startup, 'idleSampleSeconds': 5, 'services': units, 'scenarios': records}
+    inputs = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in {'priorPackage': source/f'download/v{baseline}/everyos_{baseline}_{architecture}.deb', 'candidatePackage': args.candidate/f'everyos_{candidate_version}_{architecture}.deb'}.items()}
+    report = {'format': 'everyos-sdk-linux-qualification/1', 'status': 'passed', 'fromVersion': baseline, 'toVersion': candidate_version, 'inputs': inputs, 'platform': {'os': 'Ubuntu 24.04', 'architecture': architecture, 'environment': environment, 'physicalPi': False}, 'productionCommunityTested': False, 'startupToHealthyMs': startup, 'idleSampleSeconds': 5, 'services': units, 'scenarios': records}
     (ROOT/'qualification.json').write_text(json.dumps(report, indent=2)+'\n')
     print('Linux qualification report saved', flush=True)
 
