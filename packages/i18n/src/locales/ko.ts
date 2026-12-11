@@ -3410,6 +3410,24 @@ export const ko: LocaleMessages = {
       development: "개발 모드에서는 호스트 패키지를 변경할 수 없습니다.",
     },
     software: {
+      selection: {
+        all: "표시된 제거 가능 프로그램 모두 선택",
+        item: "{{name}} 선택",
+        count: "{{count}}개 선택됨",
+        clear: "선택 해제",
+        review: "{{manager}} · 제거 검토 ({{count}}개)",
+        limit: "한 번에 {{manager}} 프로그램을 최대 {{max}}개 선택하세요.",
+        planTitle: "{{manager}} 프로그램 {{count}}개를 제거할까요?",
+      },
+      detail: {
+        title: "프로그램 세부 정보",
+        label: "{{name}} 세부 정보 열기",
+        id: "패키지 ID",
+        aiTitle: "AI 요약",
+        aiAction: "AI 요약 생성",
+        aiPrivacy:
+          "선택한 어시스턴트에 패키지 ID, 패키지 관리자, 데이터의 시뮬레이션 여부를 보냅니다.",
+      },
       search: "프로그램 검색",
       scope: { label: "표시", apps: "애플리케이션", all: "모든 패키지" },
       manager: { label: "소스", all: "전체", apt: "APT", snap: "Snap", flatpak: "Flatpak" },

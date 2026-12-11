@@ -228,8 +228,20 @@ or sudo authorization is distinguished from an APT error or agent connection fai
 ## Installed software
 
 The **Installed software** tab lists what is installed through APT, Snap and Flatpak, when each
-program was last used, and removes or upgrades one with a confirmed plan. It answers through the
+program was last used, and provides administrator actions for removal and upgrade. It answers through the
 agent (`software.*` operations); there is no generic command operation.
+
+Right-click a program or use its **Program details** button to see its package identity, version,
+size and usage. An administrator can select visible removable programs with the checkboxes and
+review a separate removal plan for each package manager. Each plan supports up to 20 selected
+programs and requires explicit confirmation. Changing the filter clears the selection.
+
+**Generate AI summary** asks a configured assistant to explain what the selected program is usually
+used for. `POST /api/ai-agents/:kind/software-explanation` takes
+`{ manager, id, scope, locale }`, verifies the package against host inventory and streams the
+answer. The request requires `system:read`, `apps:manage` and `terminal:access`. Only the package
+identity, manager and simulation flag are forwarded to the assistant. The summary is separate
+from chat history and does not run package actions.
 
 ### What it lists
 

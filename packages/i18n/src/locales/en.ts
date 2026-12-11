@@ -3332,6 +3332,24 @@ export const en: Messages = {
       development: "Host packages cannot be changed in development mode.",
     },
     software: {
+      selection: {
+        all: "Select all visible removable programs",
+        item: "Select {{name}}",
+        count: "{{count}} selected",
+        clear: "Clear selection",
+        review: "{{manager}} · Review removal ({{count}})",
+        limit: "Select at most {{max}} {{manager}} programs per plan.",
+        planTitle: "Remove {{count}} {{manager}} programs?",
+      },
+      detail: {
+        title: "Program details",
+        label: "Open details for {{name}}",
+        id: "Package ID",
+        aiTitle: "AI summary",
+        aiAction: "Generate AI summary",
+        aiPrivacy:
+          "The selected assistant receives the package ID, package manager, and whether the data is simulated.",
+      },
       search: "Search programs",
       scope: { label: "Show", apps: "Applications", all: "All packages" },
       manager: { label: "Source", all: "All", apt: "APT", snap: "Snap", flatpak: "Flatpak" },

@@ -2,20 +2,26 @@ import {
   DEFAULT_LOCALE,
   isLocale,
   type AiAgentKind,
-  type ProcessDetail,
-  type ProcessExplanationResult,
+  type AiExplanationResult,
 } from "@everyos/shared";
 import { useEffect, useRef, useState } from "react";
 import { postApiEvents } from "../../../lib/api.ts";
 import { useSessionStore } from "../../../stores/session-store.ts";
-import { useAiAgents } from "../ai-agents/agent-store.ts";
-import { streamError } from "../ai-agents/chat-errors.ts";
+import { useAiAgents } from "./agent-store.ts";
+import { streamError } from "./chat-errors.ts";
 
-/** A diagnostic snapshot has its own lifetime, never a general assistant conversation. */
-export function useProcessExplanation(kind: AiAgentKind, detail: ProcessDetail, language: string) {
+export type ExplanationEndpoint = "process-explanation" | "software-explanation";
+
+/** A diagnostic turn has its own lifetime, separate from assistant conversations. */
+export function useAssistantExplanation(
+  kind: AiAgentKind,
+  endpoint: ExplanationEndpoint,
+  input: object,
+  language: string,
+) {
   const [pending, setPending] = useState(false);
   const [partial, setPartial] = useState("");
-  const [result, setResult] = useState<ProcessExplanationResult | null>(null);
+  const [result, setResult] = useState<AiExplanationResult | null>(null);
   const [error, setError] = useState<unknown>(null);
   const locked = useSessionStore((state) => state.locked);
   const sessionId = useSessionStore((state) => state.session?.session.id);
@@ -61,10 +67,9 @@ export function useProcessExplanation(kind: AiAgentKind, detail: ProcessDetail, 
     setError(null);
     try {
       await postApiEvents(
-        `/ai-agents/${kind}/process-explanation`,
+        `/ai-agents/${kind}/${endpoint}`,
         {
-          pid: detail.pid,
-          ...(detail.startedAt === null ? {} : { startedAt: detail.startedAt }),
+          ...input,
           locale: isLocale(language) ? language : DEFAULT_LOCALE,
         },
         controller.signal,
@@ -77,7 +82,7 @@ export function useProcessExplanation(kind: AiAgentKind, detail: ProcessDetail, 
             session.session?.session.id !== sessionId
           )
             return;
-          const data = raw as Partial<ProcessExplanationResult> & {
+          const data = raw as Partial<AiExplanationResult> & {
             text?: unknown;
             code?: unknown;
             message?: unknown;
@@ -87,7 +92,7 @@ export function useProcessExplanation(kind: AiAgentKind, detail: ProcessDetail, 
             setPartial((value) => value + text);
           }
           if (event === "complete") {
-            setResult(data as ProcessExplanationResult);
+            setResult(data as AiExplanationResult);
             setPartial("");
           }
           if (event === "error") throw streamError(data);

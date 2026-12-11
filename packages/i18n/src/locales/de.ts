@@ -3475,6 +3475,24 @@ export const de: LocaleMessages = {
       development: "Host-Pakete können im Entwicklungsmodus nicht geändert werden.",
     },
     software: {
+      selection: {
+        all: "Alle sichtbaren entfernbaren Programme auswählen",
+        item: "{{name}} auswählen",
+        count: "{{count}} ausgewählt",
+        clear: "Auswahl aufheben",
+        review: "{{manager}} · Entfernung prüfen ({{count}})",
+        limit: "Wähle höchstens {{max}} {{manager}}-Programme pro Plan aus.",
+        planTitle: "{{count}} {{manager}}-Programme entfernen?",
+      },
+      detail: {
+        title: "Programmdetails",
+        label: "Details zu {{name}} öffnen",
+        id: "Paket-ID",
+        aiTitle: "KI-Zusammenfassung",
+        aiAction: "KI-Zusammenfassung erstellen",
+        aiPrivacy:
+          "Der ausgewählte Assistent erhält die Paket-ID, den Paketmanager und die Angabe, ob die Daten simuliert sind.",
+      },
       search: "Programme suchen",
       scope: { label: "Anzeigen", apps: "Anwendungen", all: "Alle Pakete" },
       manager: { label: "Quelle", all: "Alle", apt: "APT", snap: "Snap", flatpak: "Flatpak" },

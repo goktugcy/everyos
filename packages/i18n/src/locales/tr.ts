@@ -3366,6 +3366,24 @@ export const tr = {
       development: "Geliştirme modunda sunucunun paketleri değiştirilemez.",
     },
     software: {
+      selection: {
+        all: "Görünen kaldırılabilir programların tümünü seç",
+        item: "{{name}} programını seç",
+        count: "{{count}} program seçildi",
+        clear: "Seçimi temizle",
+        review: "{{manager}} · Kaldırmayı incele ({{count}})",
+        limit: "{{manager}} için bir planda en fazla {{max}} program seçin.",
+        planTitle: "{{count}} {{manager}} programı kaldırılsın mı?",
+      },
+      detail: {
+        title: "Program ayrıntıları",
+        label: "{{name}} programının ayrıntılarını aç",
+        id: "Paket kimliği",
+        aiTitle: "Yapay zekâ özeti",
+        aiAction: "Yapay zekâ özeti oluştur",
+        aiPrivacy:
+          "Seçtiğiniz asistana paket kimliği, paket yöneticisi ve verinin simülasyon olup olmadığı gönderilir.",
+      },
       search: "Program ara",
       scope: { label: "Göster", apps: "Uygulamalar", all: "Tüm paketler" },
       manager: { label: "Kaynak", all: "Tümü", apt: "APT", snap: "Snap", flatpak: "Flatpak" },

@@ -12,12 +12,13 @@ import {
   NativeAgentIdSchema,
   OllamaSetupRequestSchema,
   ProcessExplanationRequestSchema,
+  SoftwareExplanationRequestSchema,
 } from "@everyos/shared/schemas";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../../context.ts";
 import { agentActor, callAgent } from "../../http/agent.ts";
-import { ApiError } from "../../http/errors.ts";
+import { ApiError, notFound } from "../../http/errors.ts";
 import { openEventStream } from "../../http/event-stream.ts";
 import { parseJsonBody, parseParams, parseQuery } from "../../http/validation.ts";
 import { requireAuth, requirePermission } from "../../middleware/auth.ts";
@@ -273,6 +274,32 @@ export function aiAgentRoutes(services: Services): Hono<AppEnv> {
       kind,
       detail,
       input.locale,
+      actor(c),
+    );
+    return openEventStream(c, services, {
+      permissions: ["apps:manage", "terminal:access", "system:read"],
+      describeError: chatError,
+      async run({ signal, send }) {
+        const result = await run(signal, (text) => send("delta", { text }));
+        if (!signal.aborted) await send("complete", result);
+      },
+    });
+  });
+  app.post("/:kind/software-explanation", requirePermission("system:read"), async (c) => {
+    parseQuery(c, Empty);
+    const { kind } = parseParams(c, Kind);
+    const { manager, id, scope, locale } = await parseJsonBody(c, SoftwareExplanationRequestSchema);
+    const inventory = await callAgent(c, services, "software.inventory", { scope });
+    const entry = inventory.entries.find(
+      (program) => program.manager === manager && program.id === id,
+    );
+    if (!entry) throw notFound("Installed program");
+    const run = services.aiAgents.beginSoftwareExplanation(
+      requireAuth(c).user.id,
+      kind,
+      entry,
+      inventory.source,
+      locale,
       actor(c),
     );
     return openEventStream(c, services, {

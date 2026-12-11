@@ -1,13 +1,15 @@
-import type {
-  InstalledSoftware as SoftwareEntry,
-  SoftwareInventory,
-  SoftwareManager,
-  SoftwarePlan,
-  SoftwarePlanRequest,
-  SoftwareScope,
+import {
+  SOFTWARE_MANAGERS,
+  SOFTWARE_REMOVE_LIMIT,
+  type InstalledSoftware as SoftwareEntry,
+  type SoftwareInventory,
+  type SoftwareManager,
+  type SoftwarePlan,
+  type SoftwarePlanRequest,
+  type SoftwareScope,
 } from "@everyos/shared";
 import type { TFunction } from "i18next";
-import { AlertTriangle, ArrowUpCircle, Lock, Search, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowUpCircle, Info, Lock, Search, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert } from "../../../components/ui/alert.tsx";
@@ -20,18 +22,20 @@ import { cn } from "../../../lib/cn.ts";
 import { errorMessage } from "../../../lib/errors.ts";
 import { formatBytes, formatDateTime, formatRelative } from "../../../lib/format.ts";
 import { LoadingBlock, ResourceError, SimulatedBadge } from "../system/parts.tsx";
+import { softwareName, SoftwareDetails, SoftwareUsage } from "./software-details.tsx";
 
 type ManagerFilter = "all" | SoftwareManager;
 type SortOrder = "name" | "size" | "unused";
+const softwareKey = (entry: Pick<SoftwareEntry, "manager" | "id">) =>
+  `${entry.manager}:${entry.id}`;
+const selectionCheckboxClass =
+  "size-4 cursor-pointer align-middle accent-[rgb(var(--everyos-accent))] focus-visible:outline-accent disabled:cursor-default";
 
 export type StartJob = (
   path: string,
   body: object,
   confirm?: { title: string; body: string; label: string },
 ) => Promise<void>;
-
-const displayName = (entry: SoftwareEntry) =>
-  entry.name ?? (entry.manager === "flatpak" ? (entry.id.split("/")[1] ?? entry.id) : entry.id);
 
 /** Never-used first, then the longest unused; running programs last. */
 function unusedKey(entry: SoftwareEntry): number {
@@ -40,44 +44,13 @@ function unusedKey(entry: SoftwareEntry): number {
   return entry.accessTracked ? 0 : 1;
 }
 
-function UsageCell({
-  entry,
-  observedSince,
-}: {
-  entry: SoftwareEntry;
-  observedSince: number | null;
-}) {
-  const { t, i18n } = useTranslation();
-  if (entry.running)
-    return (
-      <span className="inline-flex items-center gap-1.5 text-success">
-        <span className="size-2 rounded-full bg-success" aria-hidden />
-        {t("updates.software.usage.running")}
-      </span>
-    );
-  if (entry.usedAt !== undefined)
-    return (
-      <span
-        title={`${formatDateTime(entry.usedAt, i18n.language)} · ${t(`updates.software.usage.by.${entry.usedBy ?? "process"}`)}`}
-      >
-        {formatRelative(entry.usedAt, i18n.language)}
-      </span>
-    );
-  if (entry.accessTracked)
-    return <span className="text-fg-muted">{t("updates.software.usage.never")}</span>;
-  if (observedSince !== null)
-    return (
-      <span className="text-fg-muted">
-        {t("updates.software.usage.notSeen", {
-          date: formatDateTime(observedSince, i18n.language),
-        })}
-      </span>
-    );
-  return <span className="text-fg-subtle">{t("updates.software.usage.unknown")}</span>;
-}
-
 function planTitle(t: TFunction, request: SoftwarePlanRequest) {
   if (request.kind === "autoremove") return t("updates.software.plan.autoremoveTitle");
+  if (request.ids.length > 1)
+    return t("updates.software.selection.planTitle", {
+      count: request.ids.length,
+      manager: t(`updates.software.manager.${request.manager}`),
+    });
   const id = request.ids[0] ?? "";
   const name = request.manager === "flatpak" ? (id.split("/")[1] ?? id) : id;
   return t("updates.software.plan.title", { name });
@@ -276,13 +249,19 @@ export function InstalledSoftware({
   const [manager, setManager] = useState<ManagerFilter>("all");
   const [sort, setSort] = useState<SortOrder>("name");
   const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [details, setDetails] = useState<{
+    entry: SoftwareEntry;
+    inventory: SoftwareInventory;
+    trigger: HTMLElement | null;
+  } | null>(null);
   const [removing, setRemoving] = useState<SoftwarePlanRequest | null>(null);
   const inventory = useApiResource<SoftwareInventory>(
     `/updates/software?scope=${scope}`,
     null,
     revision,
   );
-  const data = inventory.data;
+  const data = inventory.data?.scope === scope ? inventory.data : null;
   const unavailable =
     inventory.error instanceof ApiRequestError &&
     inventory.error.code === "HOST_CAPABILITY_UNAVAILABLE";
@@ -295,7 +274,7 @@ export function InstalledSoftware({
         (manager === "all" || entry.manager === manager) &&
         (!needle ||
           entry.id.toLowerCase().includes(needle) ||
-          displayName(entry).toLowerCase().includes(needle) ||
+          softwareName(entry).toLowerCase().includes(needle) ||
           entry.summary?.toLowerCase().includes(needle)),
     );
     if (sort === "size") return [...list].sort((a, b) => (b.size ?? 0) - (a.size ?? 0));
@@ -303,8 +282,30 @@ export function InstalledSoftware({
     return list;
   }, [data, manager, query, sort]);
 
-  const remove = (request: SoftwarePlanRequest, digest: string) =>
-    launch("software/remove", { request, digest, confirm: true });
+  const selectable = entries.filter((entry) => !entry.protection);
+  const selectedEntries = selectable.filter((entry) => selected.has(softwareKey(entry)));
+  const allSelected = selectable.length > 0 && selectedEntries.length === selectable.length;
+  const clearSelection = () => setSelected(new Set());
+  const toggle = (entry: SoftwareEntry, checked: boolean) =>
+    setSelected((previous) => {
+      const next = new Set(previous);
+      const key = softwareKey(entry);
+      if (checked) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  const showDetails = (entry: SoftwareEntry, trigger: HTMLElement | null) => {
+    if (data) setDetails({ entry, inventory: data, trigger });
+  };
+  const remove = async (request: SoftwarePlanRequest, digest: string) => {
+    await launch("software/remove", { request, digest, confirm: true });
+    if (request.kind === "remove")
+      setSelected((previous) => {
+        const next = new Set(previous);
+        for (const id of request.ids) next.delete(softwareKey({ manager: request.manager, id }));
+        return next;
+      });
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="installed-software">
@@ -318,7 +319,10 @@ export function InstalledSoftware({
             <input
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                clearSelection();
+              }}
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
             />
           </span>
@@ -326,7 +330,10 @@ export function InstalledSoftware({
         <Select
           label={t("updates.software.scope.label")}
           value={scope}
-          onChange={setScope}
+          onChange={(value) => {
+            setScope(value);
+            clearSelection();
+          }}
           options={[
             { value: "apps", label: t("updates.software.scope.apps") },
             { value: "all", label: t("updates.software.scope.all") },
@@ -335,7 +342,10 @@ export function InstalledSoftware({
         <Select
           label={t("updates.software.manager.label")}
           value={manager}
-          onChange={setManager}
+          onChange={(value) => {
+            setManager(value);
+            clearSelection();
+          }}
           options={[
             { value: "all" as const, label: t("updates.software.manager.all") },
             ...available.map((entry) => ({
@@ -389,6 +399,45 @@ export function InstalledSoftware({
           </Alert>
         </div>
       ) : null}
+      {canManage && selectedEntries.length ? (
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 text-sm">
+          <span role="status">
+            {t("updates.software.selection.count", { count: selectedEntries.length })}
+          </span>
+          {SOFTWARE_MANAGERS.map((source) => {
+            const ids = selectedEntries
+              .filter((entry) => entry.manager === source)
+              .map((entry) => entry.id);
+            if (!ids.length) return null;
+            const managerLabel = t(`updates.software.manager.${source}`);
+            return ids.length > SOFTWARE_REMOVE_LIMIT ? (
+              <p key={source} className="text-xs text-fg-muted">
+                {t("updates.software.selection.limit", {
+                  manager: managerLabel,
+                  max: SOFTWARE_REMOVE_LIMIT,
+                })}
+              </p>
+            ) : (
+              <Button
+                key={source}
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => setRemoving({ kind: "remove", manager: source, ids, purge: false })}
+              >
+                <Trash2 className="size-4" aria-hidden />
+                {t("updates.software.selection.review", {
+                  manager: managerLabel,
+                  count: ids.length,
+                })}
+              </Button>
+            );
+          })}
+          <Button size="sm" variant="ghost" onClick={clearSelection}>
+            {t("updates.software.selection.clear")}
+          </Button>
+        </div>
+      ) : null}
       <div className="min-h-0 flex-1 overflow-auto">
         {unavailable ? (
           <p className="p-8 text-center text-sm text-fg-muted">
@@ -397,7 +446,7 @@ export function InstalledSoftware({
         ) : (
           <ResourceError error={inventory.error} />
         )}
-        {inventory.loading && !data ? <LoadingBlock /> : null}
+        {(inventory.loading || inventory.refreshing) && !data ? <LoadingBlock /> : null}
         {data && entries.length === 0 ? (
           <p className="p-10 text-center text-sm text-fg-muted">{t("updates.software.empty")}</p>
         ) : null}
@@ -405,6 +454,26 @@ export function InstalledSoftware({
           <table className="w-full min-w-[760px] text-left text-sm" data-testid="software-table">
             <thead className="sticky top-0 z-10 bg-[rgb(var(--everyos-surface)/0.95)] text-xs text-fg-muted">
               <tr>
+                {canManage ? (
+                  <th scope="col" className="w-10 px-2 py-1.5 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label={t("updates.software.selection.all")}
+                      ref={(checkbox) => {
+                        if (checkbox)
+                          checkbox.indeterminate = selectedEntries.length > 0 && !allSelected;
+                      }}
+                      checked={allSelected}
+                      disabled={!selectable.length}
+                      onChange={(event) =>
+                        setSelected(
+                          new Set(event.currentTarget.checked ? selectable.map(softwareKey) : []),
+                        )
+                      }
+                      className={selectionCheckboxClass}
+                    />
+                  </th>
+                ) : null}
                 <th scope="col" className="px-3 py-1.5 font-semibold">
                   {t("updates.software.columns.program")}
                 </th>
@@ -423,24 +492,48 @@ export function InstalledSoftware({
                 <th scope="col" className="px-2 py-1.5 font-semibold">
                   {t("updates.software.columns.changed")}
                 </th>
-                {canManage ? (
-                  <th scope="col" className="px-2 py-1.5">
-                    <span className="sr-only">{t("updates.software.columns.actions")}</span>
-                  </th>
-                ) : null}
+                <th scope="col" className="px-2 py-1.5">
+                  <span className="sr-only">{t("updates.software.columns.actions")}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {entries.map((entry) => {
-                const name = displayName(entry);
+                const name = softwareName(entry);
+                const checked = canManage && !entry.protection && selected.has(softwareKey(entry));
                 const aptUpgradable =
                   entry.manager === "apt" && entry.candidate && !entry.id.includes(":");
                 return (
                   <tr
-                    key={`${entry.manager}:${entry.id}`}
-                    className="border-t border-line align-top hover:bg-hover/5"
+                    key={softwareKey(entry)}
+                    className={cn(
+                      "border-t border-line align-top hover:bg-hover/5",
+                      checked && "bg-accent/10",
+                    )}
                     data-testid="software-row"
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      showDetails(
+                        entry,
+                        event.currentTarget.querySelector<HTMLElement>(
+                          "[data-software-details-trigger]",
+                        ),
+                      );
+                    }}
                   >
+                    {canManage ? (
+                      <td className="px-2 py-1.5 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={t("updates.software.selection.item", { name })}
+                          checked={checked}
+                          disabled={Boolean(entry.protection)}
+                          onChange={(event) => toggle(entry, event.currentTarget.checked)}
+                          className={selectionCheckboxClass}
+                        />
+                      </td>
+                    ) : null}
                     <td className="max-w-72 px-3 py-1.5">
                       <div className="flex flex-wrap items-center gap-1.5 font-medium">
                         <span className="break-all">{name}</span>
@@ -496,7 +589,10 @@ export function InstalledSoftware({
                       {entry.size !== undefined ? formatBytes(entry.size, i18n.language) : "—"}
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-xs">
-                      <UsageCell entry={entry} observedSince={data?.usage.observedSince ?? null} />
+                      <SoftwareUsage
+                        entry={entry}
+                        observedSince={data?.usage.observedSince ?? null}
+                      />
                     </td>
                     <td
                       className="whitespace-nowrap px-2 py-1.5 text-xs text-fg-muted"
@@ -506,32 +602,44 @@ export function InstalledSoftware({
                     >
                       {entry.changedAt ? formatRelative(entry.changedAt, i18n.language) : "—"}
                     </td>
-                    {canManage ? (
-                      <td className="whitespace-nowrap px-2 py-1 text-right">
-                        {entry.candidate && (entry.manager !== "apt" || aptUpgradable) ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={busy}
-                            aria-label={t("updates.software.upgradeLabel", { name })}
-                            title={t("updates.software.upgrade")}
-                            onClick={() =>
-                              void start(
-                                entry.manager === "apt" ? "upgrade" : "software/upgrade",
-                                entry.manager === "apt"
-                                  ? { packages: [entry.id], confirm: true }
-                                  : { manager: entry.manager, ids: [entry.id], confirm: true },
-                                {
-                                  title: t("updates.software.confirmUpgrade.title", { name }),
-                                  body: t("updates.software.confirmUpgrade.body"),
-                                  label: t("updates.software.upgrade"),
-                                },
-                              )
-                            }
-                          >
-                            <ArrowUpCircle className="size-4" aria-hidden />
-                          </Button>
-                        ) : null}
+                    <td className="whitespace-nowrap px-2 py-1 text-right">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t("updates.software.detail.label", { name })}
+                        title={t("updates.software.detail.title")}
+                        onClick={(event) => showDetails(entry, event.currentTarget)}
+                        data-software-details-trigger
+                      >
+                        <Info className="size-4" aria-hidden />
+                      </Button>
+                      {canManage &&
+                      entry.candidate &&
+                      (entry.manager !== "apt" || aptUpgradable) ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          aria-label={t("updates.software.upgradeLabel", { name })}
+                          title={t("updates.software.upgrade")}
+                          onClick={() =>
+                            void start(
+                              entry.manager === "apt" ? "upgrade" : "software/upgrade",
+                              entry.manager === "apt"
+                                ? { packages: [entry.id], confirm: true }
+                                : { manager: entry.manager, ids: [entry.id], confirm: true },
+                              {
+                                title: t("updates.software.confirmUpgrade.title", { name }),
+                                body: t("updates.software.confirmUpgrade.body"),
+                                label: t("updates.software.upgrade"),
+                              },
+                            )
+                          }
+                        >
+                          <ArrowUpCircle className="size-4" aria-hidden />
+                        </Button>
+                      ) : null}
+                      {canManage ? (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -554,8 +662,8 @@ export function InstalledSoftware({
                         >
                           <Trash2 className="size-4" aria-hidden />
                         </Button>
-                      </td>
-                    ) : null}
+                      ) : null}
+                    </td>
                   </tr>
                 );
               })}
@@ -563,6 +671,19 @@ export function InstalledSoftware({
           </table>
         ) : null}
       </div>
+      {details ? (
+        <SoftwareDetails
+          entry={details.entry}
+          inventory={details.inventory}
+          onClose={() => setDetails(null)}
+          onCloseAutoFocus={(event) => {
+            if (details.trigger?.isConnected) {
+              event.preventDefault();
+              details.trigger.focus();
+            }
+          }}
+        />
+      ) : null}
       {removing ? (
         <RemoveDialog
           key={JSON.stringify(removing)}
