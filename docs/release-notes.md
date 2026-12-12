@@ -1,3 +1,17 @@
+EveryOS 0.1.62 brings Installed software to the stable channel.
+
+- View APT packages and system-installed Snap and Flatpak apps in Updates. Where evidence
+  is available, see when a program was last used and how that was determined.
+- Select removable programs in bulk and preview the effects before confirming removal.
+  EveryOS protects essential packages and checks the plan again before applying it.
+- Click a program for details and an optional summary from a configured AI assistant.
+  Right-click for Info, Remove, or Update when available.
+- Collapse command output after a package operation ends. The result stays visible,
+  and the output opens automatically when the next operation starts.
+- Update from 0.1.62-beta.3 through the regular stable update. Automatic diagnostics
+  and written feedback remain disabled in production.
+- The standalone SDK packages ship together as version 1.1.5.
+
 EveryOS 0.1.62-beta.3 improves Installed software actions and update output.
 
 - Click a program to open its details and AI summary.
