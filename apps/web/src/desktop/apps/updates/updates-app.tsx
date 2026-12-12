@@ -1,6 +1,8 @@
 import type { AptUpdates, PackageInfo, RebootStatus, UpdateJobView } from "@everyos/shared";
 import {
   AlertTriangle,
+  ChevronDown,
+  ChevronUp,
   CircleCheck,
   Loader2,
   PackageCheck,
@@ -10,7 +12,7 @@ import {
 } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { TabsList } from "../../../components/ui/tabs-list.tsx";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert } from "../../../components/ui/alert.tsx";
 import { Button } from "../../../components/ui/button.tsx";
@@ -32,8 +34,20 @@ import { InstalledSoftware } from "./installed-software.tsx";
 
 const TABS = ["packages", "installed", "everyos", "history"] as const;
 
-function JobLog({ job, onDone }: { job: UpdateJobView; onDone: (job: UpdateJobView) => void }) {
+function JobLog({
+  job,
+  collapsed,
+  onToggle,
+  onDone,
+}: {
+  job: UpdateJobView;
+  collapsed: boolean;
+  onToggle: () => void;
+  onDone: (job: UpdateJobView) => void;
+}) {
   const { t } = useTranslation();
+  const outputId = useId();
+  const expanded = job.status === "running" || !collapsed;
   const [lines, setLines] = useState<string[]>(() => job.output.split("\n").filter(Boolean));
   const log = useRef<HTMLPreElement>(null);
   useEffect(() => {
@@ -52,15 +66,15 @@ function JobLog({ job, onDone }: { job: UpdateJobView; onDone: (job: UpdateJobVi
     return () => source.close();
   }, [job.id, job.status, onDone]);
   useEffect(() => {
-    log.current?.scrollTo({ top: log.current.scrollHeight });
-  }, [lines, job.status, job.output]);
+    if (expanded) log.current?.scrollTo({ top: log.current.scrollHeight });
+  }, [expanded, lines, job.status, job.output]);
   return (
     <section
       className="flex min-h-0 flex-col gap-2 border-t border-line p-3"
       aria-label={t("updates.job.title")}
       data-testid="update-job"
     >
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         {job.status === "running" ? (
           <Loader2 className="size-4 animate-spin text-accent" aria-hidden />
         ) : job.status === "succeeded" ? (
@@ -74,9 +88,29 @@ function JobLog({ job, onDone }: { job: UpdateJobView; onDone: (job: UpdateJobVi
         {job.error ? (
           <span className="text-xs text-danger">{updateJobError(t, job.error)}</span>
         ) : null}
+        {job.status !== "running" ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ms-auto"
+            aria-controls={outputId}
+            aria-expanded={expanded}
+            onClick={onToggle}
+          >
+            {expanded ? t("updates.job.hideOutput") : t("updates.job.showOutput")}
+            {expanded ? (
+              <ChevronUp className="size-4" aria-hidden />
+            ) : (
+              <ChevronDown className="size-4" aria-hidden />
+            )}
+          </Button>
+        ) : null}
       </div>
       <pre
+        id={outputId}
         ref={log}
+        hidden={!expanded}
         className="max-h-48 min-h-20 overflow-auto rounded-everyos-md bg-black/40 p-2 font-mono text-[0.72rem] leading-relaxed text-slate-200"
       >
         {job.status === "running" ? lines.join("\n") : job.output}
@@ -204,6 +238,7 @@ export default function UpdatesApp() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [details, setDetails] = useState<string | null>(null);
   const [job, setJob] = useState<UpdateJobView | null>(null);
+  const [collapsedJobId, setCollapsedJobId] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [starting, setStarting] = useState(false);
   const [authorize, setAuthorize] = useState(false);
@@ -508,7 +543,13 @@ export default function UpdatesApp() {
       </Tabs.Content>
 
       {activeJob && (tab === "packages" || tab === "installed") ? (
-        <JobLog key={activeJob.id} job={activeJob} onDone={onDone} />
+        <JobLog
+          key={activeJob.id}
+          job={activeJob}
+          collapsed={collapsedJobId === activeJob.id}
+          onToggle={() => setCollapsedJobId((id) => (id === activeJob.id ? null : activeJob.id))}
+          onDone={onDone}
+        />
       ) : null}
       {canManage &&
       activeJob?.error === "LINUX_SUDO_REQUIRED" &&

@@ -3600,6 +3600,8 @@ export const de: LocaleMessages = {
       },
     },
     job: {
+      showOutput: "Ausgabe anzeigen",
+      hideOutput: "Ausgabe ausblenden",
       remove: {
         running: "Software wird entfernt…",
         succeeded: "Entfernte Pakete: {{count}}",

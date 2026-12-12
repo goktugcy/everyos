@@ -99,20 +99,37 @@ test("pending updates are listed, inspected and upgraded only after confirmation
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText("hiçbir paket kaldırılmaz");
   await confirm.getByRole("button", { name: "Güncelle", exact: true }).click();
-  await expect(app.getByTestId("update-job")).toContainText("1 paket güncellendi");
-  await expect(app.getByTestId("update-job")).toContainText("Setting up curl");
+  const job = app.getByTestId("update-job");
+  const output = job.locator("pre");
+  await expect(job).toContainText("1 paket güncellendi");
+  await expect(output).toContainText("Setting up curl");
+  await job.getByRole("button", { name: "Çıktıyı gizle" }).click();
+  await expect(output).toBeHidden();
+  await expect(job.getByRole("status")).toHaveText("1 paket güncellendi");
+  await job.getByRole("button", { name: "Çıktıyı göster" }).click();
+  await expect(output).toBeVisible();
+  await expect(output).toContainText("Setting up curl");
+  await job.getByRole("button", { name: "Çıktıyı gizle" }).click();
+  await app.getByRole("tab", { name: "Kurulu programlar", exact: true }).click();
+  await expect(job.getByRole("button", { name: "Çıktıyı göster" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await app.getByRole("tab", { name: "Paketler", exact: true }).click();
+  await expect(output).toBeHidden();
   await expect(rows.filter({ hasText: "curl" })).toHaveCount(0);
   await expect(app.getByTestId("updates-app")).toContainText("4 güncelleme bekliyor");
   await expect(app.getByRole("button", { name: "Listeleri yenile", exact: true })).toBeEnabled();
   await expect(app.getByRole("button", { name: "Tümünü güncelle", exact: true })).toBeEnabled();
 
-  // Completion must reach the parent even while the log is hidden and SSE is unavailable.
+  // A new job opens output again; completion still reaches the parent without SSE.
   await page.route("**/api/updates/jobs/*/events", (route) => route.abort());
   await app.getByRole("button", { name: "Listeleri yenile", exact: true }).click();
   await app.getByRole("tab", { name: "Geçmiş" }).click();
   await expect(app).toContainText("Paket listeleri yenilendi");
   await app.getByRole("tab", { name: "Paketler", exact: true }).click();
-  await expect(app.getByTestId("update-job")).toContainText("Paket listeleri yenilendi");
+  await expect(job).toContainText("Paket listeleri yenilendi");
+  await expect(output).toBeVisible();
   await expect(app.getByRole("button", { name: "Listeleri yenile", exact: true })).toBeEnabled();
   await expect(app.getByRole("button", { name: "Tümünü güncelle", exact: true })).toBeEnabled();
   await app.getByRole("checkbox", { name: "tzdata paketini seç" }).check();
@@ -147,15 +164,20 @@ test("installed programs show their last use and are removed only after a previe
   await expect(rows.filter({ hasText: "openssh-server" })).toContainText("Şu an çalışıyor");
   await expect(rows.filter({ hasText: "cowsay" })).toContainText("Kurulumdan beri kullanılmadı");
   // The running kernel stays locked.
+  const kernel = rows.filter({ hasText: "linux-image-6.8.0-1015-raspi" });
   await expect(
-    rows
-      .filter({ hasText: "linux-image-6.8.0-1015-raspi" })
-      .getByRole("button", { name: "linux-image-6.8.0-1015-raspi programını kaldır" }),
+    kernel.getByRole("button", { name: "linux-image-6.8.0-1015-raspi programını kaldır" }),
   ).toBeDisabled();
+  await kernel
+    .getByText("linux-image-6.8.0-1015-raspi", { exact: true })
+    .click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Kaldır", exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape");
 
   await list.getByRole("searchbox", { name: "Program ara" }).fill("cow");
   await expect(rows).toHaveCount(1);
-  await rows.getByRole("button", { name: "cowsay programını kaldır", exact: true }).click();
+  await rows.getByText("cowsay", { exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Kaldır", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("cowsay kaldırılsın mı?");
   await expect(dialog.getByTestId("software-plan")).toContainText("Kaldırılacak paket: 1");
@@ -178,7 +200,7 @@ test("installed programs show their last use and are removed only after a previe
   await expect(app).toContainText("cowsay");
 });
 
-test("installed programs support bulk selection, right-click details and an explicit AI summary", async ({
+test("installed programs support bulk selection, click details, context actions and an explicit AI summary", async ({
   page,
 }) => {
   await signIn(page);
@@ -240,10 +262,24 @@ test("installed programs support bulk selection, right-click details and an expl
   const row = list
     .getByTestId("software-row")
     .filter({ has: page.getByText("htop", { exact: true }) });
-  await row.getByText("htop", { exact: true }).click({ button: "right" });
+  const name = row.getByText("htop", { exact: true });
+  await name.click();
   const details = page.getByRole("dialog", { name: "htop" });
   await expect(details.getByTestId("software-details")).toContainText("3.3.0-4build1");
   await expect(details).toContainText("interactive processes viewer");
+  await details.getByRole("button", { name: "Kapat" }).click();
+
+  await name.click({ button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(details).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Kaldır", exact: true })).toBeEnabled();
+  await menu.getByRole("menuitem", { name: "Güncelle", exact: true }).click();
+  const upgrade = page.getByRole("alertdialog", { name: "htop güncellensin mi?" });
+  await expect(upgrade).toBeVisible();
+  await upgrade.getByRole("button", { name: "Vazgeç" }).click();
+  await name.click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Bilgi", exact: true }).click();
+  await expect(details).toBeVisible();
   expect(summaryRequest).toBeNull();
   await details.getByRole("button", { name: "Yapay zekâ özeti oluştur" }).click();
   await expect(details.getByTestId("ai-chat-messages")).toContainText(answer);

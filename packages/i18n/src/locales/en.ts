@@ -3450,6 +3450,8 @@ export const en: Messages = {
       },
     },
     job: {
+      showOutput: "Show output",
+      hideOutput: "Hide output",
       remove: {
         running: "Removing software…",
         succeeded: "Packages removed: {{count}}",

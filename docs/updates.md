@@ -189,7 +189,9 @@ is unknown and the package list shows the current state.
 The UI releases its action buttons on every terminal job outcome, including failures. It tracks
 the job independently of the selected tab and polls the persisted status while it is running,
 so a lost SSE connection cannot leave the screen locked. Starting a request also locks the
-actions until the request settles, preventing duplicate submissions.
+actions until the request settles, preventing duplicate submissions. In Packages and Installed
+software, a new job opens the output panel automatically. After completion you can collapse the
+output and reopen it from the job's status row.
 
 Preflight failures are retained in the job's error field and bounded output, even when APT
 never started. Both the live log and history show the localized reason. A missing Linux mapping
@@ -231,8 +233,10 @@ The **Installed software** tab lists what is installed through APT, Snap and Fla
 program was last used, and provides administrator actions for removal and upgrade. It answers through the
 agent (`software.*` operations); there is no generic command operation.
 
-Right-click a program or use its **Program details** button to see its package identity, version,
-size and usage. An administrator can select visible removable programs with the checkboxes and
+Click a program row or use its **Program details** button to see its package identity, version,
+size and usage. Right-click the row for **Info**, **Update** when a newer version is available,
+and **Remove**. Update and removal respect package permissions and require confirmation. An
+administrator can select visible removable programs with the checkboxes and
 review a separate removal plan for each package manager. Each plan supports up to 20 selected
 programs and requires explicit confirmation. Changing the filter clears the selection.
 

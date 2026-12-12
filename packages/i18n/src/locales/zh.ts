@@ -3430,6 +3430,8 @@ export const zh: LocaleMessages = {
       },
     },
     job: {
+      showOutput: "显示输出",
+      hideOutput: "隐藏输出",
       remove: {
         running: "正在移除软件…",
         succeeded: "已移除 {{count}} 个软件包",
