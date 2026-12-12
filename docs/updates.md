@@ -189,7 +189,9 @@ is unknown and the package list shows the current state.
 The UI releases its action buttons on every terminal job outcome, including failures. It tracks
 the job independently of the selected tab and polls the persisted status while it is running,
 so a lost SSE connection cannot leave the screen locked. Starting a request also locks the
-actions until the request settles, preventing duplicate submissions.
+actions until the request settles, preventing duplicate submissions. In Packages and Installed
+software, a new job opens the output panel automatically. After completion you can collapse the
+output and reopen it from the job's status row.
 
 Preflight failures are retained in the job's error field and bounded output, even when APT
 never started. Both the live log and history show the localized reason. A missing Linux mapping

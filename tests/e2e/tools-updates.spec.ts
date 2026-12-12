@@ -99,20 +99,37 @@ test("pending updates are listed, inspected and upgraded only after confirmation
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText("hiçbir paket kaldırılmaz");
   await confirm.getByRole("button", { name: "Güncelle", exact: true }).click();
-  await expect(app.getByTestId("update-job")).toContainText("1 paket güncellendi");
-  await expect(app.getByTestId("update-job")).toContainText("Setting up curl");
+  const job = app.getByTestId("update-job");
+  const output = job.locator("pre");
+  await expect(job).toContainText("1 paket güncellendi");
+  await expect(output).toContainText("Setting up curl");
+  await job.getByRole("button", { name: "Çıktıyı gizle" }).click();
+  await expect(output).toBeHidden();
+  await expect(job.getByRole("status")).toHaveText("1 paket güncellendi");
+  await job.getByRole("button", { name: "Çıktıyı göster" }).click();
+  await expect(output).toBeVisible();
+  await expect(output).toContainText("Setting up curl");
+  await job.getByRole("button", { name: "Çıktıyı gizle" }).click();
+  await app.getByRole("tab", { name: "Kurulu programlar", exact: true }).click();
+  await expect(job.getByRole("button", { name: "Çıktıyı göster" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await app.getByRole("tab", { name: "Paketler", exact: true }).click();
+  await expect(output).toBeHidden();
   await expect(rows.filter({ hasText: "curl" })).toHaveCount(0);
   await expect(app.getByTestId("updates-app")).toContainText("4 güncelleme bekliyor");
   await expect(app.getByRole("button", { name: "Listeleri yenile", exact: true })).toBeEnabled();
   await expect(app.getByRole("button", { name: "Tümünü güncelle", exact: true })).toBeEnabled();
 
-  // Completion must reach the parent even while the log is hidden and SSE is unavailable.
+  // A new job opens output again; completion still reaches the parent without SSE.
   await page.route("**/api/updates/jobs/*/events", (route) => route.abort());
   await app.getByRole("button", { name: "Listeleri yenile", exact: true }).click();
   await app.getByRole("tab", { name: "Geçmiş" }).click();
   await expect(app).toContainText("Paket listeleri yenilendi");
   await app.getByRole("tab", { name: "Paketler", exact: true }).click();
-  await expect(app.getByTestId("update-job")).toContainText("Paket listeleri yenilendi");
+  await expect(job).toContainText("Paket listeleri yenilendi");
+  await expect(output).toBeVisible();
   await expect(app.getByRole("button", { name: "Listeleri yenile", exact: true })).toBeEnabled();
   await expect(app.getByRole("button", { name: "Tümünü güncelle", exact: true })).toBeEnabled();
   await app.getByRole("checkbox", { name: "tzdata paketini seç" }).check();

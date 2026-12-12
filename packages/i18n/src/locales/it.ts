@@ -3608,6 +3608,8 @@ export const it: LocaleMessages = {
       },
     },
     job: {
+      showOutput: "Mostra output",
+      hideOutput: "Nascondi output",
       remove: {
         running: "Rimozione del software…",
         succeeded: "Pacchetti rimossi: {{count}}",

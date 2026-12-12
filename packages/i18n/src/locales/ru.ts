@@ -3589,6 +3589,8 @@ export const ru: LocaleMessages = {
       },
     },
     job: {
+      showOutput: "Показать вывод",
+      hideOutput: "Скрыть вывод",
       remove: {
         running: "Удаление программ…",
         succeeded: "Удалено пакетов: {{count}}",

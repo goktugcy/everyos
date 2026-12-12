@@ -3484,6 +3484,8 @@ export const tr = {
       },
     },
     job: {
+      showOutput: "Çıktıyı göster",
+      hideOutput: "Çıktıyı gizle",
       remove: {
         running: "Programlar kaldırılıyor…",
         succeeded: "Kaldırılan paket: {{count}}",

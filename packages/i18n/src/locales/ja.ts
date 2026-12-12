@@ -3572,6 +3572,8 @@ export const ja: LocaleMessages = {
       },
     },
     job: {
+      showOutput: "出力を表示",
+      hideOutput: "出力を隠す",
       remove: {
         running: "ソフトウェアを削除しています…",
         succeeded: "{{count}}件のパッケージを削除しました",

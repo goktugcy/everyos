@@ -3524,6 +3524,8 @@ export const ko: LocaleMessages = {
       },
     },
     job: {
+      showOutput: "출력 표시",
+      hideOutput: "출력 숨기기",
       remove: {
         running: "소프트웨어를 제거하는 중…",
         succeeded: "패키지 {{count}}개 제거됨",

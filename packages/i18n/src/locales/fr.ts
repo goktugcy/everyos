@@ -3618,6 +3618,8 @@ export const fr: LocaleMessages = {
       },
     },
     job: {
+      showOutput: "Afficher la sortie",
+      hideOutput: "Masquer la sortie",
       remove: {
         running: "Suppression des logiciels…",
         succeeded: "Paquets supprimés : {{count}}",
