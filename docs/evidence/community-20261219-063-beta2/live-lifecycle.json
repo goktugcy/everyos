@@ -59,10 +59,7 @@
     },
     {
       "check": "revocation",
-      "versions": [
-        "1.0.50",
-        "1.0.51"
-      ],
+      "versions": ["1.0.50", "1.0.51"],
       "signedSequence": 127,
       "installationDisabled": true,
       "instancesDenied": true,
