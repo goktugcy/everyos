@@ -5,8 +5,11 @@ button to open the same action sheet in the icon and list views. Moving your fin
 cancels a pending hold. Hold empty space or use the toolbar's **Actions** button to create a
 text file, upload or paste into the current folder. **Locations** opens roots and favorite folders.
 When a file opens in a full-screen app, use **Back** in the header to return to the folder.
-Plain text uses the official editor when it is ready to receive files and the built-in UTF-8
-editor otherwise. The built-in editor asks before closing a file with unsaved edits on mobile.
+Plain text uses the official editor when installed and compatible. If it misses its 15-second
+startup deadline after EveryOS grants access to the selected file, the built-in UTF-8 editor
+opens that file and checks permissions again. A stalled launcher start offers **Reload**.
+The built-in editor also handles missing or incompatible editors and asks before closing a file
+with unsaved edits on mobile.
 
 Built-in [Network Sharing](network-sharing.md) adds managed NFS/SMB Linux roots, an SFTP adapter
 and browser Quick Share. Native roots retain Linux UID/GID checks; remote copies reuse the existing

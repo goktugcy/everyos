@@ -1,7 +1,8 @@
 # Network access for desktop apps
 
-Desktop apps run in a sandbox whose content security policy only lets them load their own files
-(`connect-src 'self'`), and requests to the EveryOS API from an app's opaque origin are refused.
+Desktop apps run in a sandbox. The [runtime policy](architecture.md#isolation-model) lists
+`'self'` and the installed package's own directory for local asset requests. EveryOS refuses API
+requests from an app's opaque origin.
 An app reaches the network only through the operations below, which run on the server behind the
 `network:outbound` capability and the administrator's **network access policy**. There is no
 general proxy: every target is checked against the policy, and nothing is reachable until an

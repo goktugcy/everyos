@@ -119,7 +119,8 @@ export class Recovery {
         encoding: meta.encoding,
         bom: meta.bom,
         eol: meta.eol,
-        savedFormat: handle ? meta.savedFormat : "",
+        // An untouched untitled tab has no handle to restore and should still yield to a file.
+        savedFormat: handle || (!meta.handleId && !meta.dirty) ? meta.savedFormat : "",
       });
     }
     return {

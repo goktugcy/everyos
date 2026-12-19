@@ -150,13 +150,17 @@ jobs:
 
       - name: Install Playwright browser
         id: browser
-        run: pnpm exec playwright install --with-deps --only-shell chromium
+        run: |
+          browsers=(chromium)
+          if [[ "${{ matrix.arch }}" == amd64 ]]; then browsers+=(webkit); fi
+          pnpm exec playwright install --with-deps --only-shell "${browsers[@]}"
 
       - name: End-to-end tests
         run: pnpm test:e2e --output=test-results/regular
         env:
           EVERYOS_TEST_BORG: /usr/bin/borg
           EVERYOS_APP_MEASUREMENTS: "1"
+          EVERYOS_E2E_WEBKIT: ${{ matrix.arch == 'amd64' && '1' || '0' }}
           EVERYOS_TEST_POSTGRES: 127.0.0.1:5432:admin:admin-secret-1
 
       - name: Upload measured official app observations

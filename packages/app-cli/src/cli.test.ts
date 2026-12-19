@@ -292,6 +292,9 @@ describe("create-everyos-app and everyos-app", () => {
       expect(state.manifest.widgets).toHaveLength(1);
       const app = await fetch(`${server.url}/app/index.html`);
       expect(app.headers.get("content-security-policy")).toContain("sandbox allow-scripts");
+      expect(app.headers.get("content-security-policy")).toContain(
+        `connect-src 'self' ${server.url}/app/;`,
+      );
       expect((await fetch(`${server.url}/app/app.js`)).status).toBe(200);
       expect((await fetch(`${server.url}/app/../manifest.json`)).status).toBe(404);
       const script = await (await fetch(`${server.url}/__everyos/host.js`)).text();

@@ -10,6 +10,7 @@ import { Spinner } from "../../components/ui/spinner.tsx";
 import { api } from "../../lib/api.ts";
 import { randomId } from "../../lib/random-id.ts";
 import type { AppHost } from "../apps/app-context.ts";
+import type { FileLocation } from "../apps/files/lib.ts";
 import { windowManager } from "../state/window-store.ts";
 import { usePreferences } from "../state/preferences-store.ts";
 import { useThemeStore } from "../theme/theme-store.ts";
@@ -28,6 +29,7 @@ import { resolveFileLaunch } from "./file-launches.ts";
 export { APP_FRAME_SANDBOX };
 
 const READY_FALLBACK_MS = 4000;
+const EDITOR_START_TIMEOUT_MS = 15_000;
 const CLOSE_DECISION_MS = 10_000;
 
 type Phase = "connecting" | "ready" | "failed" | "stopped";
@@ -143,7 +145,11 @@ export function AppFrame({
     let readyTimer: ReturnType<typeof setTimeout> | null = null;
     const decisions = new Map<string, (close: boolean) => void>();
     const windowId = hostRef.current?.windowId ?? null;
+    const mobileEditor = appId === "dev.everyos.text" && !!hostRef.current?.navigation;
+    let selectedText: FileLocation | null = null;
     const markReady = () => {
+      if (readyTimer) clearTimeout(readyTimer);
+      selectedText = null;
       if (!disposed) setPhase((current) => (current === "connecting" ? "ready" : current));
     };
 
@@ -230,8 +236,10 @@ export function AppFrame({
         knownState.current = hostRef.current?.appState;
         initialized.current = true;
         bridge.start(hello);
-        if (readyTimer) clearTimeout(readyTimer);
-        readyTimer = setTimeout(markReady, READY_FALLBACK_MS);
+        if (!mobileEditor) {
+          if (readyTimer) clearTimeout(readyTimer);
+          readyTimer = setTimeout(markReady, READY_FALLBACK_MS);
+        }
       };
       return () => {
         void connect().catch(() => {
@@ -241,6 +249,21 @@ export function AppFrame({
     };
 
     setPhase("connecting");
+    if (mobileEditor) {
+      // The editor signals readiness after loading its locales. A frame load alone can be blank.
+      readyTimer = setTimeout(() => {
+        const active = hostRef.current;
+        if (disposed || !active || active.windowId !== windowId) return;
+        if (
+          selectedText &&
+          active.navigation?.openApp("everyos.editor", { appState: selectedText })
+        ) {
+          active.close();
+          return;
+        }
+        setPhase((current) => (current === "connecting" ? "failed" : current));
+      }, EDITOR_START_TIMEOUT_MS);
+    }
     let listener: (() => void) | null = null;
     void api<{ token: string; granted: string[] }>("/app-sdk/instances", {
       method: "POST",
@@ -258,25 +281,23 @@ export function AppFrame({
         token = opened.token;
         resolveStateRef.current = (state) =>
           windowId && kind === "window"
-            ? resolveFileLaunch(
-                state,
-                windowId,
-                appId,
-                async (location) =>
-                  (
-                    await api<{ handles: FileHandle[] }>("/app-sdk/files/grants", {
-                      method: "POST",
-                      body: { items: [location], write: false, persist: true },
-                      headers: { [INSTANCE_HEADER]: opened.token },
-                    })
-                  ).handles,
-              )
+            ? resolveFileLaunch(state, windowId, appId, async (location) => {
+                const { handles } = await api<{ handles: FileHandle[] }>("/app-sdk/files/grants", {
+                  method: "POST",
+                  body: { items: [location], write: false, persist: true },
+                  headers: { [INSTANCE_HEADER]: opened.token },
+                });
+                // Only a granted host selection can drive the fallback, never app-supplied state.
+                if (mobileEditor && handles.length) selectedText = location;
+                return handles;
+              })
             : Promise.resolve(state);
         grantedNow = new Set(opened.granted);
         listener = onLoad(opened.granted);
         element.addEventListener("load", listener);
         // The source is set only once the listener is in place, so the first load is never missed.
-        element.src = `${runtimeUrl}${entry}`;
+        // Older releases cached the frame document and its sandbox policy for a year.
+        element.src = `${runtimeUrl}${entry}?host=${EVERYOS_VERSION}`;
       })
       .catch(() => {
         if (!disposed) setPhase("failed");

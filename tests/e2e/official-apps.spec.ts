@@ -70,7 +70,7 @@ async function install(page: Page, app: (typeof OFFICIAL)[number]) {
   });
   expect(response.status, response.text).toBe(201);
   await page.reload();
-  await expect(page.getByTestId("desktop")).toBeVisible();
+  await expect(page.getByTestId("desktop").or(page.getByTestId("mobile-shell"))).toBeVisible();
 }
 
 async function open(page: Page, name: string, appId: string) {
@@ -345,16 +345,20 @@ test.describe("Code Editor", () => {
 });
 
 test.describe("Mobile text editor", () => {
-  test.use({ hasTouch: true });
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+  const editor = OFFICIAL.find((app) => app.slug === "text")!;
+  const installed = `/api/desktop-apps/installed/${editor.id}`;
 
-  test("a single tap hands a text document to the installed editor and Back returns to Files", async ({
-    page,
-  }) => {
-    const editor = OFFICIAL.find((app) => app.slug === "text")!;
-    const installed = `/api/desktop-apps/installed/${editor.id}`;
-    const name = `mobile-${Date.now()}.txt`;
+  test.beforeEach(async ({ page }) => {
     await api(page, "DELETE", installed, { confirm: true });
     await install(page, editor);
+  });
+  test.afterEach(async ({ page }) => {
+    await api(page, "DELETE", installed, { confirm: true });
+  });
+
+  test("opens from the launcher and from a text file, then returns to Files", async ({ page }) => {
+    const name = `mobile-${Date.now()}.txt`;
     try {
       const written = await api(page, "PUT", "/api/files/text", {
         root: "dev",
@@ -363,17 +367,21 @@ test.describe("Mobile text editor", () => {
         etag: null,
       });
       expect(written.status).toBe(200);
-      await page.setViewportSize({ width: 375, height: 812 });
       const shell = page.getByTestId("mobile-shell");
+      const frame = shell.frameLocator('[data-testid="desktop-app-frame"]');
+      await shell.getByRole("button", { name: editor.name, exact: true }).tap();
+      // A loaded frame alone does not prove that the editor fetched its translations.
+      await expect(frame.getByRole("textbox", { name: "Adsız 1 metni" })).toBeVisible();
+      await shell.getByRole("button", { name: "Geri", exact: true }).tap();
       await shell.getByRole("button", { name: "Dosyalar", exact: true }).tap();
       await shell.getByRole("button", { name: "Konumlar", exact: true }).tap();
       await page.getByRole("dialog").getByRole("button", { name: "Development files" }).tap();
       const file = shell.getByTestId("file-row").filter({ hasText: name });
       await file.tap();
-      const frame = shell.frameLocator('[data-testid="desktop-app-frame"]');
       await expect(frame.getByRole("textbox", { name: `${name} metni` })).toContainText(
         "Selected on mobile",
       );
+      await expect(frame.getByRole("tab")).toHaveCount(1);
       const save = frame.getByRole("button", { name: "Kaydet", exact: true });
       await expect(save).toBeVisible();
       expect((await save.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -386,7 +394,46 @@ test.describe("Mobile text editor", () => {
       await expect(file).toBeVisible();
     } finally {
       await api(page, "POST", "/api/files/delete", { root: "dev", paths: [name], confirm: true });
-      await api(page, "DELETE", installed, { confirm: true });
+    }
+  });
+
+  test("a stalled editor offers retry and a selected file opens in the built-in editor", async ({
+    page,
+  }) => {
+    const name = `mobile-fallback-${Date.now()}.txt`;
+    const shell = page.getByTestId("mobile-shell");
+    const written = await api(page, "PUT", "/api/files/text", {
+      root: "dev",
+      path: name,
+      content: "Recover this document",
+      etag: null,
+    });
+    expect(written.status).toBe(200);
+    try {
+      await page.clock.install();
+      await page.route("**/app-runtime/**/app.js", (route) => route.abort());
+      const loading = page.waitForRequest("**/app-runtime/**/app.js");
+      await shell.getByRole("button", { name: editor.name, exact: true }).tap();
+      await loading;
+      await expect(shell.getByTestId("desktop-app-frame")).toBeVisible();
+      await page.clock.fastForward(16_000);
+      await expect(shell.getByRole("button", { name: "Yeniden yükle" })).toBeVisible();
+      await shell.getByRole("button", { name: "Geri", exact: true }).tap();
+      await shell.getByRole("button", { name: "Dosyalar", exact: true }).tap();
+      await shell.getByRole("button", { name: "Konumlar", exact: true }).tap();
+      await page.getByRole("dialog").getByRole("button", { name: "Development files" }).tap();
+      const file = shell.getByTestId("file-row").filter({ hasText: name });
+      const granted = page.waitForResponse("**/api/app-sdk/files/grants");
+      await file.tap();
+      await (await granted).finished();
+      await page.clock.fastForward(16_000);
+      await expect(shell.getByTestId("editor-app").getByRole("textbox")).toHaveValue(
+        "Recover this document",
+      );
+      await shell.getByRole("button", { name: "Geri", exact: true }).tap();
+      await expect(file).toBeVisible();
+    } finally {
+      await api(page, "POST", "/api/files/delete", { root: "dev", paths: [name], confirm: true });
     }
   });
 });

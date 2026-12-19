@@ -1,20 +1,12 @@
-import { APP_RUNTIME_CSP } from "@everyos/app-manifest";
 import { createReadStream } from "node:fs";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { isPackagePath } from "@everyos/app-manifest";
+import { appRuntimeCsp, isPackagePath } from "@everyos/app-manifest";
 import { contentTypeOf } from "@everyos/app-package";
 import { Hono } from "hono";
 import type { AppEnv } from "../../context.ts";
 import type { DesktopAppInstaller } from "./installer.ts";
-
-/**
- * What an app document may do. `sandbox` keeps it in an opaque origin even when opened on its own;
- * nothing remote can be loaded, and only the desktop may frame it.
- */
-/** The policy every app file is served with (shared with the desktop and the developer tools). */
-export const RUNTIME_CSP = APP_RUNTIME_CSP;
 
 const notFound = () =>
   new Response("Not Found", {
@@ -47,8 +39,14 @@ export function appRuntimeRoutes(installer: DesktopAppInstaller): Hono<AppEnv> {
     const headers = {
       "Content-Type": type,
       "Content-Length": String(info.size),
-      "Cache-Control": "private, max-age=31536000, immutable",
-      "Content-Security-Policy": RUNTIME_CSP,
+      // The host can update a document's policy independently of the installed app version.
+      "Cache-Control": type.startsWith("text/html")
+        ? "private, no-cache"
+        : "private, max-age=31536000, immutable",
+      "Content-Security-Policy": appRuntimeCsp(
+        c.get("client").expectedOrigin,
+        `/app-runtime/${key}/`,
+      ),
       "X-Frame-Options": "SAMEORIGIN",
       "Cross-Origin-Resource-Policy": "cross-origin",
       // Module scripts from an opaque origin are CORS requests.

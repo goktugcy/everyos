@@ -41,6 +41,19 @@ describe("Text Editor", () => {
     expect(host.calls.some((call) => call.method === "files.open")).toBe(false);
   });
 
+  it("replaces an untouched recovered blank tab when Files opens a document", async () => {
+    const { host } = await start();
+    await vi.waitFor(() =>
+      expect([...host.storage.keys()].some((key) => key.startsWith("doc/"))).toBe(true),
+    );
+    const storage = Object.fromEntries(host.storage);
+    rendered!.unmount();
+    rendered = null;
+    await start({ storage, ...fileOpenOptions("selected.txt", "Selected on mobile") });
+    await vi.waitFor(() => expect(editor().textContent).toBe("Selected on mobile"));
+    expect(tabs()).toEqual(["selected.txt"]);
+  });
+
   it("opens a file, edits it and saves it back in its encoding and line endings", async () => {
     const latin = new Uint8Array([0x4b, 0x61, 0x72, 0xfd, 0x0d, 0x0a]); // "Karı\r\n" in Windows-1254
     const { host } = await start({ locale: "tr", files: { "/docs/notlar.txt": latin } });

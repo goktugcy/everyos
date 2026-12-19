@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { once } from "node:events";
+import { APP_RUNTIME_CSP } from "@everyos/app-manifest";
 import {
   generatePublisherKeys,
   keyFingerprint,
@@ -54,12 +55,12 @@ import type {
 import pg from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyPendingRestore } from "./modules/backups/snapshot.ts";
-import { RUNTIME_CSP } from "./modules/desktop-apps/runtime-routes.ts";
 import {
   completeSetup,
   createTestContext,
   json,
   STRONG_PASSWORD,
+  TEST_ORIGIN,
   TestClient,
   type TestContext,
 } from "./test-support.ts";
@@ -514,10 +515,25 @@ describe("desktop app installation", () => {
     });
     expect(installed.runtimeUrl).toMatch(/^\/app-runtime\/[a-f0-9]{32}\/$/);
 
-    const page = await viewer.get(`${installed.runtimeUrl}index.html`);
+    const entry = `${installed.runtimeUrl}index.html?host=0.1.63`;
+    const page = await viewer.get(entry, {
+      headers: { "x-forwarded-host": "untrusted.example" },
+    });
     expect(page.status).toBe(200);
     expect(await page.text()).toContain("<title>1.0.0</title>");
-    expect(page.headers.get("content-security-policy")).toBe(RUNTIME_CSP);
+    expect(page.headers.get("content-security-policy")).toBe(
+      APP_RUNTIME_CSP.replace(
+        "connect-src 'self'",
+        `connect-src 'self' ${TEST_ORIGIN}${installed.runtimeUrl}`,
+      ),
+    );
+    expect(page.headers.get("cache-control")).toBe("private, no-cache");
+    const script = await viewer.request("HEAD", `${installed.runtimeUrl}app.js`);
+    expect(script.headers.get("cache-control")).toContain("immutable");
+    const invalid = await viewer.request("HEAD", entry, {
+      headers: { host: "localhost:7470; connect-src *" },
+    });
+    expect(invalid.headers.get("content-security-policy")).toBe(APP_RUNTIME_CSP);
     expect(page.headers.get("x-frame-options")).toBe("SAMEORIGIN");
     expect(page.headers.get("cross-origin-resource-policy")).toBe("cross-origin");
     expect(page.headers.get("access-control-allow-origin")).toBe("*");
