@@ -4,6 +4,7 @@ import type {
   SoftwareInventory,
   SoftwarePlan,
   SoftwarePlanRequest,
+  UpdatePackageChange,
   SoftwareScope,
   SoftwareWarning,
 } from "@everyos/shared";
@@ -318,6 +319,7 @@ export function createSoftwareSimulator(now: () => number = Date.now): SoftwareM
         );
         if (targets.length !== params.upgrade.ids.length)
           throw new SoftwareError("invalid", "SOFTWARE_NOT_INSTALLED");
+        const changes: UpdatePackageChange[] = [];
         for (const target of targets) {
           await wait(120, signal);
           if (signal.aborted) return;
@@ -325,10 +327,26 @@ export function createSoftwareSimulator(now: () => number = Date.now): SoftwareM
             type: "line",
             text: `${target.id} ${target.candidate ?? target.version} refreshed`,
           };
-          if (target.candidate) target.version = target.candidate;
+          if (target.candidate) {
+            changes.push({
+              id: target.id,
+              kind: "upgraded",
+              ...(target.name ? { name: target.name } : {}),
+              before: target.version,
+              after: target.candidate,
+            });
+            target.version = target.candidate;
+          }
           delete target.candidate;
         }
-        yield { type: "done", ok: true, exitCode: 0, changed: targets.length, busy: false };
+        yield {
+          type: "done",
+          ok: true,
+          exitCode: 0,
+          changed: changes.length,
+          busy: false,
+          changes,
+        };
         return;
       }
       const current = plan(params.request);
@@ -347,7 +365,19 @@ export function createSoftwareSimulator(now: () => number = Date.now): SoftwareM
       const removed = new Set(current.packages.map((entry) => entry.id));
       if (params.request.kind === "autoremove") unused = [];
       else packages = packages.filter((pkg) => !removed.has(pkg.id));
-      yield { type: "done", ok: true, exitCode: 0, changed: removed.size, busy: false };
+      yield {
+        type: "done",
+        ok: true,
+        exitCode: 0,
+        changed: removed.size,
+        busy: false,
+        changes: current.packages.map((entry) => ({
+          id: entry.id,
+          kind: "removed",
+          before: entry.version,
+          after: null,
+        })),
+      };
     },
   };
 }

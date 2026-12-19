@@ -3139,6 +3139,7 @@ export const zh: LocaleMessages = {
     menu: {
       open: "打开",
       download: "下载",
+      actionsFor: "{{name}} 的操作",
       downloadVideo: "下载视频",
       cut: "剪切",
       copy: "复制",
@@ -3291,6 +3292,18 @@ export const zh: LocaleMessages = {
     unavailable:
       "此服务器上未找到 APT 软件包管理器；仅可在基于 Debian 和 Ubuntu 的系统上管理更新。",
     noHistory: "暂无更新操作记录。",
+    history: {
+      upgraded: "已更新的软件包",
+      removed: "已移除的软件包",
+      installed: "已安装的软件包",
+      notes: "版本说明",
+      noNotes: "此版本没有可用的说明。",
+      requested: "已选的软件包",
+      incomplete: "部分软件包详情缺失。可查看下方记录的输出。",
+      purged: "移除时使用了软件包管理器的清理选项。",
+      upgradeCompleted: "更新已完成",
+      versionChange: "从 {{before}} 更新至 {{after}}",
+    },
     columns: {
       package: "软件包",
       current: "已安装版本",

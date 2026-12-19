@@ -134,6 +134,7 @@ export function fileAccessTracking(mountinfo: string, path: string): FileAccessT
 export interface SnapPackage {
   name: string;
   version: string;
+  revision?: string;
   type: string;
   summary: string;
   size: number | null;
@@ -163,6 +164,9 @@ export function parseSnapList(json: unknown): SnapPackage[] {
     snaps.push({
       name,
       version: text(snap.version, 128) || "—",
+      ...(typeof snap.revision === "string" || typeof snap.revision === "number"
+        ? { revision: String(snap.revision).slice(0, 128) }
+        : {}),
       type: text(snap.type, 16) || "app",
       summary: text(snap.summary, 160),
       size: Number.isFinite(size) && size >= 0 ? size : null,
@@ -192,6 +196,7 @@ export interface FlatpakPackage {
   application: string;
   name: string;
   version: string;
+  commit?: string;
   size: number | null;
 }
 
@@ -218,7 +223,7 @@ export function flatpakRef(kind: "app" | "runtime", ref: string): string | null 
 export function parseFlatpakList(output: string, kind: "app" | "runtime"): FlatpakPackage[] {
   const packages: FlatpakPackage[] = [];
   for (const line of output.split("\n")) {
-    const [rawRef, application, name, version, size] = line.split("\t");
+    const [rawRef, application, name, version, size, commit] = line.split("\t");
     const ref = rawRef ? flatpakRef(kind, rawRef.trim()) : null;
     if (!ref || !application) continue;
     packages.push({
@@ -226,6 +231,7 @@ export function parseFlatpakList(output: string, kind: "app" | "runtime"): Flatp
       application: application.trim().slice(0, 255),
       name: (name ?? "").trim().slice(0, 128),
       version: (version ?? "").trim().slice(0, 128),
+      ...(commit?.trim() ? { commit: commit.trim().slice(0, 64) } : {}),
       size: size ? parseFormattedSize(size) : null,
     });
   }

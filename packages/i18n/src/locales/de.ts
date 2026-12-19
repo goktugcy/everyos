@@ -3282,6 +3282,7 @@ export const de: LocaleMessages = {
     menu: {
       open: "Öffnen",
       download: "Herunterladen",
+      actionsFor: "Aktionen für {{name}}",
       downloadVideo: "Video herunterladen",
       cut: "Ausschneiden",
       copy: "Kopieren",
@@ -3444,6 +3445,18 @@ export const de: LocaleMessages = {
     unavailable:
       "Die APT-Paketverwaltung wurde auf diesem Server nicht gefunden; Updates können nur auf Debian- und Ubuntu-basierten Systemen verwaltet werden.",
     noHistory: "Noch keine Update-Vorgänge vorhanden.",
+    history: {
+      upgraded: "Aktualisierte Pakete",
+      removed: "Entfernte Pakete",
+      installed: "Installierte Pakete",
+      notes: "Versionshinweise",
+      noNotes: "Für diese Version sind keine Hinweise verfügbar.",
+      requested: "Ausgewählte Pakete",
+      incomplete: "Die Paketdetails sind unvollständig. Die aufgezeichnete Ausgabe steht unten.",
+      purged: "Beim Entfernen wurde die Option zum Bereinigen der Konfiguration verwendet.",
+      upgradeCompleted: "Aktualisierung abgeschlossen",
+      versionChange: "Von {{before}} auf {{after}}",
+    },
     columns: {
       package: "Paket",
       current: "Installierte Version",

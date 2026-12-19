@@ -8,10 +8,12 @@ export function ApplicationsEntry({
   view,
   onOpen,
   onSelect,
+  mobile,
 }: {
   view: "icons" | "list";
   onOpen: () => void;
   onSelect: () => void;
+  mobile: boolean;
 }) {
   const { t } = useTranslation();
   const button = (
@@ -25,8 +27,8 @@ export function ApplicationsEntry({
       aria-label={t("apps.applications")}
       title={t("applications.folder")}
       data-testid="applications-home-entry"
-      onClick={onSelect}
-      onDoubleClick={onOpen}
+      onClick={mobile ? onOpen : onSelect}
+      onDoubleClick={mobile ? undefined : onOpen}
       onKeyDown={(event) => {
         if (
           ["Enter", "Delete", "Backspace", "F2"].includes(event.key) ||
@@ -69,9 +71,11 @@ export function ApplicationsEntry({
   ) : (
     <tr className="border-t border-line">
       <td>{button}</td>
-      <td colSpan={3} className="px-2 py-1 text-xs text-fg-muted">
-        {t("applications.folder")}
-      </td>
+      {mobile ? null : (
+        <td colSpan={3} className="px-2 py-1 text-xs text-fg-muted">
+          {t("applications.folder")}
+        </td>
+      )}
     </tr>
   );
 }

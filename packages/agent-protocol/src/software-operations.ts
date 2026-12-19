@@ -7,6 +7,8 @@ import {
   SoftwareInventorySchema,
   SoftwarePlanRequestSchema,
   SoftwarePlanSchema,
+  UpdatePackageMetadataParamsSchema,
+  UpdatePackageMetadataSchema,
 } from "@everyos/shared/schemas";
 
 /**
@@ -16,6 +18,15 @@ import {
  * that installs software or passes arbitrary package-manager arguments.
  */
 export const SOFTWARE_OPERATIONS = {
+  "software.historyMetadata": {
+    kind: "unary" as const,
+    params: UpdatePackageMetadataParamsSchema,
+    result: UpdatePackageMetadataSchema,
+    permission: "system:read" as const,
+    allowSystemActor: false,
+    mutating: false,
+    timeoutMs: 10_000,
+  },
   "software.inventory": {
     kind: "unary" as const,
     params: SoftwareInventoryParamsSchema,

@@ -7,18 +7,22 @@ import type {
   SoftwarePlanRequest,
   UpdateJobAction,
   UpdateJobView,
+  UpdatePackageChange,
 } from "@everyos/shared";
 import { ApiError } from "../../http/errors.ts";
 import type { AgentGateway } from "../../services.ts";
 import type { AuditLog } from "../audit/audit-log.ts";
 import type { NotificationService } from "../notifications/notification-service.ts";
 import { toApiError } from "../../http/agent.ts";
+import { AptPackageHistory } from "./package-history.ts";
 
 interface Row {
   id: string;
   action: UpdateJobAction;
   manager: SoftwareManager | null;
   packages: string | null;
+  package_changes: string | null;
+  source: UpdateJobView["source"];
   purge: number;
   status: UpdateJobView["status"];
   username: string | null;
@@ -29,9 +33,30 @@ interface Row {
   output: string;
 }
 
+type StoredPackageChange = UpdatePackageChange & { icon?: string };
+
 /** Output kept per job (the end of apt's output). */
 const OUTPUT_BYTES = 64 * 1024;
 const HISTORY = 50;
+const REMOVAL_ICON_LIMIT = 16;
+const SAVED_ICON_LIMIT = 16 * 1024;
+
+function storedChanges(row: Row): StoredPackageChange[] | null {
+  if (row.package_changes) return JSON.parse(row.package_changes) as StoredPackageChange[];
+  if (row.status === "succeeded" && row.manager === "apt") {
+    const history = new AptPackageHistory();
+    for (const line of row.output.split("\n")) history.line(line);
+    const changes = history.changes();
+    if (changes.length) return changes;
+  }
+  return null;
+}
+
+function jobSource(row: Row): UpdateJobView["source"] {
+  return (
+    row.source ?? (row.output.includes("Reading package lists... (simulated)") ? "simulated" : null)
+  );
+}
 
 function toView(row: Row): UpdateJobView {
   return {
@@ -39,6 +64,8 @@ function toView(row: Row): UpdateJobView {
     action: row.action,
     manager: row.manager,
     packages: row.packages ? (JSON.parse(row.packages) as string[]) : null,
+    packageChanges: storedChanges(row)?.map(({ icon: _icon, ...change }) => change) ?? null,
+    source: jobSource(row),
     purge: row.purge === 1,
     status: row.status,
     username: row.username,
@@ -117,6 +144,17 @@ export class UpdateService {
   job(id: string): UpdateJobView | null {
     const row = this.#db.get<Row>("SELECT * FROM update_jobs WHERE id = ?", id);
     return row ? toView(row) : null;
+  }
+
+  runningJob(): UpdateJobView | null {
+    return this.#running ? this.job(this.#running.id) : null;
+  }
+
+  packageAt(id: string, index: number) {
+    const row = this.#db.get<Row>("SELECT * FROM update_jobs WHERE id = ?", id);
+    if (!row?.manager || row.status !== "succeeded") return null;
+    const change = storedChanges(row)?.[index];
+    return change ? { manager: row.manager, change, source: jobSource(row) } : null;
   }
 
   /** Live output of a running job; finished jobs end immediately with `done`. */
@@ -199,7 +237,9 @@ export class UpdateService {
     signal: AbortSignal,
   ): Promise<void> {
     let output = "";
+    const aptHistory = manager === "apt" ? new AptPackageHistory() : null;
     const append = (text: string) => {
+      aptHistory?.line(text);
       output += `${text}\n`;
       if (output.length > OUTPUT_BYTES * 2) output = output.slice(-OUTPUT_BYTES);
       this.#emit(id, { type: "line", text });
@@ -207,14 +247,20 @@ export class UpdateService {
     let ok = false;
     let upgraded: number | null = null;
     let error: string | null = null;
+    let source: UpdateJobView["source"] = null;
+    let changes: UpdatePackageChange[] | null = null;
+    let icons = new Map<string, string>();
     try {
       if (action === "refresh") {
         const result = await this.#agent.call("apt.refresh", {}, actor, { signal });
+        source = result.source;
         for (const line of result.output.split("\n").filter(Boolean)) append(line);
         ok = result.ok;
         if (!ok) error = result.busy ? "busy" : "apt-failed";
         if (!signal.aborted) await this.#checkSoftware(actor, signal, append);
       } else if (options.removal || manager === "snap" || manager === "flatpak") {
+        if (options.removal && manager && packages)
+          icons = await this.#removalIcons(manager, packages, actor, signal);
         const params = options.removal
           ? { action: "remove" as const, ...options.removal }
           : {
@@ -228,6 +274,8 @@ export class UpdateService {
           else {
             ok = event.ok;
             upgraded = event.changed;
+            changes = event.changes ?? null;
+            source = event.source ?? null;
             if (!ok)
               error = event.busy ? "busy" : manager === "apt" ? "apt-failed" : "package-failed";
           }
@@ -240,6 +288,7 @@ export class UpdateService {
           else {
             ok = event.ok;
             upgraded = event.upgraded;
+            source = event.source ?? null;
             if (!ok) error = event.busy ? "busy" : "apt-failed";
           }
         }
@@ -255,13 +304,22 @@ export class UpdateService {
       append(`Error: ${error}`);
     }
     if (!ok && !output.trim()) append(`Error: ${error}`);
+    const recorded = ok ? (changes ?? aptHistory?.changes()) : undefined;
+    const packageChanges = recorded?.map((change): StoredPackageChange => {
+      const icon = icons.get(change.id);
+      return icon ? { ...change, icon } : change;
+    });
     this.#db.run(
-      "UPDATE update_jobs SET status = ?, finished_at = ?, upgraded = ?, error = ?, output = ? WHERE id = ?",
+      `UPDATE update_jobs
+       SET status = ?, finished_at = ?, upgraded = ?, error = ?, output = ?, package_changes = ?, source = ?
+       WHERE id = ?`,
       ok ? "succeeded" : signal.aborted ? "interrupted" : "failed",
       this.#now(),
       upgraded,
       error,
       output.slice(-OUTPUT_BYTES),
+      packageChanges ? JSON.stringify(packageChanges) : null,
+      source,
       id,
     );
     this.#audit.record({
@@ -319,6 +377,27 @@ export class UpdateService {
     this.#onChanged();
     if (this.#running?.id === id) this.#running = null;
     this.#emit(id, { type: "done", job: this.job(id)! });
+  }
+
+  /** Capture small icons before the package manager removes its exported assets. */
+  async #removalIcons(
+    manager: SoftwareManager,
+    packages: string[],
+    actor: Actor & { kind: "user" },
+    signal: AbortSignal,
+  ): Promise<Map<string, string>> {
+    const iconRequests = packages.slice(0, REMOVAL_ICON_LIMIT).map(async (id) => {
+      const icon = await this.#agent
+        .call("software.historyMetadata", { manager, id, kind: "icon", version: null }, actor, {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(1500)]),
+        })
+        .catch(() => null);
+      return [id, icon] as const;
+    });
+    const icons = new Map<string, string>();
+    for (const [id, icon] of await Promise.all(iconRequests))
+      if (icon && icon.length <= SAVED_ICON_LIMIT) icons.set(id, icon);
+    return icons;
   }
 
   /** Snap and Flatpak update checks ride along with a list refresh; they never fail it. */

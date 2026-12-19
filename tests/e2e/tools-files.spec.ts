@@ -214,3 +214,133 @@ test("desktop files create and unlock encrypted ZIPs without reloading", async (
       await call("POST", "/api/files/delete", { root: "home", paths: existing, confirm: true });
   }
 });
+
+test.describe("mobile files", () => {
+  test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
+  test("distinguishes taps, scrolling and holds in the grid and list", async ({ page }) => {
+    const { csrfToken } = await signIn(page);
+    const folder = "Mobile files";
+    const name = "touch.txt";
+    const path = `${folder}/${name}`;
+    const headers = { [CSRF_HEADER]: csrfToken };
+    expect(
+      (
+        await page.request.post("/api/files/mkdir", {
+          headers,
+          data: { root: "dev", path: "", name: folder },
+        })
+      ).ok(),
+    ).toBe(true);
+    try {
+      expect(
+        (
+          await page.request.put("/api/files/text", {
+            headers,
+            data: { root: "dev", path, content: "Mobile text", etag: null },
+          })
+        ).ok(),
+      ).toBe(true);
+
+      const shell = page.getByTestId("mobile-shell");
+      await shell.getByRole("button", { name: "Dosyalar", exact: true }).tap();
+      const files = shell.getByTestId("files-app");
+      await files.getByRole("button", { name: "Konumlar", exact: true }).tap();
+      await page.getByRole("dialog").getByRole("button", { name: "Development files" }).tap();
+
+      const input = await page.context().newCDPSession(page);
+      const touch = async (row: ReturnType<typeof files.getByTestId>, hold: boolean) => {
+        await expect(row).toBeVisible();
+        const box = (await row.boundingBox())!;
+        const x = box.x + 25;
+        const y = box.y + box.height / 2;
+        await input.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x, y }],
+        });
+        if (hold) await expect(page.getByRole("dialog")).toBeVisible();
+        else {
+          await input.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x, y: y + 48 }],
+          });
+        }
+        await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      };
+      const folderRow = files.getByTestId("file-row").filter({ hasText: folder });
+      await touch(folderRow, true);
+      const folderActions = page.getByRole("dialog", { name: folder });
+      await expect(folderActions).toBeVisible();
+      await page.screenshot({
+        path: test.info().outputPath("mobile-sheet.png"),
+        animations: "disabled",
+      });
+      await folderActions.getByRole("button", { name: "Kapat", exact: true }).tap();
+      await folderRow.getByRole("button", { name: `${folder} için işlemler` }).tap();
+      await folderActions.getByRole("button", { name: "Aç", exact: true }).tap();
+      const file = files.getByTestId("file-row").filter({ hasText: name });
+      await touch(file, false);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(file).toBeVisible();
+      await page.screenshot({
+        path: test.info().outputPath("mobile-grid.png"),
+        animations: "disabled",
+      });
+      await file.getByTitle(name, { exact: true }).tap();
+
+      const editor = shell.getByTestId("editor-app");
+      const contents = editor.getByRole("textbox");
+      await expect(contents).toHaveValue("Mobile text");
+      await page.screenshot({
+        path: test.info().outputPath("mobile-editor.png"),
+        animations: "disabled",
+      });
+      await contents.fill("Updated on mobile");
+      await shell.getByRole("button", { name: "Geri", exact: true }).tap();
+      const leave = page.getByRole("alertdialog");
+      await expect(leave).toContainText("Kaydedilmemiş değişiklikler var");
+      await leave.getByRole("button", { name: "Vazgeç" }).tap();
+      await expect(contents).toHaveValue("Updated on mobile");
+      await editor.getByRole("button", { name: "Kaydet", exact: true }).tap();
+      await expect(editor.getByRole("status")).toContainText("Kaydedildi");
+      await shell.getByRole("button", { name: "Geri", exact: true }).tap();
+      await expect(file).toBeVisible();
+
+      await files.getByRole("button", { name: "Liste", exact: true }).tap();
+      await touch(file, true);
+      const fileActions = page.getByRole("dialog", { name });
+      await expect(fileActions).toBeVisible();
+      await fileActions.getByRole("button", { name: "Kapat", exact: true }).tap();
+      await file.getByRole("button", { name: `${name} için işlemler` }).tap();
+      await fileActions.getByRole("button", { name: "Yeniden adlandır", exact: true }).tap();
+      const rename = files.getByRole("textbox", { name: "Yeniden adlandır" });
+      await expect(rename).toHaveValue(name);
+      await rename.fill("renamed.txt");
+      await rename.press("Enter");
+      await expect(files.getByTestId("file-row").filter({ hasText: "renamed.txt" })).toBeVisible();
+      await page.setViewportSize({ width: 320, height: 568 });
+      await files.getByRole("button", { name: `${folder} için işlemler` }).tap();
+      await folderActions.getByRole("button", { name: "Yeni metin belgesi" }).tap();
+      await expect(rename).toHaveValue("Yeni metin belgesi.txt");
+      await rename.fill("new.txt");
+      await rename.press("Enter");
+      await expect(files.getByTestId("file-row").filter({ hasText: "new.txt" })).toBeVisible();
+      expect(await files.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await page.setViewportSize({ width: 667, height: 375 });
+      await page.screenshot({
+        path: test.info().outputPath("mobile-list.png"),
+        animations: "disabled",
+      });
+      await expect(files.getByTestId("file-row").filter({ hasText: "renamed.txt" })).toBeVisible();
+      expect(
+        await files.getByTestId("file-list").evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+      await input.detach();
+    } finally {
+      await page.request.post("/api/files/delete", {
+        headers,
+        data: { root: "dev", paths: [folder], confirm: true },
+      });
+    }
+  });
+});

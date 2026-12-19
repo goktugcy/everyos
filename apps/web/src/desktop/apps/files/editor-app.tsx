@@ -9,6 +9,7 @@ import { errorMessage } from "../../../lib/errors.ts";
 import { formatBytes } from "../../../lib/format.ts";
 import { usePermissions } from "../../../stores/session-store.ts";
 import { requestConfirm } from "../../menus/confirm.tsx";
+import { setCloseGuard } from "../../windows/close-guards.ts";
 import { useAppHost } from "../app-context.ts";
 import { filesApi, nameOf, type FileLocation } from "./lib.ts";
 
@@ -27,6 +28,21 @@ export default function EditorApp() {
   const area = useRef<HTMLTextAreaElement>(null);
   const dirty = file !== null && content !== file.content;
   const name = location ? nameOf(location.path) : "";
+  const mobile = Boolean(host.navigation);
+  const windowId = host.windowId;
+
+  useEffect(() => {
+    if (!mobile || !dirty) return;
+    setCloseGuard(windowId, () =>
+      requestConfirm({
+        title: t("files.editor.revertTitle"),
+        body: t("files.editor.unsaved"),
+        confirmLabel: t("common.close"),
+        danger: true,
+      }),
+    );
+    return () => setCloseGuard(windowId, null);
+  }, [mobile, dirty, t, windowId]);
 
   const [reload, setReload] = useState(0);
   useEffect(() => {
@@ -96,6 +112,7 @@ export default function EditorApp() {
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-1.5">
         <Button
           size="sm"
+          className="max-md:min-h-11"
           onClick={() => void save()}
           disabled={readOnly || !dirty}
           loading={saving}
@@ -105,6 +122,7 @@ export default function EditorApp() {
         </Button>
         <Button
           size="sm"
+          className="max-md:min-h-11"
           variant="ghost"
           disabled={!dirty}
           onClick={async () => {
@@ -120,8 +138,7 @@ export default function EditorApp() {
           {t("files.editor.revert")}
         </Button>
         <span className="ml-auto truncate text-xs text-fg-muted" role="status">
-          {notice ??
-            (readOnly ? t("files.editor.readOnly") : dirty ? t("files.editor.unsaved") : "")}
+          {readOnly ? t("files.editor.readOnly") : dirty ? t("files.editor.unsaved") : notice}
         </span>
         {file ? (
           <span className="text-xs text-fg-subtle">
@@ -141,7 +158,7 @@ export default function EditorApp() {
           readOnly={readOnly}
           spellCheck={false}
           aria-label={t("files.editor.label", { name })}
-          className="min-h-0 flex-1 resize-none bg-transparent p-3 font-mono text-[0.8rem] leading-relaxed text-fg outline-none"
+          className="min-h-0 flex-1 resize-none bg-transparent p-3 font-mono text-[0.8rem] leading-relaxed text-fg outline-none max-md:text-base"
           onChange={(event) => setContent(event.target.value)}
           onKeyDown={(event) => {
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {

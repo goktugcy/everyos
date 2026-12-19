@@ -10,6 +10,7 @@ import type {
   SoftwareCheckResult,
   SoftwareInventory,
   SoftwareManagerStatus,
+  UpdatePackageChange,
   SoftwarePlan,
   SoftwarePlanRequest,
   SoftwareScope,
@@ -346,14 +347,14 @@ export class HostSoftwareManager implements SoftwareManagerApi {
         request.kind === "autoremove"
           ? ["autoremove", ...(request.purge ? ["--purge"] : [])]
           : [request.purge ? "purge" : "remove", "--", ...request.ids];
-      yield* this.#run(await tool("apt-get"), [...APT_OPTIONS, ...verb], count, signal, true);
+      yield* this.#run(await tool("apt-get"), [...APT_OPTIONS, ...verb], count, signal, true, plan);
     } else if (request.manager === "snap" && request.kind === "remove") {
       const args = ["remove", ...(request.purge ? ["--purge"] : []), "--", ...request.ids];
-      yield* this.#run(await tool("snap"), args, count, signal, false);
+      yield* this.#run(await tool("snap"), args, count, signal, false, plan);
     } else if (request.manager === "flatpak" && request.kind === "remove") {
       // User data under ~/.var/app stays: the request schema refuses purge for Flatpak.
       const args = ["uninstall", "--system", "-y", "--noninteractive", "--", ...request.ids];
-      yield* this.#run(await tool("flatpak"), args, count, signal, false);
+      yield* this.#run(await tool("flatpak"), args, count, signal, false, plan);
     }
   }
 
@@ -362,14 +363,7 @@ export class HostSoftwareManager implements SoftwareManagerApi {
     ids: string[],
     signal: AbortSignal,
   ): AsyncGenerator<SoftwareApplyEvent> {
-    const installed =
-      manager === "snap"
-        ? new Set((await this.#snaps()).map((snap) => snap.name))
-        : new Set(
-            [...(await this.#flatpaks("app")), ...(await this.#flatpaks("runtime"))].map(
-              (entry) => entry.ref,
-            ),
-          );
+    const installed = await this.#softwareVersions(manager);
     if (ids.some((id) => !installed.has(id)))
       throw new SoftwareError("invalid", "SOFTWARE_NOT_INSTALLED");
     const args =
@@ -378,13 +372,57 @@ export class HostSoftwareManager implements SoftwareManagerApi {
         : ["update", "--system", "-y", "--noninteractive", "--", ...ids];
     let ok = false;
     for await (const event of this.#run(await tool(manager), args, ids.length, signal, false)) {
-      if (event.type === "done") ok = event.ok;
-      yield event;
+      if (event.type === "line" || !event.ok) {
+        yield event;
+        continue;
+      }
+      ok = true;
+      const updated = await this.#softwareVersions(manager).catch(() => null);
+      if (!updated) {
+        yield { ...event, changed: null };
+        continue;
+      }
+      const changes: UpdatePackageChange[] = [];
+      for (const id of ids) {
+        const previous = installed.get(id);
+        const entry = updated.get(id);
+        if (!previous || !entry) continue;
+        if (previous.revision === entry.revision && previous.version === entry.version) continue;
+        changes.push({
+          id,
+          ...(entry.name ? { name: entry.name } : {}),
+          kind: "upgraded",
+          before: previous.version,
+          after: entry.version,
+        });
+      }
+      yield {
+        ...event,
+        changed: changes.length,
+        changes: changes.slice(0, 2000),
+      };
     }
     if (ok) {
       const versions = this.#updates[manager]?.versions;
       for (const id of ids) versions?.delete(manager === "snap" ? id : id.replace(/^\w+\//, ""));
     }
+  }
+
+  async #softwareVersions(manager: "snap" | "flatpak") {
+    const versions = new Map<string, { version: string | null; revision: string; name?: string }>();
+    if (manager === "snap") {
+      for (const entry of await this.#snaps())
+        versions.set(entry.name, { version: entry.version, revision: entry.revision ?? "" });
+    } else {
+      const groups = await Promise.all([this.#flatpaks("app"), this.#flatpaks("runtime")]);
+      for (const entry of groups.flat())
+        versions.set(entry.ref, {
+          name: entry.name,
+          version: entry.version || null,
+          revision: entry.commit ?? "",
+        });
+    }
+    return versions;
   }
 
   async *#run(
@@ -393,6 +431,7 @@ export class HostSoftwareManager implements SoftwareManagerApi {
     count: number,
     signal: AbortSignal,
     apt: boolean,
+    removal?: SoftwarePlan,
   ): AsyncGenerator<SoftwareApplyEvent> {
     let busy = false;
     let exitCode: number | null = null;
@@ -409,7 +448,23 @@ export class HostSoftwareManager implements SoftwareManagerApi {
     }
     const ok = exitCode === 0;
     if (ok && apt) await auditPackageDatabase(signal);
-    yield { type: "done", ok, exitCode, changed: ok ? count : null, busy };
+    yield {
+      type: "done",
+      ok,
+      exitCode,
+      changed: ok ? count : null,
+      busy,
+      ...(ok && removal
+        ? {
+            changes: removal.packages.slice(0, 2000).map((entry) => ({
+              id: entry.id,
+              kind: "removed" as const,
+              before: entry.version,
+              after: null,
+            })),
+          }
+        : {}),
+    };
   }
 
   async #collect(scope: SoftwareScope): Promise<SoftwareInventory> {
@@ -762,7 +817,7 @@ export class HostSoftwareManager implements SoftwareManagerApi {
   async #flatpaks(kind: "app" | "runtime"): Promise<FlatpakPackage[]> {
     const output = await runCommand(
       await tool("flatpak"),
-      ["list", "--system", `--${kind}`, "--columns=ref,application,name,version,size"],
+      ["list", "--system", `--${kind}`, "--columns=ref,application,name,version,size,active:f"],
       { timeoutMs: 30_000, maxBytes: 4 * 1024 * 1024 },
     );
     return parseFlatpakList(output, kind);

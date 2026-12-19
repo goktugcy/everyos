@@ -1,4 +1,5 @@
 import { randomId } from "../../lib/random-id.ts";
+import type { AppNavigation } from "../apps/app-context.ts";
 import type { FileLocation } from "../apps/files/lib.ts";
 import { desktop } from "../state/controller.ts";
 import { wm } from "../state/window-store.ts";
@@ -114,8 +115,13 @@ export function fileAppFor(name: string): string | null {
 }
 
 /** A file double-click is consent for this exact file, not for a path named by an app. */
-export function openFileWithApp(location: FileLocation, appId: string): boolean {
+export function openFileWithApp(
+  location: FileLocation,
+  appId: string,
+  navigation?: AppNavigation,
+): boolean {
   const app = activeDesktopApp(appId);
+  const target = navigation ?? desktop;
   const minimumVersion =
     appId === "dev.everyos.word" || appId === "dev.everyos.excel" ? "1.0.0" : "1.0.1";
   // Earlier official apps do not consume the file handoff; their Store dialog offers an update.
@@ -124,20 +130,25 @@ export function openFileWithApp(location: FileLocation, appId: string): boolean 
     app.registry?.kind !== "official" ||
     !isVersion(app.version) ||
     compareVersions(app.version, minimumVersion) < 0
-  )
+  ) {
+    if (appId === "dev.everyos.text" && navigation)
+      return target.openApp("everyos.editor", { appState: location }) !== null;
     return (
-      desktop.openApp("everyos.store", {
+      target.openApp("everyos.store", {
         appState: {
           tab: "browse",
           desktopAppRequest: { appId, registryId: "official", requestId: randomId() },
         },
       }) !== null
     );
-  const windowId = desktop.openApp(desktopAppWindowId(app.appId));
+  }
+  const windowId = target.openApp(desktopAppWindowId(app.appId));
   if (!windowId) return false;
   const requestId = randomId();
   fileLaunches.queue(windowId, app.appId, requestId, location);
-  wm().setAppState(windowId, { type: "everyos.file-open", requestId });
+  const state = { type: "everyos.file-open", requestId };
+  if (navigation) navigation.setAppState(windowId, state);
+  else wm().setAppState(windowId, state);
   return true;
 }
 import { compareVersions, isVersion } from "@everyos/app-manifest";

@@ -1331,3 +1331,14 @@ and every refusal, and both the API and the root agent re-plan and compare befor
 protections absolute (essential, base system, EveryOS and its `Depends`, the running kernel, Snap
 system snaps, Flatpak runtimes) and consequences as warnings. Do not offer Flatpak data deletion:
 a root-run `--delete-data` only reaches root's own copy and would mislead.
+
+## Mobile file launches and package history metadata (2026-12-19)
+
+Mobile file launches go through the foreground app host. A viewer receives the same one-shot
+file grant as a desktop window, and returning to Files restores its location from app state.
+The built-in text editor handles plain text when the official app cannot receive the file.
+
+Record successful package changes separately from bounded terminal output. History reads local,
+size-limited package metadata on demand and renders release notes as plain text for the exact
+recorded version. Removal can preserve a small PNG snapshot before the agent revalidates the
+confirmed plan. Package detail routes refer to stored job entries and require `system:read`.

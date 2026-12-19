@@ -3272,6 +3272,7 @@ export const ru: LocaleMessages = {
     menu: {
       open: "Открыть",
       download: "Скачать",
+      actionsFor: "Действия для {{name}}",
       downloadVideo: "Скачать видео",
       cut: "Вырезать",
       copy: "Копировать",
@@ -3432,6 +3433,18 @@ export const ru: LocaleMessages = {
     unavailable:
       "Пакетный менеджер APT не найден на этом сервере; управление обновлениями доступно только в системах на базе Debian и Ubuntu.",
     noHistory: "Операций обновления ещё не было.",
+    history: {
+      upgraded: "Обновлённые пакеты",
+      removed: "Удалённые пакеты",
+      installed: "Установленные пакеты",
+      notes: "Примечания к выпуску",
+      noNotes: "Для этой версии нет доступных примечаний.",
+      requested: "Выбранные пакеты",
+      incomplete: "Сведения о пакетах неполные. Запись вывода приведена ниже.",
+      purged: "При удалении использовалась опция очистки менеджера пакетов.",
+      upgradeCompleted: "Обновление завершено",
+      versionChange: "С {{before}} до {{after}}",
+    },
     columns: {
       package: "Пакет",
       current: "Установленная версия",

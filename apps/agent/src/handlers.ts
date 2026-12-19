@@ -16,6 +16,7 @@ import {
 import {
   createAptManager,
   createSoftwareManager,
+  packageHistoryMetadata,
   SoftwareError,
   type AptManager,
   type SoftwareManagerApi,
@@ -662,6 +663,16 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
 
     "software.inventory": ({ scope }) => software.inventory(scope).catch(toOperationError),
 
+    "software.historyMetadata": async (params, { signal }) => {
+      const source = params.manager === "apt" ? apt.source : software.source;
+      if (source === "simulated")
+        return params.source === "simulated" && params.kind === "notes" && params.version
+          ? `${params.id} (${params.version})\n\n• Simulated package update for local testing.`
+          : null;
+      if (params.source === "simulated") return null;
+      return packageHistoryMetadata(params, paths, signal);
+    },
+
     "software.plan": (request) => software.plan(request).catch(toOperationError),
 
     "software.check": (_params, { signal }) =>
@@ -673,7 +684,8 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
 
     "software.apply": async function* (params, { signal }) {
       try {
-        for await (const event of software.apply(params, signal)) yield event;
+        for await (const event of software.apply(params, signal))
+          yield event.type === "done" ? { ...event, source: software.source } : event;
       } catch (error) {
         if (signal.aborted) return;
         const reason = error instanceof SoftwareError || error instanceof CommandError;
@@ -699,7 +711,8 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
 
     "apt.upgrade": async function* ({ packages }, { signal }) {
       try {
-        for await (const event of apt.upgrade(packages, signal)) yield event;
+        for await (const event of apt.upgrade(packages, signal))
+          yield event.type === "done" ? { ...event, source: apt.source } : event;
       } catch (error) {
         if (error instanceof CommandError && !signal.aborted) {
           yield { type: "line", text: `Error: ${error.message}`.slice(0, 2000) };
