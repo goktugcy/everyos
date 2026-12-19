@@ -22,7 +22,19 @@ export default defineConfig({
     // English, the product default: a fresh browser opens EveryOS in its own language when it has it.
     locale: "en-US",
   },
-  projects: [{ name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
+    ...(process.env.EVERYOS_E2E_WEBKIT === "1"
+      ? [
+          {
+            name: "mobile-webkit",
+            testMatch: "**/official-apps.spec.ts",
+            grep: /Mobile text editor/,
+            use: devices["iPhone 15"],
+          },
+        ]
+      : []),
+  ],
   webServer: {
     command: "node tests/e2e/start-stack.ts",
     cwd: "../..",

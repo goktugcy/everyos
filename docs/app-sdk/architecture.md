@@ -45,9 +45,15 @@ bare IP has no subdomains, so isolation must not depend on a second origin. Apps
   - `Content-Security-Policy: sandbox allow-scripts allow-forms allow-modals allow-popups
 allow-downloads; default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'
 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:;
-worker-src 'self' blob:; connect-src 'self'; form-action 'none'; base-uri 'none';
+worker-src 'self' blob:; connect-src 'self' <origin>/app-runtime/<runtimeKey>/; form-action 'none'; base-uri 'none';
 frame-ancestors 'self'` — the `sandbox` directive keeps the document opaque even when opened
-    directly; no remote scripts, styles or connections are possible.
+    directly. WebKit needs the explicit package directory for requests such as `locales/en.json`.
+    The server derives the HTTP(S) origin from the browser-facing host and trusted proxy settings.
+    If it cannot form a valid source, the directive keeps only `'self'`. The CLI uses its own
+    `/app/` directory during development.
+  - Frame entry URLs include the host version to bypass old immutable HTML responses. HTML
+    revalidates on load so host updates can change the policy for installed apps. Versioned
+    scripts, styles and other static assets remain immutable.
   - `X-Frame-Options: SAMEORIGIN`, `Cross-Origin-Resource-Policy: cross-origin` and
     `Access-Control-Allow-Origin: *` (module scripts from an opaque origin are CORS requests).
 - The desktop's own CSP gains `frame-src 'self'`, so app frames can only ever (re)navigate to

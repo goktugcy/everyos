@@ -24,3 +24,18 @@ export const APP_RUNTIME_CSP = [
   "base-uri 'none'",
   "frame-ancestors 'self'",
 ].join("; ");
+
+/**
+ * WebKit can reject fetches for packaged locales from an opaque frame with 'self' alone.
+ * Explicitly name just this package directory. Keep 'self' for browsers that ignore IP sources.
+ */
+export function appRuntimeCsp(origin: string | null, directory: string): string {
+  const host = origin?.match(/^https?:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.?(?::(\d{1,5}))?$/i);
+  if (
+    !host ||
+    (host[1] !== undefined && Number(host[1]) > 65535) ||
+    !/^\/(?:app|app-runtime\/[a-f0-9]{32})\/$/.test(directory)
+  )
+    return APP_RUNTIME_CSP;
+  return APP_RUNTIME_CSP.replace("connect-src 'self'", `connect-src 'self' ${host[0]}${directory}`);
+}

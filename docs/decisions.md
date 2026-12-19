@@ -1342,3 +1342,16 @@ Record successful package changes separately from bounded terminal output. Histo
 size-limited package metadata on demand and renders release notes as plain text for the exact
 recorded version. Removal can preserve a small PNG snapshot before the agent revalidates the
 confirmed plan. Package detail routes refer to stored job entries and require `system:read`.
+
+## Sandboxed package translations in WebKit (2026-12-19)
+
+In a mobile WebKit test, the editor received its file grant but the browser rejected the first
+locale fetch under `connect-src 'self'`. The editor never rendered. Include the exact package
+directory as a second source using the validated browser-facing origin and installation key.
+Preserve the opaque sandbox, API protections and existing resource permissions. Revalidate the
+frame document separately from versioned package assets so existing installations get the fix.
+
+WebKit still rejected a literal IPv6 source in the browser test. Keep the sandbox intact.
+On phones the official editor must report readiness. If startup stalls, use only the
+host-selected file from a successful grant for the built-in editor. Never treat window state
+provided by an app as a file path. Without a granted selection, offer a retry.

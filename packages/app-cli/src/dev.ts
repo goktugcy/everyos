@@ -4,7 +4,7 @@ import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { APP_RUNTIME_CSP } from "@everyos/app-manifest";
+import { appRuntimeCsp } from "@everyos/app-manifest";
 import { contentTypeOf, keyFingerprint, packDirectory } from "@everyos/app-package";
 import { build as esbuild } from "esbuild";
 import { watch } from "./build.ts";
@@ -95,7 +95,7 @@ function within(root: string, urlPath: string): string | null {
   return join(root, path);
 }
 
-async function serveFile(response: ServerResponse, file: string | null, csp: boolean) {
+async function serveFile(response: ServerResponse, file: string | null, csp?: string) {
   const info = file ? await stat(file).catch(() => null) : null;
   const type = file ? contentTypeOf(file) : null;
   if (!file || !info?.isFile() || !type) {
@@ -108,7 +108,7 @@ async function serveFile(response: ServerResponse, file: string | null, csp: boo
     "X-Content-Type-Options": "nosniff",
     ...(csp
       ? {
-          "Content-Security-Policy": APP_RUNTIME_CSP,
+          "Content-Security-Policy": csp,
           "Cross-Origin-Resource-Policy": "cross-origin",
           // Module scripts from the frame's opaque origin are CORS requests, as on EveryOS.
           "Access-Control-Allow-Origin": "*",
@@ -227,9 +227,13 @@ export async function dev(
       clients.add(response);
       request.on("close", () => clients.delete(response));
     } else if (url.pathname.startsWith("/app/"))
-      void serveFile(response, within(outDir, url.pathname.slice(5)), true);
+      void serveFile(
+        response,
+        within(outDir, url.pathname.slice(5)),
+        appRuntimeCsp(request.headers.host ? `http://${request.headers.host}` : null, "/app/"),
+      );
     else if (options.registry && url.pathname.startsWith("/registry/"))
-      void serveFile(response, within(paths.dir, url.pathname.slice(10)), false);
+      void serveFile(response, within(paths.dir, url.pathname.slice(10)));
     else response.writeHead(404).end();
   });
   server.listen(options.port ?? 5180, options.host ?? "127.0.0.1");

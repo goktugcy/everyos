@@ -1,3 +1,14 @@
+EveryOS 0.1.63-beta.2 fixes Text Editor startup on iPhone.
+
+- Open Text Editor from the mobile launcher or tap a text file. WebKit can now load
+  translations from the installed app's own package.
+- If Text Editor takes more than 15 seconds to start, the built-in editor opens the
+  selected file when access has been granted. A direct launch offers a Reload button.
+- Use a hostname or IPv4 address with WebKit. Literal IPv6 addresses can still block
+  translation requests in the installed editor.
+- The stable channel and official app catalog are unchanged. Automatic diagnostics and
+  written feedback remain disabled in production.
+
 EveryOS 0.1.63-beta.1 improves mobile file handling and package history.
 
 - Tap a file or folder to open it on a phone. Hold an item or tap its actions button to
