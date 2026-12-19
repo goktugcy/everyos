@@ -3265,6 +3265,7 @@ export const ja: LocaleMessages = {
     menu: {
       open: "開く",
       download: "ダウンロード",
+      actionsFor: "{{name}} の操作",
       downloadVideo: "動画をダウンロード",
       cut: "切り取り",
       copy: "コピー",
@@ -3423,6 +3424,18 @@ export const ja: LocaleMessages = {
     unavailable:
       "このサーバーでAPTパッケージマネージャーが見つかりませんでした。アップデートはDebianおよびUbuntuベースのシステムでのみ管理できます。",
     noHistory: "アップデートの履歴はまだありません。",
+    history: {
+      upgraded: "更新されたパッケージ",
+      removed: "削除されたパッケージ",
+      installed: "インストールされたパッケージ",
+      notes: "リリースノート",
+      noNotes: "このバージョンのノートはありません。",
+      requested: "選択されたパッケージ",
+      incomplete: "パッケージの詳細が一部ありません。下に記録された出力を確認できます。",
+      purged: "削除時にパッケージ管理の完全削除オプションを使用しました。",
+      upgradeCompleted: "更新が完了しました",
+      versionChange: "{{before}} から {{after}} へ",
+    },
     columns: {
       package: "パッケージ",
       current: "インストール済みのバージョン",

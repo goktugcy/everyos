@@ -1,6 +1,7 @@
 import type { Migration } from "../migrator.ts";
 import { migration0021 } from "./0021-network-sharing.ts";
 import { migration0022 } from "./0022-software-jobs.ts";
+import { migration0023 } from "./0023-update-history.ts";
 import { migration0001 } from "./0001-initial.ts";
 import { migration0002 } from "./0002-desktop.ts";
 import { migration0003 } from "./0003-docker.ts";
@@ -46,4 +47,5 @@ export const EVERYOS_MIGRATIONS: readonly Migration[] = [
   migration0020,
   migration0021,
   migration0022,
+  migration0023,
 ];

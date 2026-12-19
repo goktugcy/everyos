@@ -3144,6 +3144,7 @@ export const en: Messages = {
     menu: {
       open: "Open",
       download: "Download",
+      actionsFor: "Actions for {{name}}",
       downloadVideo: "Download video",
       cut: "Cut",
       copy: "Copy",
@@ -3303,6 +3304,19 @@ export const en: Messages = {
     unavailable:
       "The APT package manager was not found on this server; updates can only be managed on Debian and Ubuntu based systems.",
     noHistory: "No update operations yet.",
+    history: {
+      upgraded: "Updated packages",
+      removed: "Removed packages",
+      installed: "Installed packages",
+      notes: "Release notes",
+      noNotes: "No package release notes are available for this version.",
+      requested: "Packages selected for the operation",
+      incomplete:
+        "Package details for this operation are incomplete. See the recorded output below.",
+      purged: "The removal used the package manager’s purge option.",
+      upgradeCompleted: "Upgrade completed",
+      versionChange: "From {{before}} to {{after}}",
+    },
     columns: {
       package: "Package",
       current: "Installed version",

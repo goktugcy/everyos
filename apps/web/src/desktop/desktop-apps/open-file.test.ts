@@ -168,4 +168,26 @@ describe("default file opener", () => {
     expect(isVideoFile("song.mp3")).toBe(false);
     expect(isVideoFile("audio.ogg")).toBe(false);
   });
+  it("publishes file handoffs in the active mobile host and falls back to the built-in text editor", () => {
+    const location = { root: "home", path: "notes.txt" };
+    const appId = "dev.everyos.text";
+    const host = { openApp: vi.fn(() => "mobile:editor"), setAppState: vi.fn() };
+    mocks.active.mockReturnValue({ appId, version: "1.0.1", registry: { kind: "official" } });
+
+    expect(openFileWithApp(location, appId, host)).toBe(true);
+    expect(host.openApp).toHaveBeenCalledWith(`everyos.desktop.${appId}`);
+    expect(mocks.queue).toHaveBeenCalledWith("mobile:editor", appId, expect.any(String), location);
+    expect(host.setAppState).toHaveBeenCalledWith("mobile:editor", {
+      type: "everyos.file-open",
+      requestId: expect.any(String),
+    });
+    expect(mocks.open).not.toHaveBeenCalled();
+    expect(mocks.setState).not.toHaveBeenCalled();
+
+    mocks.active.mockReturnValue(undefined);
+    mocks.queue.mockClear();
+    expect(openFileWithApp(location, appId, host)).toBe(true);
+    expect(host.openApp).toHaveBeenLastCalledWith("everyos.editor", { appState: location });
+    expect(mocks.queue).not.toHaveBeenCalled();
+  });
 });

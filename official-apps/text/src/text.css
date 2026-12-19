@@ -93,3 +93,46 @@
   overflow: auto;
   min-width: min(380px, 80vw);
 }
+
+@media (pointer: coarse) and (max-width: 767px) {
+  .text-app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .text-app .eui-toolbar {
+    padding: 2px 4px;
+    gap: 2px;
+  }
+  .text-app .eui-toolbar-title {
+    display: none;
+  }
+  .text-app .eui-toolbar .eui-button,
+  .text-tab button,
+  .text-status button,
+  .text-status .eui-select {
+    min-height: 44px;
+  }
+  .text-app .eui-toolbar .eui-icon-button,
+  .text-app .text-tab .eui-icon-button {
+    flex: 0 0 44px;
+    min-height: 44px;
+  }
+  .text-tabs {
+    padding-top: 0;
+  }
+  .text-tab {
+    flex-shrink: 0;
+  }
+  .text-editor .eui-code-editor .cm-editor,
+  .text-editor .cm-panel input,
+  .text-status .eui-select {
+    font-size: 16px;
+  }
+  .text-status {
+    padding-block: 0;
+    gap: 8px;
+  }
+  .text-status .eui-field {
+    flex-shrink: 0;
+  }
+}

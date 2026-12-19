@@ -1,3 +1,5 @@
+import type { UpdatePackageChange } from "./updates.ts";
+
 /*
  * Installed host software (docs/updates.md, "Installed software"). APT, Snap and
  * Flatpak programs are listed read-only. Removal and Snap/Flatpak upgrades run
@@ -159,4 +161,12 @@ export interface SoftwareCheckResult {
 
 export type SoftwareApplyEvent =
   | { type: "line"; text: string }
-  | { type: "done"; ok: boolean; exitCode: number | null; changed: number | null; busy: boolean };
+  | {
+      type: "done";
+      ok: boolean;
+      exitCode: number | null;
+      changed: number | null;
+      busy: boolean;
+      changes?: UpdatePackageChange[];
+      source?: "host" | "simulated";
+    };

@@ -50,7 +50,20 @@ describe("update manager", () => {
     const { events } = await readEvents(stream, 6, 5_000);
     expect(events.filter((e) => e.event === "line").length).toBeGreaterThan(0);
     const done = await finished(ctx, job.id);
-    expect(done).toMatchObject({ status: "succeeded", upgraded: 2, packages: ["curl", "tzdata"] });
+    expect(done).toMatchObject({
+      status: "succeeded",
+      upgraded: 2,
+      packages: ["curl", "tzdata"],
+      packageChanges: [
+        { kind: "upgraded", id: "curl", before: "8.5.0-2ubuntu10.6", after: "8.5.0-2ubuntu10.7" },
+        {
+          kind: "upgraded",
+          id: "tzdata",
+          before: "2025b-0ubuntu0.24.04",
+          after: "2026a-0ubuntu0.24.04",
+        },
+      ],
+    });
     expect(done.output).toContain("Setting up curl");
 
     const remaining = await json<{ updates: AptUpdates }>(await viewer.get("/api/updates"));
@@ -61,6 +74,26 @@ describe("update manager", () => {
     ]);
     const history = await json<{ jobs: UpdateJobView[] }>(await viewer.get("/api/updates/jobs"));
     expect(history.jobs.map((j) => j.action)).toEqual(["upgrade", "refresh"]);
+    expect(history.jobs[0]?.packageChanges).toEqual(done.packageChanges);
+    ctx.agent.handlers.set("software.historyMetadata", (params) => {
+      expect(params).toEqual({
+        manager: "apt",
+        id: "curl",
+        kind: "notes",
+        version: "8.5.0-2ubuntu10.7",
+        source: "simulated",
+      });
+      return "Exact version notes";
+    });
+    const details = await viewer.get(`/api/updates/jobs/${job.id}/packages/0/notes`);
+    expect(await details.json()).toEqual({ notes: "Exact version notes" });
+    expect((await viewer.get(`/api/updates/jobs/${job.id}/packages/2/notes`)).status).toBe(404);
+    expect((await viewer.get(`/api/updates/jobs/${job.id}/packages/a/icon`)).status).toBe(400);
+
+    // Old jobs can still recover versions when the necessary lines remain in their log.
+    ctx.db.run("UPDATE update_jobs SET package_changes = NULL, source = NULL WHERE id = ?", job.id);
+    expect(ctx.services.updates.job(job.id)?.packageChanges).toEqual(done.packageChanges);
+    expect(ctx.services.updates.job(job.id)?.source).toBe("simulated");
 
     const notes = await json<NotificationList>(
       await viewer.get("/api/notifications?category=updates"),
@@ -75,6 +108,34 @@ describe("update manager", () => {
       { action: "updates.refresh", outcome: "success", target: "lists" },
       { action: "updates.upgrade", outcome: "success", target: "curl tzdata" },
     ]);
+  });
+
+  it("persists APT upgrade-all changes even when the stored output has rolled over", async () => {
+    const { ctx, admin } = await withRoles();
+    ctx.agent.streamHandlers.set("apt.upgrade", async function* () {
+      yield await Promise.resolve({
+        type: "line",
+        text: "Unpacking libcurl4:arm64 (8.6.1-1) over (8.6.0-2) ...",
+      });
+      yield { type: "line", text: "Setting up libcurl4:arm64 (8.6.1-1) ..." };
+      yield { type: "line", text: "Unpacking new-dependency (1.0) ..." };
+      yield { type: "line", text: "Setting up new-dependency (1.0) ..." };
+      for (let i = 0; i < 80; i++) yield { type: "line", text: "a".repeat(2000) };
+      yield { type: "done", ok: true, exitCode: 0, upgraded: 1, busy: false, source: "simulated" };
+    });
+    const job = await json<UpdateJobView>(
+      await admin.post("/api/updates/upgrade", { all: true, confirm: true }),
+    );
+    const done = await finished(ctx, job.id);
+    expect(done.output).not.toContain("libcurl4");
+    expect(done).toMatchObject({
+      packages: null,
+      source: "simulated",
+      packageChanges: [
+        { kind: "upgraded", id: "libcurl4:arm64", before: "8.6.0-2", after: "8.6.1-1" },
+        { kind: "installed", id: "new-dependency", before: null, after: "1.0" },
+      ],
+    });
   });
 
   it("reports failed upgrades and marks jobs interrupted by a restart", async () => {

@@ -75,6 +75,7 @@ function handlers(overrides: Partial<OperationHandlers> = {}): OperationHandlers
     "software.plan": notUsed,
     "software.check": notUsed,
     "software.apply": notUsed,
+    "software.historyMetadata": notUsed,
     "files.share.inspect": notUsed,
     "sharing.status": notUsed,
     "sharing.mount.apply": notUsed,

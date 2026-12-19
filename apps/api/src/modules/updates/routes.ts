@@ -19,6 +19,13 @@ import type { UpdateJobEvent } from "./update-service.ts";
 
 const JobParams = z.strictObject({ id: z.string().uuid() });
 const PackageParams = z.strictObject({ name: PackageNameSchema });
+const PackageHistoryParams = JobParams.extend({
+  index: z
+    .string()
+    .regex(/^\d{1,4}$/)
+    .transform(Number),
+  kind: z.enum(["notes", "icon"]),
+});
 
 /** The update manager (docs/updates.md); changes need system:manage and an explicit request. */
 export function updateRoutes(services: Services): Hono<AppEnv> {
@@ -32,7 +39,7 @@ export function updateRoutes(services: Services): Hono<AppEnv> {
     try {
       return c.json({
         updates: await services.agent.call("apt.updates", {}, actor(c)),
-        running: updates.jobs().find((job) => job.status === "running") ?? null,
+        running: updates.runningJob(),
       });
     } catch (error) {
       throw toApiError(error);
@@ -108,6 +115,34 @@ export function updateRoutes(services: Services): Hono<AppEnv> {
     const job = updates.job(id);
     if (!job) throw notFound("Update job");
     return c.json(job);
+  });
+
+  app.get("/jobs/:id/packages/:index/:kind", async (c) => {
+    const { id, index, kind } = parseParams(c, PackageHistoryParams);
+    const entry = updates.packageAt(id, index);
+    if (!entry) throw notFound("Update job package");
+    const { manager, change, source } = entry;
+    let value: string | null;
+    if (change.kind === "removed") {
+      value = kind === "icon" ? (change.icon ?? null) : null;
+    } else {
+      try {
+        value = await services.agent.call(
+          "software.historyMetadata",
+          { manager, id: change.id, kind, version: change.after, source },
+          actor(c),
+        );
+      } catch (error) {
+        throw toApiError(error);
+      }
+    }
+    if (kind === "notes") return c.json({ notes: value });
+    if (!value) return c.body(null, 204, { "Cache-Control": "private, max-age=300" });
+    return c.body(new Uint8Array(Buffer.from(value, "base64")), 200, {
+      "Content-Type": "image/png",
+      "Cache-Control": "private, max-age=300",
+      "X-Content-Type-Options": "nosniff",
+    });
   });
 
   /** Live apt output (`event: line`) until `event: done`. */

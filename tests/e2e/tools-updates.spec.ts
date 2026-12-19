@@ -144,7 +144,72 @@ test("pending updates are listed, inspected and upgraded only after confirmation
 
   await app.getByRole("tab", { name: "Geçmiş" }).click();
   await expect(app).toContainText("1 paket güncellendi");
-  await expect(app).toContainText("curl");
+  const history = app.getByTestId("update-history");
+  await expect(history).toHaveRole("table");
+  await expect(history.getByRole("columnheader")).toHaveText([
+    "İşlem",
+    "Kaynak",
+    "Kullanıcı",
+    "Zaman",
+  ]);
+  // The first curl job is the older of the two single-package upgrades.
+  const curlJob = history
+    .getByTestId("update-history-job")
+    .filter({ hasText: "1 paket güncellendi" })
+    .last();
+  await expect(curlJob).toHaveAttribute("aria-expanded", "false");
+  await curlJob.focus();
+  await page.keyboard.press("Enter");
+  await expect(curlJob).toHaveAttribute("aria-expanded", "true");
+  await history.locator("summary").filter({ hasText: "Güncellenen paketler" }).click();
+  await history.locator("summary").filter({ hasText: "curl" }).click();
+  await expect(history).toContainText("8.5.0-2ubuntu10.6");
+  await expect(history).toContainText("8.5.0-2ubuntu10.7");
+  await expect(history).toContainText("Sürüm notları");
+  await expect(history).toContainText("Simulated package update for local testing.");
+  await history.screenshot({
+    path: test.info().outputPath("desktop-history.png"),
+    animations: "disabled",
+  });
+  const timestamp = history
+    .getByRole("row")
+    .filter({ has: page.locator('[aria-expanded="true"]') })
+    .getByRole("cell")
+    .last();
+  const timeBox = (await timestamp.boundingBox())!;
+  await page.mouse.click(timeBox.x + timeBox.width / 2, timeBox.y + timeBox.height / 2);
+  await expect(curlJob).toHaveAttribute("aria-expanded", "false");
+  await expect(history.getByText("Sürüm notları", { exact: true })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page
+    .getByTestId("mobile-shell")
+    .getByRole("button", { name: "Güncellemeler", exact: true })
+    .click();
+  const mobile = page.getByTestId("updates-app");
+  await mobile.getByRole("tab", { name: "Geçmiş" }).click();
+  const mobileHistory = mobile.getByTestId("update-history");
+  await expect(mobileHistory.getByRole("columnheader")).toHaveText(["İşlem", "Zaman"]);
+  await mobileHistory
+    .getByTestId("update-history-job")
+    .filter({ hasText: "1 paket güncellendi" })
+    .last()
+    .click();
+  await mobileHistory.locator("summary").filter({ hasText: "Güncellenen paketler" }).click();
+  await mobileHistory.locator("summary").filter({ hasText: "curl" }).click();
+  await expect(mobileHistory).toContainText("Simulated package update for local testing.");
+  const jobWidth = await mobileHistory
+    .getByRole("rowheader")
+    .first()
+    .evaluate((el) => el.clientWidth);
+  expect(jobWidth).toBeGreaterThan(240);
+  await page.screenshot({
+    path: test.info().outputPath("mobile-history.png"),
+    animations: "disabled",
+  });
+  await expect(mobileHistory.getByText("Sürüm notları", { exact: true })).toBeVisible();
+  expect(await mobile.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test("installed programs show their last use and are removed only after a previewed plan", async ({
@@ -196,8 +261,15 @@ test("installed programs show their last use and are removed only after a previe
   await expect(list).toContainText("Bu filtreyle eşleşen program yok.");
 
   await app.getByRole("tab", { name: "Geçmiş" }).click();
-  await expect(app).toContainText("Kaldırılan paket: 1");
-  await expect(app).toContainText("cowsay");
+  const history = app.getByTestId("update-history");
+  await history
+    .getByTestId("update-history-job")
+    .filter({ hasText: "Kaldırılan paket: 1" })
+    .first()
+    .click();
+  await history.locator("summary").filter({ hasText: "Kaldırılan paketler" }).click();
+  await expect(history.getByText("cowsay", { exact: true })).toBeVisible();
+  await expect(history.getByText("3.03+dfsg2-8", { exact: true })).toBeVisible();
 });
 
 test("installed programs support bulk selection, click details, context actions and an explicit AI summary", async ({

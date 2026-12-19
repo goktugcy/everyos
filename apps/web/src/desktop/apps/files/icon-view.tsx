@@ -1,6 +1,6 @@
 import type { FileEntry } from "@everyos/shared";
 import type { LucideIcon } from "lucide-react";
-import type { DragEvent, MouseEvent, ReactNode } from "react";
+import type { DragEvent, HTMLAttributes, MouseEvent, ReactNode } from "react";
 import { cn } from "../../../lib/cn.ts";
 import type { MenuEntry } from "../../menus/menu-model.ts";
 import { ContextMenuArea } from "../../menus/menus.tsx";
@@ -9,7 +9,17 @@ import { FolderIcon } from "./folder-icon.tsx";
 import { FileTypeIcon } from "./file-type-icon.tsx";
 import { IconLabel } from "../../../components/ui/icon-label.tsx";
 
-interface ItemProps {
+interface ItemProps extends Pick<
+  HTMLAttributes<HTMLElement>,
+  | "onContextMenu"
+  | "onKeyDown"
+  | "tabIndex"
+  | "onPointerDown"
+  | "onPointerMove"
+  | "onPointerUp"
+  | "onPointerCancel"
+  | "onLostPointerCapture"
+> {
   "data-name": string;
   "data-testid": string;
   "aria-selected": boolean;
@@ -19,7 +29,6 @@ interface ItemProps {
   onDragLeave: (() => void) | undefined;
   onDrop: ((event: DragEvent) => unknown) | undefined;
   onClick: (event: MouseEvent) => void;
-  onContextMenu: () => void;
   onDoubleClick: () => void;
 }
 
@@ -41,9 +50,11 @@ export function FileIconView({
   badge,
   location,
   pinned,
+  actionsButton,
 }: {
   location: FileLocation | null;
   pinned?: ReactNode;
+  actionsButton?: (entry: FileEntry, className: string) => ReactNode;
   entries: FileEntry[];
   selected: ReadonlySet<string>;
   renaming: string | null;
@@ -69,7 +80,11 @@ export function FileIconView({
         const thumb = thumbnail(entry);
         const Badge = badge(entry);
         return (
-          <ContextMenuArea key={entry.name} entries={() => menuFor(entry)}>
+          <ContextMenuArea
+            key={entry.name}
+            entries={() => menuFor(entry)}
+            disabled={Boolean(actionsButton)}
+          >
             <li
               {...itemProps(entry)}
               aria-label={entry.name}
@@ -77,10 +92,13 @@ export function FileIconView({
                 "flex cursor-default select-none flex-col items-center gap-1 rounded-lg p-1.5",
                 isCut(entry) && "opacity-50",
                 "relative hover:z-20",
+                actionsButton &&
+                  "file-touch-target outline-none active:bg-hover/15 focus-visible:ring-2 focus-visible:ring-accent",
                 isSelected && "z-10 bg-hover/15 ring-1 ring-accent/30",
                 dropTarget === `row:${entry.name}` && "ring-2 ring-accent",
               )}
             >
+              {renaming !== entry.name ? actionsButton?.(entry, "absolute end-0 top-0 z-10") : null}
               <div className="relative grid size-[68px] place-items-center rounded-lg">
                 {folder ? (
                   <FolderIcon

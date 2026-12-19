@@ -33,6 +33,7 @@ export * from "./apt/manager.ts";
 export * from "./simulated/apt-simulator.ts";
 export * from "./simulated/software-simulator.ts";
 export * from "./software/manager.ts";
+export * from "./software/history-metadata.ts";
 export * from "./software/usage.ts";
 
 export * from "./collect/power.ts";

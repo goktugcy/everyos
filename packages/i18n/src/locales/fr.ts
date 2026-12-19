@@ -3293,6 +3293,7 @@ export const fr: LocaleMessages = {
     menu: {
       open: "Ouvrir",
       download: "Télécharger",
+      actionsFor: "Actions pour {{name}}",
       downloadVideo: "Télécharger la vidéo",
       cut: "Couper",
       copy: "Copier",
@@ -3456,6 +3457,19 @@ export const fr: LocaleMessages = {
     unavailable:
       "Le gestionnaire de paquets APT est introuvable sur ce serveur ; les mises à jour ne peuvent être gérées que sur les systèmes basés sur Debian et Ubuntu.",
     noHistory: "Aucune opération de mise à jour pour l’instant.",
+    history: {
+      upgraded: "Paquets mis à jour",
+      removed: "Paquets supprimés",
+      installed: "Paquets installés",
+      notes: "Notes de version",
+      noNotes: "Aucune note disponible pour cette version.",
+      requested: "Paquets sélectionnés",
+      incomplete:
+        "Les détails des paquets sont incomplets. La sortie enregistrée figure ci-dessous.",
+      purged: "La suppression a utilisé l’option de purge du gestionnaire de paquets.",
+      upgradeCompleted: "Mise à jour terminée",
+      versionChange: "De {{before}} à {{after}}",
+    },
     columns: {
       package: "Paquet",
       current: "Version installée",

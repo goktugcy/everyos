@@ -344,6 +344,53 @@ test.describe("Code Editor", () => {
   });
 });
 
+test.describe("Mobile text editor", () => {
+  test.use({ hasTouch: true });
+
+  test("a single tap hands a text document to the installed editor and Back returns to Files", async ({
+    page,
+  }) => {
+    const editor = OFFICIAL.find((app) => app.slug === "text")!;
+    const installed = `/api/desktop-apps/installed/${editor.id}`;
+    const name = `mobile-${Date.now()}.txt`;
+    await api(page, "DELETE", installed, { confirm: true });
+    await install(page, editor);
+    try {
+      const written = await api(page, "PUT", "/api/files/text", {
+        root: "dev",
+        path: name,
+        content: "Selected on mobile",
+        etag: null,
+      });
+      expect(written.status).toBe(200);
+      await page.setViewportSize({ width: 375, height: 812 });
+      const shell = page.getByTestId("mobile-shell");
+      await shell.getByRole("button", { name: "Dosyalar", exact: true }).tap();
+      await shell.getByRole("button", { name: "Konumlar", exact: true }).tap();
+      await page.getByRole("dialog").getByRole("button", { name: "Development files" }).tap();
+      const file = shell.getByTestId("file-row").filter({ hasText: name });
+      await file.tap();
+      const frame = shell.frameLocator('[data-testid="desktop-app-frame"]');
+      await expect(frame.getByRole("textbox", { name: `${name} metni` })).toContainText(
+        "Selected on mobile",
+      );
+      const save = frame.getByRole("button", { name: "Kaydet", exact: true });
+      await expect(save).toBeVisible();
+      expect((await save.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      expect((await save.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+      await page.screenshot({
+        path: test.info().outputPath("mobile-official.png"),
+        animations: "disabled",
+      });
+      await shell.getByRole("button", { name: "Geri", exact: true }).tap();
+      await expect(file).toBeVisible();
+    } finally {
+      await api(page, "POST", "/api/files/delete", { root: "dev", paths: [name], confirm: true });
+      await api(page, "DELETE", installed, { confirm: true });
+    }
+  });
+});
+
 test.describe("PDF Viewer", () => {
   const pdf = OFFICIAL.find((app) => app.slug === "pdf")!;
   test.afterEach(async ({ page }) => {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UpdatePackageChangeSchema } from "./updates.ts";
 import { SUPPORTED_LOCALES } from "../locale.ts";
 import {
   SOFTWARE_BLOCKS,
@@ -171,6 +172,8 @@ export const SoftwareApplyEventSchema = z.discriminatedUnion("type", [
     exitCode: z.number().int().nullable(),
     changed: z.number().int().nonnegative().nullable(),
     busy: z.boolean(),
+    changes: z.array(UpdatePackageChangeSchema).max(2000).optional(),
+    source: source.optional(),
   }),
 ]);
 

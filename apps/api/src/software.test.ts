@@ -109,6 +109,11 @@ describe("installed software", () => {
   it("removes exactly the confirmed plan in the background with history, audit and notifications", async () => {
     const { ctx, admin, viewer } = await withRoles();
     const request = removal(["nginx"]);
+    const icon =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+    ctx.agent.handlers.set("software.historyMetadata", (params) =>
+      (params as { id: string }).id === "nginx" ? icon : null,
+    );
     const preview = await plan(admin, request);
     const response = await admin.post("/api/updates/software/remove", {
       request,
@@ -135,6 +140,13 @@ describe("installed software", () => {
     expect(after.entries.some((entry) => entry.id.startsWith("nginx"))).toBe(false);
     const history = await json<{ jobs: UpdateJobView[] }>(await viewer.get("/api/updates/jobs"));
     expect(history.jobs[0]).toMatchObject({ action: "remove", manager: "apt", purge: false });
+    expect(JSON.stringify(history)).not.toContain(icon);
+    ctx.agent.handlers.set("software.historyMetadata", () => null);
+    const saved = await viewer.get(`/api/updates/jobs/${job.id}/packages/0/icon`);
+    expect(saved.headers.get("Content-Type")).toBe("image/png");
+    expect(Buffer.from(await saved.arrayBuffer()).toString("base64")).toBe(icon);
+    const missing = await viewer.get(`/api/updates/jobs/${job.id}/packages/1/icon`);
+    expect(missing.status).toBe(204);
 
     const notes = await json<NotificationList>(
       await viewer.get("/api/notifications?category=updates"),

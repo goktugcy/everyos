@@ -26,6 +26,14 @@ export const UPDATE_JOB_ACTIONS = ["refresh", "upgrade", "remove", "autoremove"]
 
 export type UpdateJobAction = (typeof UPDATE_JOB_ACTIONS)[number];
 
+export interface UpdatePackageChange {
+  id: string;
+  kind: "upgraded" | "installed" | "removed";
+  name?: string | undefined;
+  before: string | null;
+  after: string | null;
+}
+
 export interface UpdateJobView {
   id: string;
   action: UpdateJobAction;
@@ -36,7 +44,10 @@ export interface UpdateJobView {
    * Remove: the confirmed packages (including dependents); autoremove: those removed.
    */
   packages: string[] | null;
-  /** Removal also deleted configuration and data. */
+  /** Confirmed changes; null when no package-level result was recorded. */
+  packageChanges: UpdatePackageChange[] | null;
+  source: "host" | "simulated" | null;
+  /** The removal included the package manager's purge option. */
   purge: boolean;
   status: "running" | "succeeded" | "failed" | "interrupted";
   username: string | null;

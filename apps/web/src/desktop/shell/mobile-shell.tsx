@@ -7,10 +7,11 @@ import { useTranslation } from "react-i18next";
 import { LogoMark } from "../../components/brand/logo.tsx";
 import { IconLabel } from "../../components/ui/icon-label.tsx";
 import { Clock } from "../../features/shell/clock.tsx";
+import { randomId } from "../../lib/random-id.ts";
 import { usePermissions, useSessionStore } from "../../stores/session-store.ts";
-import { AppHostContext, type AppHost } from "../apps/app-context.ts";
+import { AppHostContext, type AppHost, type AppNavigation } from "../apps/app-context.ts";
 import { AppIcon } from "../apps/app-icon.tsx";
-import { allowedApps, getApp } from "../apps/registry.ts";
+import { allowedApps, getApp, isAppAllowed } from "../apps/registry.ts";
 import type { AppId } from "../apps/types.ts";
 import { searchEntries } from "../launcher/search.ts";
 import { LockScreen } from "../lock/lock-screen.tsx";
@@ -28,6 +29,7 @@ import { AppContent } from "../windows/app-content.tsx";
 import { useDesktopApps } from "../desktop-apps/store.ts";
 
 interface OpenApp {
+  windowId: string;
   appId: AppId;
   appState: unknown;
   title: string;
@@ -47,7 +49,8 @@ export function MobileShell() {
   const signOut = useSessionStore((state) => state.signOut);
   const theme = useThemeStore((state) => state.theme);
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<OpenApp | null>(null);
+  const [stack, setStack] = useState<OpenApp[]>([]);
+  const open = stack.at(-1);
   useAutoLock();
 
   const apps = useMemo(
@@ -64,33 +67,57 @@ export function MobileShell() {
     50,
   );
 
+  const navigation = useMemo<AppNavigation>(
+    () => ({
+      openApp(appId, options) {
+        const manifest = getApp(appId);
+        if (!manifest || !isAppAllowed(manifest, permissions)) return null;
+        const windowId = `mobile:${randomId()}`;
+        setStack((current) => [
+          ...current,
+          { windowId, appId, appState: options?.appState, title: "" },
+        ]);
+        return windowId;
+      },
+      setAppState: (windowId, appState) =>
+        setStack((current) =>
+          current.map((app) => (app.windowId === windowId ? { ...app, appState } : app)),
+        ),
+    }),
+    [permissions],
+  );
   const host = useMemo<AppHost | null>(
     () =>
       open
         ? {
-            windowId: "mobile",
+            windowId: open.windowId,
             appState: open.appState,
-            setAppState: (appState) =>
-              setOpen((current) => (current ? { ...current, appState } : current)),
-            setTitle: (title) => setOpen((current) => (current ? { ...current, title } : current)),
-            close: () => setOpen(null),
+            setAppState: (appState) => navigation.setAppState(open.windowId, appState),
+            setTitle: (title) =>
+              setStack((current) =>
+                current.map((app) => (app.windowId === open.windowId ? { ...app, title } : app)),
+              ),
+            close: () =>
+              setStack((current) => current.filter((app) => app.windowId !== open.windowId)),
+            navigation,
           }
         : null,
-    [open],
+    [open, navigation],
   );
   const manifest = open ? getApp(open.appId) : undefined;
+  const openFromHeader = (appId: string, appState?: Record<string, unknown>) => {
+    const launch = () => navigation.openApp(appId as AppId, { appState });
+    if (host) void requestClose(host.windowId, launch);
+    else launch();
+  };
   const bell = (
     <NotificationBell
-      className="grid size-9 place-items-center rounded-everyos-sm text-fg hover:bg-hover/10"
-      onOpenApp={(appId, appState) => setOpen({ appId, appState, title: "" })}
+      className="grid size-11 place-items-center rounded-everyos-sm text-fg hover:bg-hover/10"
+      onOpenApp={openFromHeader}
     />
   );
   const canPower = permissions.includes("system:manage");
-  const storage = (
-    <MobileStorage
-      onOpenApp={(appId, appState) => setOpen({ appId: appId as AppId, appState, title: "" })}
-    />
-  );
+  const storage = <MobileStorage onOpenApp={openFromHeader} />;
 
   return (
     <>
@@ -104,21 +131,21 @@ export function MobileShell() {
           fallback={{ kind: "preset", id: DEFAULT_WALLPAPER_PRESET_ID }}
         />
         <header className="glass-strong relative z-10 flex h-12 shrink-0 items-center gap-2 rounded-none border-x-0 border-t-0 px-3 pt-[env(safe-area-inset-top)]">
-          {open && manifest ? (
+          {open && manifest && host ? (
             <>
               <button
                 type="button"
-                onClick={() => void requestClose("mobile", () => setOpen(null))}
-                className="flex h-9 items-center gap-1 rounded-everyos-sm pr-2 text-sm text-fg hover:bg-hover/10"
+                onClick={() => void requestClose(host.windowId, () => host.close())}
+                className="flex min-h-11 items-center gap-1 rounded-everyos-sm pr-2 text-sm text-fg hover:bg-hover/10"
                 aria-label={t("mobile.back")}
               >
                 <ChevronLeft className="size-5" aria-hidden />
-                {t("mobile.home")}
+                {stack.length > 1 ? t("mobile.back") : t("mobile.home")}
               </button>
               <h1 className="min-w-0 flex-1 truncate text-center text-sm font-semibold">
                 {open.title || appTitle(manifest, t)}
               </h1>
-              <span className="flex w-20 justify-end">
+              <span className="flex w-22 justify-end">
                 {storage}
                 {bell}
               </span>
@@ -139,7 +166,7 @@ export function MobileShell() {
         {open && host ? (
           <main className="glass-strong relative z-10 m-0 min-h-0 flex-1 rounded-none border-0">
             <AppHostContext.Provider value={host}>
-              <AppContent appId={open.appId} />
+              <AppContent key={open.windowId} appId={open.appId} />
             </AppHostContext.Provider>
           </main>
         ) : (
@@ -163,7 +190,7 @@ export function MobileShell() {
                   <button
                     type="button"
                     aria-label={app.title}
-                    onClick={() => setOpen({ appId: app.id, appState: undefined, title: "" })}
+                    onClick={() => navigation.openApp(app.id)}
                     className="flex w-full flex-col items-center gap-1.5 rounded-everyos-md p-1 outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <AppIcon manifest={app} size={56} />
@@ -236,7 +263,7 @@ function MobileStorage({
     <>
       <button
         type="button"
-        className="grid size-9 place-items-center rounded-everyos-sm text-fg hover:bg-hover/10"
+        className="grid size-11 place-items-center rounded-everyos-sm text-fg hover:bg-hover/10"
         aria-label={t("transfers.storage")}
         data-testid="mobile-storage"
         onClick={() => setOpen(true)}

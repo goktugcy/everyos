@@ -3281,6 +3281,7 @@ export const it: LocaleMessages = {
     menu: {
       open: "Apri",
       download: "Scarica",
+      actionsFor: "Azioni per {{name}}",
       downloadVideo: "Scarica video",
       cut: "Taglia",
       copy: "Copia",
@@ -3445,6 +3446,19 @@ export const it: LocaleMessages = {
     unavailable:
       "Il gestore di pacchetti APT non è stato trovato su questo server; gli aggiornamenti possono essere gestiti solo su sistemi basati su Debian e Ubuntu.",
     noHistory: "Ancora nessuna operazione di aggiornamento.",
+    history: {
+      upgraded: "Pacchetti aggiornati",
+      removed: "Pacchetti rimossi",
+      installed: "Pacchetti installati",
+      notes: "Note di rilascio",
+      noNotes: "Non ci sono note disponibili per questa versione.",
+      requested: "Pacchetti selezionati",
+      incomplete:
+        "I dettagli dei pacchetti sono incompleti. Consulta il registro dell’operazione qui sotto.",
+      purged: "La rimozione ha usato l’opzione di pulizia del gestore pacchetti.",
+      upgradeCompleted: "Aggiornamento completato",
+      versionChange: "Da {{before}} a {{after}}",
+    },
     columns: {
       package: "Pacchetto",
       current: "Versione installata",
