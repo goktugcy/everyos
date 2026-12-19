@@ -1236,14 +1236,27 @@ export default function FilesApp() {
     </th>
   );
 
+  const openNetwork = () => {
+    setLocationsOpen(false);
+    host.setAppState({ ...(host.appState as object | undefined), place: "network" });
+  };
+  const networkButton = (
+    <button
+      type="button"
+      className={toolbarButton}
+      aria-label={t("sharing.title")}
+      title={t("sharing.title")}
+      onClick={openNetwork}
+    >
+      <Network className="size-4" aria-hidden />
+    </button>
+  );
+
   const sidebar = (
     <FilesSidebar
       navigation={host.navigation}
       networkOpen={networkOpen}
-      onNetwork={() => {
-        setLocationsOpen(false);
-        host.setAppState({ ...(host.appState as object | undefined), place: "network" });
-      }}
+      onNetwork={openNetwork}
       roots={roots}
       system={system}
       location={location}
@@ -1413,17 +1426,7 @@ export default function FilesApp() {
               >
                 {folderName}
               </h2>
-              <button
-                type="button"
-                className={cn(toolbarButton, mobile && "hidden")}
-                aria-label={t("sharing.title")}
-                title={t("sharing.title")}
-                onClick={() =>
-                  host.setAppState({ ...(host.appState as object | undefined), place: "network" })
-                }
-              >
-                <Network className="size-4" aria-hidden />
-              </button>
+              {!mobile && networkButton}
 
               <div
                 role="group"
@@ -1525,6 +1528,7 @@ export default function FilesApp() {
                     <EyeOff className="size-4" aria-hidden />
                   )}
                 </button>
+                {mobile && networkButton}
                 <button
                   type="button"
                   className={cn(toolbarButton, mobile && "hidden")}
