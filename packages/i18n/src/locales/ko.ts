@@ -3224,6 +3224,7 @@ export const ko: LocaleMessages = {
     menu: {
       open: "열기",
       download: "다운로드",
+      actionsFor: "{{name}} 작업",
       downloadVideo: "동영상 다운로드",
       cut: "잘라내기",
       copy: "복사",
@@ -3381,6 +3382,18 @@ export const ko: LocaleMessages = {
     unavailable:
       "이 서버에서 APT 패키지 관리자를 찾을 수 없습니다. 업데이트는 Debian 및 Ubuntu 기반 시스템에서만 관리할 수 있습니다.",
     noHistory: "아직 업데이트 작업 내역이 없습니다.",
+    history: {
+      upgraded: "업데이트된 패키지",
+      removed: "제거된 패키지",
+      installed: "설치된 패키지",
+      notes: "릴리스 노트",
+      noNotes: "이 버전의 릴리스 노트를 사용할 수 없습니다.",
+      requested: "선택한 패키지",
+      incomplete: "일부 패키지의 상세 정보가 없습니다. 아래에 기록된 출력을 확인할 수 있습니다.",
+      purged: "패키지 관리자의 설정 정리 옵션을 사용하여 제거했습니다.",
+      upgradeCompleted: "업데이트 완료",
+      versionChange: "{{before}}에서 {{after}}로",
+    },
     columns: {
       package: "패키지",
       current: "설치된 버전",

@@ -27,6 +27,7 @@ import {
   LayoutGrid,
   Link,
   List,
+  MapPin,
   Palette,
   Pencil,
   RefreshCw,
@@ -57,6 +58,7 @@ import { DriveFolderPicker } from "../../../features/drive/pickers.tsx";
 import { shownVolumes, useLiveDisks } from "../../../features/disks/disks.tsx";
 import { useTranslation } from "react-i18next";
 import { Alert } from "../../../components/ui/alert.tsx";
+import { Dialog } from "../../../components/ui/dialog.tsx";
 import { ApiRequestError, uploadWithProgress } from "../../../lib/api.ts";
 import { cn } from "../../../lib/cn.ts";
 import { errorMessage } from "../../../lib/errors.ts";
@@ -97,6 +99,7 @@ import {
 import { FILES_FOLDER_ICONS as FOLDER_ICONS, FilesSidebar } from "./sidebar.tsx";
 import { FolderIconDialog } from "../settings/folder-icon-picker.tsx";
 import { FileIconView } from "./icon-view.tsx";
+import { FileActionsButton, FileActionsSheet, useFileLongPress } from "./mobile-actions.tsx";
 import { ApplicationsEntry } from "./applications-entry.tsx";
 import ApplicationsApp from "../store/applications-app.tsx";
 import type { QuickShareRequest } from "../../../features/sharing/quick-share-dialog.tsx";
@@ -116,7 +119,7 @@ type SortKey = "name" | "size" | "modifiedAt" | "kind";
 const DRAG_TYPE = FILES_DRAG_TYPE;
 
 const toolbarButton =
-  "grid size-8 shrink-0 place-items-center rounded-everyos-sm text-fg-muted outline-none hover:bg-hover/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40 disabled:hover:bg-transparent";
+  "grid size-8 shrink-0 place-items-center rounded-everyos-sm text-fg-muted outline-none hover:bg-hover/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40 disabled:hover:bg-transparent max-md:size-11";
 
 function useLocationState(roots: FileRootView[] | null) {
   const host = useAppHost();
@@ -140,6 +143,11 @@ export default function FilesApp() {
   const [system, setSystem] = useState<FileRootsResponse["system"] | null>(null);
   const [rootsError, setRootsError] = useState<unknown>(null);
   const { location, host } = useLocationState(roots);
+  const mobile = Boolean(host.navigation);
+  const longPress = useFileLongPress();
+  const [mobileMenu, setMobileMenu] = useState<{ name: string; entries: MenuEntry[] } | null>(null);
+  const menuTrigger = useRef<HTMLElement | null>(null);
+  const [locationsOpen, setLocationsOpen] = useState(false);
   const applicationsOpen =
     canReadApps && (host.appState as { place?: unknown } | undefined)?.place === "applications";
   const driveView = useDriveAccount((state) => state.view);
@@ -290,6 +298,7 @@ export default function FilesApp() {
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
 
   const go = (next: FileLocation, record = true) => {
+    setLocationsOpen(false);
     endMarquee();
     if (location && record) {
       setBack((stack) => [...stack.slice(-49), location]);
@@ -307,6 +316,7 @@ export default function FilesApp() {
     });
   };
   const openApplications = () => {
+    setLocationsOpen(false);
     endMarquee();
     setSelected(new Set());
     setRenaming(null);
@@ -319,6 +329,7 @@ export default function FilesApp() {
     });
   };
   const openDrive = (folder = "root") => {
+    setLocationsOpen(false);
     endMarquee();
     setSelected(new Set());
     setRenaming(null);
@@ -335,6 +346,7 @@ export default function FilesApp() {
       view={view}
       onOpen={openApplications}
       onSelect={() => setSelected(new Set())}
+      mobile={mobile}
     />
   ) : null;
 
@@ -386,10 +398,12 @@ export default function FilesApp() {
     else if (kind !== "link" && isZipFile(entry.name))
       setArchive({ id: randomId(), mode: "extract", location: target, writable });
     else if (kind !== "link" && appId) {
-      if (!openFileWithApp(target, appId))
+      if (!openFileWithApp(target, appId, host.navigation))
         setActionError(new ApiRequestError(403, "FORBIDDEN", "File application access denied"));
-    } else if (kind === "text") desktop.openWindow("everyos.editor", target);
-    else download([target.path]);
+    } else if (kind === "text") {
+      if (host.navigation) host.navigation.openApp("everyos.editor", { appState: target });
+      else desktop.openWindow("everyos.editor", target);
+    } else download([target.path]);
   };
 
   const download = (paths: string[]) => {
@@ -668,7 +682,7 @@ export default function FilesApp() {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (renaming || !location) return;
+    if (renaming || !location || (event.target as Element).closest("button")) return;
     if (event.key === "Escape") {
       endMarquee();
       setSelected(new Set());
@@ -773,7 +787,7 @@ export default function FilesApp() {
       "data-name": entry.name,
       "data-testid": "file-row",
       "aria-selected": isSelected,
-      draggable: writable && renaming !== entry.name,
+      draggable: !mobile && writable && renaming !== entry.name,
       onDragStart: (event: DragEvent) => {
         if (!location) return;
         const names = isSelected ? [...selected] : [entry.name];
@@ -794,11 +808,43 @@ export default function FilesApp() {
             location &&
             drop(event, { root: location.root, path: joinPath(location.path, entry.name) })
         : undefined,
-      onClick: (event: React.MouseEvent) => select(entry.name, event),
-      onContextMenu: () => {
+      onClick: (event: React.MouseEvent) => {
+        if (mobile) {
+          if (!mobileMenu && !longPress.consumeClick() && renaming !== entry.name) open(entry);
+        } else select(entry.name, event);
+      },
+      onContextMenu: (event: React.MouseEvent<HTMLElement>) => {
+        if (mobile) {
+          if ((event.target as Element).closest("input")) return;
+          event.preventDefault();
+          if (!mobileMenu) showActions(entry, event.currentTarget);
+          return;
+        }
         if (!isSelected) setSelected(new Set([entry.name]));
       },
-      onDoubleClick: () => open(entry),
+      onDoubleClick: () => {
+        if (!mobile) open(entry);
+      },
+      ...(mobile
+        ? {
+            tabIndex: 0,
+            onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+              if (event.key === "Enter" && event.target === event.currentTarget) {
+                event.preventDefault();
+                event.stopPropagation();
+                open(entry);
+              }
+            },
+            onPointerDown: (event: ReactPointerEvent<HTMLElement>) => {
+              const trigger = event.currentTarget;
+              longPress.start(event, () => showActions(entry, trigger));
+            },
+            onPointerMove: longPress.move,
+            onPointerUp: longPress.cancel,
+            onPointerCancel: longPress.cancel,
+            onLostPointerCapture: longPress.cancel,
+          }
+        : {}),
     };
   };
 
@@ -821,7 +867,11 @@ export default function FilesApp() {
       autoFocus
       defaultValue={entry.name}
       aria-label={t("files.menu.rename")}
-      className={cn("glass-inset rounded px-1 text-sm outline-none", className)}
+      className={cn(
+        "glass-inset rounded px-1 text-sm outline-none",
+        className,
+        mobile && "text-base",
+      )}
       onFocus={(event) => {
         const dot = entry.name.lastIndexOf(".");
         event.currentTarget.setSelectionRange(
@@ -842,14 +892,40 @@ export default function FilesApp() {
 
   /* ------------------------------- menus ------------------------------- */
 
+  const showActions = (entry: FileEntry, trigger: HTMLElement) => {
+    longPress.cancel();
+    menuTrigger.current = trigger;
+    setSelected(new Set([entry.name]));
+    const entries = itemMenu(entry).filter(
+      (item) => item.id !== "quick-share" || entry.type === "file",
+    );
+    setMobileMenu({ name: entry.name, entries });
+  };
+
+  const actionsButton = (entry: FileEntry, className?: string) => (
+    <FileActionsButton
+      name={entry.name}
+      {...(className ? { className } : {})}
+      onClick={(trigger) => showActions(entry, trigger)}
+    />
+  );
+
   const itemMenu = (entry: FileEntry): MenuEntry[] => {
     if (!location) return [];
-    const paths = selected.has(entry.name)
-      ? selectedPaths()
-      : [joinPath(location.path, entry.name)];
+    const paths =
+      !mobile && selected.has(entry.name) ? selectedPaths() : [joinPath(location.path, entry.name)];
     const single = paths.length === 1;
     const folder = isFolder(entry);
+    const openItem: MenuEntry = {
+      kind: "item",
+      id: "open",
+      label: t("files.menu.open"),
+      icon: <FolderOpen />,
+      disabled: !single,
+      onSelect: () => open(entry),
+    };
     return [
+      ...(mobile ? [openItem] : []),
       {
         kind: "item",
         id: "quick-share",
@@ -880,19 +956,14 @@ export default function FilesApp() {
             },
           ]
         : []),
-      {
-        kind: "item",
-        id: "open",
-        label: t("files.menu.open"),
-        icon: <FolderOpen />,
-        disabled: !single,
-        onSelect: () => open(entry),
-      },
+      ...(mobile ? [] : [openItem]),
       ...(single && folder
-        ? openTerminalEntries(t("desktop.menu.openTerminal"), permissions, {
-            root: location.root,
-            path: paths[0]!,
-          })
+        ? openTerminalEntries(
+            t("desktop.menu.openTerminal"),
+            permissions,
+            { root: location.root, path: paths[0]! },
+            host.navigation?.openApp,
+          )
         : []),
       {
         kind: "item",
@@ -1101,7 +1172,12 @@ export default function FilesApp() {
       onCheckedChange: () => setView("list"),
     },
     { kind: "separator", id: "s2" },
-    ...openTerminalEntries(t("desktop.menu.openTerminal"), permissions, location),
+    ...openTerminalEntries(
+      t("desktop.menu.openTerminal"),
+      permissions,
+      location,
+      host.navigation?.openApp,
+    ),
     {
       kind: "item",
       id: "refresh",
@@ -1110,6 +1186,17 @@ export default function FilesApp() {
       onSelect: refresh,
     },
   ];
+
+  const folderName = location?.path ? nameOf(location.path) : (root?.name ?? "");
+  const showFolderActions = (trigger: HTMLElement) => {
+    longPress.cancel();
+    menuTrigger.current = trigger;
+    setSelected(new Set());
+    setMobileMenu({
+      name: folderName,
+      entries: backgroundMenu().filter((entry) => entry.kind !== "check"),
+    });
+  };
 
   /* ------------------------------- render ------------------------------- */
 
@@ -1149,25 +1236,63 @@ export default function FilesApp() {
     </th>
   );
 
+  const openNetwork = () => {
+    setLocationsOpen(false);
+    host.setAppState({ ...(host.appState as object | undefined), place: "network" });
+  };
+  const networkButton = (
+    <button
+      type="button"
+      className={toolbarButton}
+      aria-label={t("sharing.title")}
+      title={t("sharing.title")}
+      onClick={openNetwork}
+    >
+      <Network className="size-4" aria-hidden />
+    </button>
+  );
+
+  const sidebar = (
+    <FilesSidebar
+      navigation={host.navigation}
+      networkOpen={networkOpen}
+      onNetwork={openNetwork}
+      roots={roots}
+      system={system}
+      location={location}
+      onGo={(next) => go(next)}
+      onSystem={(enabled) => void toggleSystem(enabled)}
+      applicationsOpen={applicationsOpen}
+      onApplications={canReadApps ? openApplications : undefined}
+      drive={driveView}
+      driveOpen={driveOpen}
+      onDrive={() => openDrive()}
+      drops={{ allowDrop, drop, dropTarget, clearDrop: () => setDropTarget(null) }}
+    />
+  );
+
   return (
     <div className="flex h-full min-h-0" data-testid="files-app">
-      <FilesSidebar
-        networkOpen={networkOpen}
-        onNetwork={() =>
-          host.setAppState({ ...(host.appState as object | undefined), place: "network" })
-        }
-        roots={roots}
-        system={system}
-        location={location}
-        onGo={(next) => go(next)}
-        onSystem={(enabled) => void toggleSystem(enabled)}
-        applicationsOpen={applicationsOpen}
-        onApplications={canReadApps ? openApplications : undefined}
-        drive={driveView}
-        driveOpen={driveOpen}
-        onDrive={() => openDrive()}
-        drops={{ allowDrop, drop, dropTarget, clearDrop: () => setDropTarget(null) }}
-      />
+      {mobile ? (
+        <>
+          <FileActionsSheet
+            name={mobileMenu?.name}
+            entries={mobileMenu?.entries ?? []}
+            onClose={() => setMobileMenu(null)}
+            onDismissFocus={() => menuTrigger.current?.focus({ preventScroll: true })}
+          />
+          <Dialog
+            open={locationsOpen}
+            onOpenChange={setLocationsOpen}
+            title={t("files.locations")}
+            className="file-actions-sheet"
+          >
+            {sidebar}
+          </Dialog>
+        </>
+      ) : (
+        sidebar
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         {networkOpen ? (
@@ -1237,7 +1362,18 @@ export default function FilesApp() {
           </>
         ) : (
           <>
-            <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line px-2 py-1.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line px-2 py-1.5 max-md:py-1">
+              {mobile ? (
+                <button
+                  type="button"
+                  className={toolbarButton}
+                  aria-label={t("files.locations")}
+                  aria-haspopup="dialog"
+                  onClick={() => setLocationsOpen(true)}
+                >
+                  <MapPin className="size-4" aria-hidden />
+                </button>
+              ) : null}
               <button
                 type="button"
                 className={toolbarButton}
@@ -1255,7 +1391,7 @@ export default function FilesApp() {
               </button>
               <button
                 type="button"
-                className={toolbarButton}
+                className={cn(toolbarButton, mobile && "max-[360px]:hidden")}
                 aria-label={t("files.forward")}
                 title={t("files.forward")}
                 disabled={forward.length === 0}
@@ -1282,27 +1418,20 @@ export default function FilesApp() {
               </button>
 
               <h2
-                className="min-w-0 flex-1 truncate px-1 text-[0.9rem] font-semibold"
+                className={cn(
+                  "min-w-0 flex-1 truncate px-1 text-[0.9rem] font-semibold",
+                  mobile && "sr-only",
+                )}
                 data-testid="files-title"
               >
-                {location?.path ? nameOf(location.path) : (root?.name ?? "")}
+                {folderName}
               </h2>
-              <button
-                type="button"
-                className={toolbarButton}
-                aria-label={t("sharing.title")}
-                title={t("sharing.title")}
-                onClick={() =>
-                  host.setAppState({ ...(host.appState as object | undefined), place: "network" })
-                }
-              >
-                <Network className="size-4" aria-hidden />
-              </button>
+              {!mobile && networkButton}
 
               <div
                 role="group"
                 aria-label={t("files.view.label")}
-                className="glass-inset flex h-8 shrink-0 items-center rounded-everyos-sm p-0.5"
+                className="glass-inset flex h-8 shrink-0 items-center rounded-everyos-sm p-0.5 max-md:h-12 max-sm:ms-auto"
               >
                 {(["icons", "list"] as const).map((mode) => (
                   <button
@@ -1313,7 +1442,7 @@ export default function FilesApp() {
                     title={t(`files.view.${mode}`)}
                     onClick={() => setView(mode)}
                     className={cn(
-                      "grid h-7 w-8 place-items-center rounded-[6px] outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                      "grid h-7 w-8 place-items-center rounded-[6px] outline-none focus-visible:ring-2 focus-visible:ring-accent max-md:size-11",
                       view === mode ? "bg-hover/15 text-fg" : "text-fg-muted hover:text-fg",
                     )}
                   >
@@ -1326,79 +1455,90 @@ export default function FilesApp() {
                 ))}
               </div>
 
-              <form
-                role="search"
-                className="glass-inset flex h-8 items-center gap-1.5 rounded-everyos-sm px-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!location || !searchText.trim()) return;
-                  filesApi.search(location, searchText.trim()).then(setResults, setActionError);
-                }}
+              {mobile && location ? (
+                <FileActionsButton name={folderName} onClick={showFolderActions} />
+              ) : null}
+              <div
+                className={
+                  mobile ? "flex min-w-0 flex-1 items-center gap-1 max-sm:basis-full" : "contents"
+                }
               >
-                <Search className="size-3.5 text-fg-subtle" aria-hidden />
-                <input
-                  value={searchText}
-                  onChange={(event) => setSearchText(event.target.value)}
-                  placeholder={t("files.search")}
-                  aria-label={t("files.search")}
-                  className="w-32 bg-transparent text-sm outline-none placeholder:text-fg-subtle"
-                />
-                {results ? (
-                  <button
-                    type="button"
-                    aria-label={t("files.clearSearch")}
-                    onClick={() => {
-                      setResults(null);
-                      setSearchText("");
-                    }}
-                  >
-                    <X className="size-3.5" aria-hidden />
-                  </button>
-                ) : null}
-              </form>
-              <button
-                type="button"
-                className={toolbarButton}
-                aria-label={t("files.menu.newFolder")}
-                title={t("files.menu.newFolder")}
-                disabled={!writable}
-                onClick={() => void createFolder()}
-              >
-                <FolderPlus className="size-4" aria-hidden />
-              </button>
-              <button
-                type="button"
-                className={toolbarButton}
-                aria-label={t("files.menu.upload")}
-                title={t("files.menu.upload")}
-                disabled={!writable}
-                onClick={() => uploadInput.current?.click()}
-              >
-                <Upload className="size-4" aria-hidden />
-              </button>
-              <button
-                type="button"
-                className={toolbarButton}
-                aria-pressed={hidden}
-                aria-label={t("files.showHidden")}
-                title={t("files.showHidden")}
-                onClick={() => setHidden((h) => !h)}
-              >
-                {hidden ? (
-                  <Eye className="size-4" aria-hidden />
-                ) : (
-                  <EyeOff className="size-4" aria-hidden />
-                )}
-              </button>
-              <button
-                type="button"
-                className={toolbarButton}
-                aria-label={t("files.menu.refresh")}
-                title={t("files.menu.refresh")}
-                onClick={refresh}
-              >
-                <RefreshCw className="size-4" aria-hidden />
-              </button>
+                <form
+                  role="search"
+                  className="glass-inset flex h-8 items-center gap-1.5 rounded-everyos-sm px-2 max-md:h-11 max-md:min-w-0 max-md:flex-1"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!location || !searchText.trim()) return;
+                    filesApi.search(location, searchText.trim()).then(setResults, setActionError);
+                  }}
+                >
+                  <Search className="size-3.5 text-fg-subtle" aria-hidden />
+                  <input
+                    value={searchText}
+                    onChange={(event) => setSearchText(event.target.value)}
+                    placeholder={t("files.search")}
+                    aria-label={t("files.search")}
+                    className="w-32 bg-transparent text-sm outline-none placeholder:text-fg-subtle max-md:min-w-0 max-md:flex-1 max-md:text-base"
+                  />
+                  {results ? (
+                    <button
+                      type="button"
+                      aria-label={t("files.clearSearch")}
+                      className="max-md:grid max-md:size-11 max-md:place-items-center"
+                      onClick={() => {
+                        setResults(null);
+                        setSearchText("");
+                      }}
+                    >
+                      <X className="size-3.5" aria-hidden />
+                    </button>
+                  ) : null}
+                </form>
+                <button
+                  type="button"
+                  className={toolbarButton}
+                  aria-label={t("files.menu.newFolder")}
+                  title={t("files.menu.newFolder")}
+                  disabled={!writable}
+                  onClick={() => void createFolder()}
+                >
+                  <FolderPlus className="size-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className={toolbarButton}
+                  aria-label={t("files.menu.upload")}
+                  title={t("files.menu.upload")}
+                  disabled={!writable}
+                  onClick={() => uploadInput.current?.click()}
+                >
+                  <Upload className="size-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className={toolbarButton}
+                  aria-pressed={hidden}
+                  aria-label={t("files.showHidden")}
+                  title={t("files.showHidden")}
+                  onClick={() => setHidden((h) => !h)}
+                >
+                  {hidden ? (
+                    <Eye className="size-4" aria-hidden />
+                  ) : (
+                    <EyeOff className="size-4" aria-hidden />
+                  )}
+                </button>
+                {mobile && networkButton}
+                <button
+                  type="button"
+                  className={cn(toolbarButton, mobile && "hidden")}
+                  aria-label={t("files.menu.refresh")}
+                  title={t("files.menu.refresh")}
+                  onClick={refresh}
+                >
+                  <RefreshCw className="size-4" aria-hidden />
+                </button>
+              </div>
               <input
                 ref={uploadInput}
                 type="file"
@@ -1454,25 +1594,32 @@ export default function FilesApp() {
                 </ul>
               </div>
             ) : (
-              <ContextMenuArea entries={backgroundMenu}>
+              <ContextMenuArea entries={backgroundMenu} disabled={mobile}>
                 <div
                   ref={listRef}
                   tabIndex={0}
                   role="grid"
-                  aria-label={t("files.listLabel", {
-                    name: location?.path ? nameOf(location.path) : (root?.name ?? ""),
-                  })}
+                  aria-label={t("files.listLabel", { name: folderName })}
                   aria-multiselectable
                   className={cn(
                     "relative min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent",
                     dropTarget === "list" && "bg-[rgb(var(--everyos-accent)/0.06)]",
                   )}
                   onKeyDown={onKeyDown}
-                  onPointerDown={beginMarquee}
-                  onPointerMove={extendMarquee}
-                  onPointerUp={finishMarquee}
-                  onPointerCancel={finishMarquee}
-                  onLostPointerCapture={finishMarquee}
+                  onPointerDown={(event) => {
+                    if (!mobile) return beginMarquee(event);
+                    if (
+                      !location ||
+                      (event.target as Element).closest("[data-name], thead, button, input")
+                    )
+                      return;
+                    const trigger = event.currentTarget;
+                    longPress.start(event, () => showFolderActions(trigger));
+                  }}
+                  onPointerMove={mobile ? longPress.move : extendMarquee}
+                  onPointerUp={mobile ? longPress.cancel : finishMarquee}
+                  onPointerCancel={mobile ? longPress.cancel : finishMarquee}
+                  onLostPointerCapture={mobile ? longPress.cancel : finishMarquee}
                   onDragOver={(event) => allowDrop(event, "list")}
                   onDragLeave={(event) => {
                     if (event.currentTarget === event.target) setDropTarget(null);
@@ -1496,6 +1643,7 @@ export default function FilesApp() {
                       isCut={isCut}
                       renameField={renameField}
                       menuFor={itemMenu}
+                      {...(mobile ? { actionsButton } : {})}
                       badge={standardIcon}
                       thumbnail={(entry) =>
                         location && kindOf(entry) === "image" && entry.size <= 8 * 1024 * 1024
@@ -1507,19 +1655,28 @@ export default function FilesApp() {
                       }
                     />
                   ) : (
-                    <table className="w-full min-w-[520px] table-fixed text-left text-sm">
+                    <table
+                      className={cn(
+                        "w-full table-fixed text-left text-sm",
+                        !mobile && "min-w-[520px]",
+                      )}
+                    >
                       <colgroup>
                         <col />
-                        <col className="w-24" />
-                        <col className="w-36" />
-                        <col className="w-28" />
+                        <col className={cn("w-24", mobile && "hidden")} />
+                        <col className={cn("w-36", mobile && "hidden")} />
+                        <col className={cn("w-28", mobile && "hidden")} />
                       </colgroup>
                       <thead className="sticky top-0 z-10 bg-[rgb(var(--everyos-surface)/0.95)] text-xs text-fg-muted">
                         <tr>
                           {sortHeader("name", t("files.columns.name"))}
-                          {sortHeader("size", t("files.columns.size"), "text-right")}
-                          {sortHeader("modifiedAt", t("files.columns.modified"))}
-                          {sortHeader("kind", t("files.columns.kind"))}
+                          {mobile ? null : (
+                            <>
+                              {sortHeader("size", t("files.columns.size"), "text-right")}
+                              {sortHeader("modifiedAt", t("files.columns.modified"))}
+                              {sortHeader("kind", t("files.columns.kind"))}
+                            </>
+                          )}
                         </tr>
                       </thead>
                       <tbody>
@@ -1529,11 +1686,17 @@ export default function FilesApp() {
                           const folder = isFolder(entry);
                           const Standard = standardIcon(entry);
                           return (
-                            <ContextMenuArea key={entry.name} entries={() => itemMenu(entry)}>
+                            <ContextMenuArea
+                              key={entry.name}
+                              entries={() => itemMenu(entry)}
+                              disabled={mobile}
+                            >
                               <tr
                                 {...itemProps(entry)}
                                 className={cn(
                                   "cursor-default select-none border-t border-line",
+                                  mobile &&
+                                    "file-touch-target outline-none active:bg-hover/15 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent",
                                   isSelected
                                     ? "bg-[rgb(var(--everyos-accent)/0.2)]"
                                     : "hover:bg-hover/5",
@@ -1566,8 +1729,19 @@ export default function FilesApp() {
                                     {renaming === entry.name ? (
                                       renameField(entry, "min-w-0 flex-1")
                                     ) : (
-                                      <span className="truncate" title={entry.name}>
-                                        {entry.name}
+                                      <span className="min-w-0 truncate" title={entry.name}>
+                                        <span className="block truncate">{entry.name}</span>
+                                        {mobile ? (
+                                          <span className="block truncate text-xs text-fg-muted">
+                                            {folder
+                                              ? null
+                                              : `${formatBytes(entry.size, i18n.language)} · `}
+                                            {formatDateTime(entry.modifiedAt, i18n.language, {
+                                              dateStyle: "short",
+                                              timeStyle: "short",
+                                            })}
+                                          </span>
+                                        ) : null}
                                       </span>
                                     )}
                                     {entry.link && !entry.link.inside ? (
@@ -1578,18 +1752,36 @@ export default function FilesApp() {
                                         ↗
                                       </span>
                                     ) : null}
+                                    {mobile && renaming !== entry.name
+                                      ? actionsButton(entry, "ms-auto")
+                                      : null}
                                   </div>
                                 </td>
-                                <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums text-fg-muted">
+                                <td
+                                  className={cn(
+                                    "whitespace-nowrap px-2 py-1 text-right tabular-nums text-fg-muted",
+                                    mobile && "hidden",
+                                  )}
+                                >
                                   {folder ? "—" : formatBytes(entry.size, i18n.language)}
                                 </td>
-                                <td className="whitespace-nowrap px-2 py-1 text-fg-muted">
+                                <td
+                                  className={cn(
+                                    "whitespace-nowrap px-2 py-1 text-fg-muted",
+                                    mobile && "hidden",
+                                  )}
+                                >
                                   {formatDateTime(entry.modifiedAt, i18n.language, {
                                     dateStyle: "short",
                                     timeStyle: "short",
                                   })}
                                 </td>
-                                <td className="whitespace-nowrap px-2 py-1 text-fg-muted">
+                                <td
+                                  className={cn(
+                                    "whitespace-nowrap px-2 py-1 text-fg-muted",
+                                    mobile && "hidden",
+                                  )}
+                                >
                                   {t(`files.kinds.${kindOf(entry)}`)}
                                 </td>
                               </tr>

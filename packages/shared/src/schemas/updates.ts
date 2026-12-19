@@ -1,6 +1,28 @@
 import { z } from "zod";
+import { SOFTWARE_MANAGERS } from "../software.ts";
 
 export const PackageNameSchema = z.string().regex(/^[a-z0-9][a-z0-9+.-]{0,127}$/);
+
+export const UpdatePackageChangeSchema = z.strictObject({
+  id: z.string().min(1).max(384),
+  kind: z.enum(["upgraded", "installed", "removed"]),
+  name: z.string().max(128).optional(),
+  before: z.string().max(128).nullable(),
+  after: z.string().max(128).nullable(),
+});
+
+export const UpdatePackageMetadataParamsSchema = z.strictObject({
+  manager: z.enum(SOFTWARE_MANAGERS),
+  source: z.enum(["host", "simulated"]).nullable().optional(),
+  id: z.string().min(1).max(384),
+  kind: z.enum(["notes", "icon"]),
+  version: z.string().max(128).nullable(),
+});
+
+export const UpdatePackageMetadataSchema = z
+  .string()
+  .max(96 * 1024)
+  .nullable();
 
 export const PackageInfoSchema = z.object({
   name: z.string().max(128),
@@ -36,6 +58,7 @@ export const AptUpgradeEventSchema = z.discriminatedUnion("type", [
     exitCode: z.number().int().nullable(),
     upgraded: z.number().int().nonnegative().nullable(),
     busy: z.boolean(),
+    source: z.enum(["host", "simulated"]).optional(),
   }),
 ]);
 

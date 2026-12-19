@@ -197,6 +197,22 @@ Preflight failures are retained in the job's error field and bounded output, eve
 never started. Both the live log and history show the localized reason. A missing Linux mapping
 or sudo authorization is distinguished from an APT error or agent connection failure.
 
+### Package history
+
+**History** shows one row per job with its outcome, source, user and time. Narrow windows group
+the source and user below the outcome. Select a row to expand installed, updated and removed
+packages with available version details. A separate disclosure shows the raw output. APT learns the package changes from its
+unpack and configure output, including when every pending package was selected. Snap and Flatpak
+compare the selected packages' installed versions and revisions. Successful removals record the
+confirmed removal plan. Older APT jobs can recover details from the retained output, and the
+interface identifies incomplete details and lists requested packages when available.
+
+Package rows use a local PNG when available, with bounded icon snapshots for removals. Open an
+updated package to read release notes for its recorded version. The agent reads APT changelogs and
+installed Snap or Flatpak AppStream metadata when available. Notes depend on the publisher and the
+metadata still present on the host. [Debian documentation policy](https://www.debian.org/doc/debian-policy/ch-docs.html#changelog-files-and-release-notes),
+[Flatpak command reference](https://docs.flatpak.org/en/latest/flatpak-command-reference.html).
+
 ## Permissions and modes
 
 - Viewing needs `system:read`; refreshing and upgrading need `system:manage` (administrators). The
@@ -213,19 +229,20 @@ or sudo authorization is distinguished from an APT error or agent connection fai
 
 ## API
 
-| Method | Path                            | Permission      | Notes                                                                                                             |
-| ------ | ------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/updates`                  | `system:read`   | `{ updates, running }`                                                                                            |
-| `GET`  | `/api/updates/packages/:name`   | `system:read`   | Package details                                                                                                   |
-| `GET`  | `/api/updates/jobs`             | `system:read`   | History                                                                                                           |
-| `GET`  | `/api/updates/jobs/:id`         | `system:read`   |                                                                                                                   |
-| `GET`  | `/api/updates/jobs/:id/events`  | `system:read`   | SSE: `line` events, then `done`                                                                                   |
-| `POST` | `/api/updates/refresh`          | `system:manage` | `{}` → `202` job                                                                                                  |
-| `POST` | `/api/updates/upgrade`          | `system:manage` | `{ all: true, confirm: true }` or `{ packages, confirm: true }` → `202` job                                       |
-| `GET`  | `/api/updates/software`         | `system:read`   | `?scope=apps\|all` (default `apps`): installed software with last use                                             |
-| `POST` | `/api/updates/software/plan`    | `system:manage` | `{ kind: "remove", manager, ids, purge }` or `{ kind: "autoremove", manager: "apt", purge }` → plan with `digest` |
-| `POST` | `/api/updates/software/remove`  | `system:manage` | `{ request, digest, confirm: true }` → `202` job; `409` when the plan changed or is blocked                       |
-| `POST` | `/api/updates/software/upgrade` | `system:manage` | `{ manager: "snap"\|"flatpak", ids, confirm: true }` → `202` job                                                  |
+| Method | Path                                          | Permission      | Notes                                                                                                             |
+| ------ | --------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/updates`                                | `system:read`   | `{ updates, running }`                                                                                            |
+| `GET`  | `/api/updates/packages/:name`                 | `system:read`   | Package details                                                                                                   |
+| `GET`  | `/api/updates/jobs`                           | `system:read`   | History                                                                                                           |
+| `GET`  | `/api/updates/jobs/:id`                       | `system:read`   |                                                                                                                   |
+| `GET`  | `/api/updates/jobs/:id/events`                | `system:read`   | SSE: `line` events, then `done`                                                                                   |
+| `GET`  | `/api/updates/jobs/:id/packages/:index/:kind` | `system:read`   | `notes` returns `{ notes }`. `icon` returns PNG or `204`. The index refers to a recorded package change.          |
+| `POST` | `/api/updates/refresh`                        | `system:manage` | `{}` → `202` job                                                                                                  |
+| `POST` | `/api/updates/upgrade`                        | `system:manage` | `{ all: true, confirm: true }` or `{ packages, confirm: true }` → `202` job                                       |
+| `GET`  | `/api/updates/software`                       | `system:read`   | `?scope=apps\|all` (default `apps`): installed software with last use                                             |
+| `POST` | `/api/updates/software/plan`                  | `system:manage` | `{ kind: "remove", manager, ids, purge }` or `{ kind: "autoremove", manager: "apt", purge }` → plan with `digest` |
+| `POST` | `/api/updates/software/remove`                | `system:manage` | `{ request, digest, confirm: true }` → `202` job; `409` when the plan changed or is blocked                       |
+| `POST` | `/api/updates/software/upgrade`               | `system:manage` | `{ manager: "snap"\|"flatpak", ids, confirm: true }` → `202` job                                                  |
 
 ## Installed software
 

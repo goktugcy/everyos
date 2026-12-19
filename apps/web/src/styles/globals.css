@@ -517,3 +517,27 @@
 .everyos-pulse-blink {
   animation: everyos-pulse-blink 1s ease-in-out infinite;
 }
+
+.file-touch-target {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+.file-touch-target input {
+  -webkit-touch-callout: default;
+}
+
+.file-actions-sheet {
+  inset: auto 0 0;
+  width: 100%;
+  max-height: min(80dvh, 36rem);
+  translate: none;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.file-actions-sheet > :first-child button {
+  width: 44px;
+  height: 44px;
+}

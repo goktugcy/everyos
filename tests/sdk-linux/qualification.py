@@ -224,6 +224,8 @@ def main():
         return current if current['id'] == job['id'] and current['finishedAt'] is not None else None
     finished = wait(completed, 300)
     assert finished['state'] == 'succeeded', finished.get('error')
+    # The updater records success before leaving maintenance. Bootstrap works during it, login does not.
+    wait(lambda: not Path('/run/everyos-update-maintenance').exists(), 30)
     wait(lambda: request('/bootstrap')['version'] == candidate_version)
     assert command('everyos', 'version').stdout.strip() == candidate_version
     for name, digest in original.items():

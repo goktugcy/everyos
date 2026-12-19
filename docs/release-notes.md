@@ -1,3 +1,17 @@
+EveryOS 0.1.63-beta.1 improves mobile file handling and package history.
+
+- Tap a file or folder to open it on a phone. Hold an item or tap its actions button to
+  open the menu. Scrolling cancels a pending hold.
+- Open plain text in the installed Text Editor or the built-in editor. Use Back to return
+  to the same folder. The built-in editor asks before discarding unsaved edits.
+- In Updates → History, expand a row to see updated, installed and removed packages.
+  Package icons, version changes and release notes appear when available. Older jobs may
+  have incomplete details.
+- Apply security fixes in Vite 8.3.7 and both branches of semver used by the build
+  tools (6.3.2 and 7.8.6).
+- This beta is available through the optional beta channel. Automatic diagnostics and
+  written feedback remain disabled in production.
+
 EveryOS 0.1.62 brings Installed software to the stable channel.
 
 - View APT packages and system-installed Snap and Flatpak apps in Updates. Where evidence

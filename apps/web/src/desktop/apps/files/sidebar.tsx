@@ -32,6 +32,7 @@ import {
 import { TrashGlyph } from "./trash-glyph.tsx";
 import { useTrashMenu } from "./trash-menu.tsx";
 import { ContextMenuArea } from "../../menus/menus.tsx";
+import type { AppNavigation } from "../app-context.ts";
 import type { DragEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../../lib/cn.ts";
@@ -177,6 +178,7 @@ export function FilesSidebar({
   drive = null,
   driveOpen = false,
   onDrive,
+  navigation,
 }: {
   roots: FileRootView[];
   networkOpen?: boolean;
@@ -192,6 +194,7 @@ export function FilesSidebar({
   drive?: DriveAccountView | null;
   driveOpen?: boolean;
   onDrive?: () => void;
+  navigation?: AppNavigation | undefined;
 }) {
   const { t } = useTranslation();
   const home = roots.find((root) => root.kind === "home");
@@ -220,7 +223,11 @@ export function FilesSidebar({
   return (
     <nav
       aria-label={t("files.locations")}
-      className="w-52 shrink-0 overflow-y-auto border-r border-line bg-hover/[0.035] px-2 py-3 max-sm:hidden"
+      className={cn(
+        navigation
+          ? "[&_button]:min-h-11"
+          : "w-52 shrink-0 overflow-y-auto border-r border-line bg-hover/[0.035] px-2 py-3",
+      )}
       data-testid="files-sidebar"
     >
       {home || onApplications ? (
@@ -393,7 +400,11 @@ export function FilesSidebar({
               onClick={() =>
                 drive.account?.status === "connected"
                   ? onDrive?.()
-                  : desktop.openSettings("connections")
+                  : navigation
+                    ? navigation.openApp("everyos.settings", {
+                        appState: { section: "connections" },
+                      })
+                    : desktop.openSettings("connections")
               }
               className={cn(
                 "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[0.82rem] outline-none focus-visible:ring-2 focus-visible:ring-accent",
@@ -464,7 +475,7 @@ export function FilesSidebar({
         <button
           type="button"
           className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[0.82rem] text-fg outline-none hover:bg-hover/8 focus-visible:ring-2 focus-visible:ring-accent"
-          onClick={() => desktop.openApp("everyos.trash")}
+          onClick={() => (navigation ?? desktop).openApp("everyos.trash")}
         >
           <TrashGlyph className="size-4 text-fg-muted" />
           {t("apps.trash")}

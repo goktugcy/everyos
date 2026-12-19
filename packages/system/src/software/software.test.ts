@@ -467,7 +467,14 @@ describe("software simulator", () => {
     const events = await drain(
       simulator.apply({ action: "remove", request, digest: plan.digest }, signal),
     );
-    expect(events.at(-1)).toEqual({ type: "done", ok: true, exitCode: 0, changed: 1, busy: false });
+    expect(events.at(-1)).toEqual({
+      type: "done",
+      ok: true,
+      exitCode: 0,
+      changed: 1,
+      busy: false,
+      changes: [{ id: "cowsay", kind: "removed", before: "3.03+dfsg2-8", after: null }],
+    });
     const inventory = await simulator.inventory("all");
     expect(inventory.entries.some((entry) => entry.id === "cowsay")).toBe(false);
     expect((await simulator.plan(request)).blocked).toEqual([

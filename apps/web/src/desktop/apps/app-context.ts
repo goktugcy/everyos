@@ -1,4 +1,10 @@
 import { createContext, useContext } from "react";
+import type { AppId } from "./types.ts";
+
+export interface AppNavigation {
+  openApp: (appId: AppId, options?: { appState?: unknown; newInstance?: boolean }) => string | null;
+  setAppState(windowId: string, appState: unknown): void;
+}
 
 /**
  * What an app sees of its host window. Desktop windows back it with the
@@ -12,6 +18,8 @@ export interface AppHost {
   setAppState(state: unknown): void;
   setTitle(title: string): void;
   close(): void;
+  /** Navigation when the host shows a single app at a time. */
+  navigation?: AppNavigation;
 }
 
 export const AppHostContext = createContext<AppHost | null>(null);

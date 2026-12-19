@@ -11,6 +11,7 @@ import {
   type HostNames,
 } from "./modules/security/https-service.ts";
 import { createLanListener } from "./modules/security/lan-listener.ts";
+import { freePort } from "./test-ports.ts";
 import {
   completeSetup,
   createTestContext,
@@ -20,7 +21,6 @@ import {
 } from "./test-support.ts";
 
 const errorOf = async (response: Response) => (await json<ApiErrorBody>(response)).error;
-const port = () => 40_000 + Math.floor(Math.random() * 20_000);
 
 const closers: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -71,12 +71,12 @@ describe("local-network HTTPS", () => {
   it("serves EveryOS over HTTPS with its own certificate authority, toggled live", async () => {
     const { ctx, admin } = await setup();
     attachListener(ctx);
-    const first = port();
     const sameAsHttp = await admin.request("PUT", "/api/https/lan", {
       body: { enabled: true, port: ctx.config.server.port },
     });
     expect((await errorOf(sameAsHttp)).details).toEqual({ reason: "same-port" });
 
+    const first = await freePort();
     const view = await json<HttpsView>(
       await admin.request("PUT", "/api/https/lan", { body: { enabled: true, port: first } }),
     );
@@ -97,7 +97,7 @@ describe("local-network HTTPS", () => {
     expect(stored).not.toContain("PRIVATE KEY");
 
     // Moving the port restarts the listener; turning it off stops it.
-    const second = port();
+    const second = await freePort();
     await admin.request("PUT", "/api/https/lan", { body: { enabled: true, port: second } });
     expect((await get(`https://127.0.0.1:${second}/api/health`, ca)).status).toBe(200);
     await expect(get(`https://127.0.0.1:${first}/api/health`, ca)).rejects.toThrow();
@@ -111,7 +111,6 @@ describe("local-network HTTPS", () => {
   it("reports a taken port instead of failing", async () => {
     const { ctx, admin } = await setup();
     attachListener(ctx);
-    const taken = port();
     const { createLocalCa, issueServerCertificate } = await import("./modules/security/x509.ts");
     const ca = createLocalCa({ commonName: "other", now: Date.now() });
     const leaf = issueServerCertificate({
@@ -128,6 +127,7 @@ describe("local-network HTTPS", () => {
       logger: silentLogger,
     });
     closers.push(() => other.close());
+    const taken = await freePort();
     expect(await other.apply({ port: taken, cert: leaf.certPem, key: leaf.keyPem })).toBeNull();
     const view = await json<HttpsView>(
       await admin.request("PUT", "/api/https/lan", { body: { enabled: true, port: taken } }),

@@ -3185,6 +3185,7 @@ export const tr = {
     menu: {
       open: "Aç",
       download: "İndir",
+      actionsFor: "{{name}} için işlemler",
       downloadVideo: "Videoyu indir",
       cut: "Kes",
       copy: "Kopyala",
@@ -3342,6 +3343,19 @@ export const tr = {
     unavailable:
       "Bu sunucuda APT paket yöneticisi bulunamadı; güncellemeler yalnızca Debian ve Ubuntu tabanlı sistemlerde yönetilebilir.",
     noHistory: "Henüz güncelleme işlemi yapılmadı.",
+    history: {
+      upgraded: "Güncellenen paketler",
+      removed: "Kaldırılan paketler",
+      installed: "Kurulan paketler",
+      notes: "Sürüm notları",
+      noNotes: "Bu sürüm için paket yöneticisinden alınabilen bir not yok.",
+      requested: "İşlem için seçilen paketler",
+      incomplete:
+        "Bu işlemin paket ayrıntıları eksik. Kayıtlı işlem çıktısını aşağıda inceleyebilirsin.",
+      purged: "Kaldırma işlemi yapılandırmayı temizleme seçeneğiyle yapıldı.",
+      upgradeCompleted: "Güncelleme tamamlandı",
+      versionChange: "{{before}} sürümünden {{after}} sürümüne",
+    },
     columns: { package: "Paket", current: "Kurulu sürüm", new: "Yeni sürüm", source: "Kaynak" },
     details: {
       installed: "Kurulu",

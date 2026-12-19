@@ -22,7 +22,7 @@ import { useApiResource } from "../../../features/system/use-api-resource.ts";
 import { api, ApiRequestError } from "../../../lib/api.ts";
 import { cn } from "../../../lib/cn.ts";
 import { errorMessage } from "../../../lib/errors.ts";
-import { formatBytes, formatDateTime, formatRelative } from "../../../lib/format.ts";
+import { formatBytes, formatRelative } from "../../../lib/format.ts";
 import { usePermissions } from "../../../stores/session-store.ts";
 import { requestConfirm } from "../../menus/confirm.tsx";
 import { useAppStateField } from "../app-context.ts";
@@ -31,6 +31,7 @@ import { SelfUpdatePanel } from "../../../features/updates/self-update-panel.tsx
 import { updateJobError } from "../../../features/updates/job-error.ts";
 import { power } from "../../power/power.tsx";
 import { InstalledSoftware } from "./installed-software.tsx";
+import { UpdateHistory } from "./update-history.tsx";
 
 const TABS = ["packages", "installed", "everyos", "history"] as const;
 
@@ -230,11 +231,6 @@ export default function UpdatesApp() {
     null,
     revision,
   );
-  const history = useApiResource<{ jobs: UpdateJobView[] }>(
-    tab === "history" ? "/updates/jobs" : null,
-    null,
-    revision,
-  );
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [details, setDetails] = useState<string | null>(null);
   const [job, setJob] = useState<UpdateJobView | null>(null);
@@ -317,14 +313,14 @@ export default function UpdatesApp() {
       data-testid="updates-app"
     >
       <TabsList
-        className="flex shrink-0 gap-1 border-b border-line px-3 pt-2"
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-3 pt-2 max-md:px-2"
         aria-label={t("apps.updates")}
       >
         {TABS.map((value) => (
           <Tabs.Trigger
             key={value}
             value={value}
-            className="rounded-t-everyos-sm border-b-2 border-transparent px-3 py-2 text-sm text-fg-muted outline-none focus-visible:ring-2 focus-visible:ring-accent data-[state=active]:border-accent data-[state=active]:text-fg"
+            className="shrink-0 rounded-t-everyos-sm border-b-2 border-transparent px-3 py-2 text-sm text-fg-muted outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent data-[state=active]:border-accent data-[state=active]:text-fg max-md:min-h-11 max-md:px-2 max-md:text-xs"
           >
             {t(`updates.tabs.${value}`)}
           </Tabs.Trigger>
@@ -561,45 +557,8 @@ export default function UpdatesApp() {
         </div>
       ) : null}
 
-      <Tabs.Content value="history" className="min-h-0 flex-1 overflow-auto p-4 outline-none">
-        <ResourceError error={history.error} />
-        {history.data?.jobs.length === 0 ? (
-          <p className="text-sm text-fg-muted">{t("updates.noHistory")}</p>
-        ) : null}
-        <ul className="flex flex-col gap-2">
-          {history.data?.jobs.map((entry) => (
-            <li key={entry.id} className="glass-inset rounded-everyos-md p-3 text-sm">
-              <details>
-                <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="font-medium">
-                    {t(`updates.job.${entry.action}.${entry.status}`, {
-                      count: entry.upgraded ?? 0,
-                    })}
-                  </span>
-                  {entry.manager && entry.manager !== "apt" ? (
-                    <span className="text-xs font-semibold text-fg-subtle">
-                      {t(`updates.software.manager.${entry.manager}`)}
-                    </span>
-                  ) : null}
-                  <span className="text-xs text-fg-muted">
-                    {formatDateTime(entry.startedAt, i18n.language)} · {entry.username ?? "—"}
-                  </span>
-                  {entry.packages ? (
-                    <span className="truncate text-xs text-fg-subtle">
-                      {entry.packages.join(", ")}
-                    </span>
-                  ) : null}
-                </summary>
-                {entry.error ? (
-                  <p className="mt-2 text-xs text-danger">{updateJobError(t, entry.error)}</p>
-                ) : null}
-                <pre className="mt-2 max-h-64 overflow-auto rounded-everyos-sm bg-black/40 p-2 font-mono text-[0.72rem] text-slate-200">
-                  {entry.output || "—"}
-                </pre>
-              </details>
-            </li>
-          ))}
-        </ul>
+      <Tabs.Content value="history" className="min-h-0 flex-1 overflow-auto outline-none">
+        {tab === "history" ? <UpdateHistory revision={revision} refresh={busy} /> : null}
       </Tabs.Content>
       <Dialog open={authorize} onOpenChange={setAuthorize} title={t("linux.unlock")}>
         {authorize ? <LinuxAccountSection /> : null}
