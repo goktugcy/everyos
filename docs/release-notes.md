@@ -1,3 +1,21 @@
+EveryOS 0.1.63 improves mobile file handling, Text Editor and update history.
+
+- Tap a file or folder to open it on a phone. Hold an item or tap its actions button
+  to open the menu. Scrolling cancels a pending hold.
+- Open Text Editor directly or tap a text file on iPhone. If startup stalls for
+  15 seconds, a direct launch offers Reload. Files with an access grant open in
+  the built-in editor. Use a hostname or IPv4 address with WebKit because literal
+  IPv6 addresses can still block translation requests.
+- Update Text Editor to 1.0.3 in the store for mobile controls that fit narrow screens.
+  An untouched blank tab no longer prompts you to save it after session recovery.
+- Expand a row in Updates → History to see installed, updated and removed packages.
+  Package icons, version changes and release notes appear when available. Older jobs
+  may have incomplete details.
+- This release includes security fixes in Vite 8.3.7 and semver 6.3.2 and 7.8.6.
+  The five standalone SDK packages ship together as version 1.1.6.
+- Both 0.1.63 betas can upgrade through the regular stable update. Automatic diagnostics
+  and written feedback remain disabled in production.
+
 EveryOS 0.1.63-beta.2 fixes Text Editor startup on iPhone.
 
 - Open Text Editor from the mobile launcher or tap a text file. WebKit can now load

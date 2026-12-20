@@ -37,7 +37,7 @@ CI runs this qualification on both Linux architectures; failures remain release 
 To try a local build without publication:
 
 ```bash
-npm exec --yes --package ./dist/sdk/create-everyos-app-1.1.5.tgz -- create-everyos-app /tmp/my-everyos-app --template react --packages "$PWD/dist/sdk"
+npm exec --yes --package ./dist/sdk/create-everyos-app-1.1.6.tgz -- create-everyos-app /tmp/my-everyos-app --template react --packages "$PWD/dist/sdk"
 cd /tmp/my-everyos-app
 npm install --ignore-scripts
 npm run typecheck
