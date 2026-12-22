@@ -43,7 +43,7 @@ catalog:
   pg: 8.23.1
   pg-cursor: 2.22.1
   "@types/pg": 8.23.1
-  mysql2: 3.24.5
+  mysql2: 3.25.0
   # Markdown for official desktop apps (Notes, Markdown Editor): rendered, then sanitized.
   markdown-it: 15.0.3
   dompurify: 3.5.0
