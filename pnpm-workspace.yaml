@@ -7,7 +7,7 @@ packages:
 # Centralized dependency versions. Workspace packages reference these with
 # "catalog:" so every package resolves the exact same version.
 catalog:
-  hono: 4.13.16
+  hono: 4.13.26
   "@hono/node-server": 2.1.6
   zod: 4.6.6
   yaml: 2.9.1
