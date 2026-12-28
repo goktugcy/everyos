@@ -9,12 +9,17 @@ export const POLICY_REASONS = {
   developmentMode: "DEVELOPMENT_MODE",
 } as const;
 
+export function dockerReadOnly(mode: AgentMode, source: "host" | "simulated") {
+  return mode === "development" && source === "host";
+}
+
 /** Docker operations that change the host's Docker state. */
 const DOCKER_MUTATIONS = new Set([
   "apps.run",
   "docker.containers.control",
   "docker.images.remove",
   "docker.volumes.remove",
+  "docker.backups.run",
   "docker.networks.remove",
   "docker.compose.run",
 ]);
@@ -81,7 +86,7 @@ export function createPolicy(options: PolicyOptions): OperationPolicy {
         reason: `${POLICY_REASONS.developmentMode}: self-update requires a production installation`,
       };
     if (DOCKER_MUTATIONS.has(op)) {
-      return options.mode === "development" && options.dockerSource === "host"
+      return dockerReadOnly(options.mode, options.dockerSource)
         ? {
             allowed: false,
             reason: `${POLICY_REASONS.developmentMode}: changing Docker on the host is disabled in development mode`,

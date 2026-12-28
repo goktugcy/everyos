@@ -1,3 +1,19 @@
+EveryOS 2026.12.1-beta.1 adds Backup & Recovery to Docker and introduces calendar versions.
+
+- Open Docker → Backup & Recovery to back up, verify and restore the data of an app
+  installed from the store. Restoring changes only the selected app and makes a safety
+  backup first.
+- Administrators can also back up offline Docker volumes. Each copy is verified with
+  SHA-256 and restores into a new volume with its original owners and permissions.
+  Existing volumes are never overwritten.
+- Stop the containers that use a volume before backing it up. EveryOS does not stop them
+  for you. Volume backups stay on this server without automatic retention or an off-site copy.
+- If a volume job is interrupted, the agent removes its unfinished files and temporary
+  container.
+- This release includes security fixes in Hono 4.13.26 and mysql2 3.25.0.
+- Versions now use the year, the month and a release number within that month. This beta
+  follows 0.1.63 and installs through the optional beta channel on 0.1.61 or later.
+
 EveryOS 0.1.63 improves mobile file handling, Text Editor and update history.
 
 - Tap a file or folder to open it on a phone. Hold an item or tap its actions button

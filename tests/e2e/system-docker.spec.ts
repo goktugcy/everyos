@@ -148,6 +148,54 @@ test("Compose projects are managed only after an explicit import", async ({ page
   );
 });
 
+test("Docker recovery verifies an offline volume and restores into a new volume on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const shell = page.getByTestId("mobile-shell");
+  await shell.getByRole("button", { name: "Docker", exact: true }).click();
+  await shell.getByRole("tab", { name: "Yedekleme ve Kurtarma" }).click();
+  const app = shell.getByTestId("docker-recovery");
+  await app.getByRole("button", { name: /Docker volume/ }).click();
+  await expect(
+    app
+      .getByTestId("recovery-source")
+      .filter({ hasText: "cloud_db" })
+      .getByRole("button", { name: "Yedekle", exact: true }),
+  ).toBeDisabled();
+  const source = app.getByTestId("recovery-source").filter({ hasText: "orphan_volume" });
+  await source.getByRole("button", { name: "Yedekle", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Yedeklemeyi başlat" }).click();
+  await expect(app.getByText("orphan_volume yedeklendi ve doğrulandı.")).toBeVisible();
+  await source.getByRole("button", { name: "Doğrula", exact: true }).click();
+  await expect(app.getByText(/SHA-256 değeri doğrulandı/)).toBeVisible();
+  await source.getByRole("button", { name: "Geri yükle", exact: true }).click();
+  const submit = dialog.getByRole("button", { name: "Geri yükle", exact: true });
+  await dialog.getByLabel("Yeni volume adı").fill("orphan_volume");
+  await dialog.getByLabel("Parolanız", { exact: true }).fill(PASSWORD);
+  await dialog.getByRole("checkbox").check();
+  await expect(submit).toBeDisabled();
+  await dialog.getByLabel("Yeni volume adı").fill("restored_copy");
+  await submit.click();
+  await expect(app.getByText(/restored_copy oluşturuldu/)).toBeVisible();
+  await expect(
+    app.getByTestId("recovery-source").filter({ hasText: "restored_copy" }),
+  ).toBeVisible();
+  expect(await app.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({
+    path: test.info().outputPath("docker-recovery.png"),
+    animations: "disabled",
+  });
+  await source.getByRole("button", { name: "Volume yedeğini sil" }).click();
+  await dialog.getByLabel("Parolanız", { exact: true }).fill(PASSWORD);
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Sil", exact: true }).click();
+  await expect(app.getByText("Volume yedeği silindi.")).toBeVisible();
+  await expect(source.getByRole("button", { name: "Geri yükle", exact: true })).toHaveCount(0);
+});
+
 test("volumes are deleted only after typing their name", async ({ page }) => {
   await signIn(page);
   const app = await openDocker(page);
@@ -174,6 +222,7 @@ test("a mobile viewer can inspect Docker without management or log access", asyn
   await page.getByRole("button", { name: /Giriş yap|Sign in/ }).click();
   const shell = page.getByTestId("mobile-shell");
   await shell.getByRole("button", { name: "Docker", exact: true }).click();
+  await expect(shell.getByRole("tab", { name: "Yedekleme ve Kurtarma" })).toHaveCount(0);
   const list = shell.getByTestId("container-list");
   await list.getByRole("button", { name: /^jellyfin/ }).click();
   const detail = shell.getByTestId("container-detail");

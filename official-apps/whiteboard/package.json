@@ -1,6 +1,6 @@
 {
   "name": "@everyos-official/whiteboard",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "EveryOS Whiteboard.",
   "type": "module",

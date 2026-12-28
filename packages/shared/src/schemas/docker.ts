@@ -205,6 +205,7 @@ export const VolumeSummarySchema = z.object({
   project: text(128).nullable(),
   sizeBytes: z.number().nullable(),
   usedBy: z.array(text(256)).max(2000),
+  backup: z.enum(["ready", "in-use", "unsupported"]).optional(),
 });
 
 export type VolumeSummary = z.infer<typeof VolumeSummarySchema>;
@@ -215,6 +216,30 @@ export const VolumeListSchema = z.object({
 });
 
 export type VolumeList = z.infer<typeof VolumeListSchema>;
+
+const archiveId = z.string().regex(/^[a-f0-9]{32}$/);
+export const VolumeArchiveSchema = z.strictObject({
+  id: archiveId,
+  name: VolumeNameSchema,
+  createdAt: z.number().int().positive(),
+  size: z.number().int().positive(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export const VolumeArchivesSchema = z.strictObject({
+  source,
+  archives: z.array(VolumeArchiveSchema).max(500),
+  freeBytes: z.number().int().nonnegative().nullable(),
+  unreadable: z.number().int().nonnegative(),
+});
+export const VolumeBackupActionSchema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("create"), name: VolumeNameSchema }),
+  z.strictObject({ action: z.literal("restore"), id: archiveId, name: VolumeNameSchema }),
+  z.strictObject({ action: z.literal("verify"), id: archiveId }),
+  z.strictObject({ action: z.literal("delete"), id: archiveId }),
+]);
+export type VolumeArchive = z.infer<typeof VolumeArchiveSchema>;
+export type VolumeArchives = z.infer<typeof VolumeArchivesSchema>;
+export type VolumeBackupAction = z.infer<typeof VolumeBackupActionSchema>;
 
 export const NetworkSummarySchema = z.object({
   id: text(128),

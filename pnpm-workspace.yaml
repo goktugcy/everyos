@@ -7,7 +7,7 @@ packages:
 # Centralized dependency versions. Workspace packages reference these with
 # "catalog:" so every package resolves the exact same version.
 catalog:
-  hono: 4.13.16
+  hono: 4.13.26
   "@hono/node-server": 2.1.6
   zod: 4.6.6
   yaml: 2.9.1
@@ -43,7 +43,7 @@ catalog:
   pg: 8.23.1
   pg-cursor: 2.22.1
   "@types/pg": 8.23.1
-  mysql2: 3.24.5
+  mysql2: 3.25.0
   # Markdown for official desktop apps (Notes, Markdown Editor): rendered, then sanitized.
   markdown-it: 15.0.3
   dompurify: 3.5.0
@@ -101,6 +101,7 @@ overrides:
   "nanoid@<4": 3.3.18
   "nanoid@>=4 <5.1.16": 5.1.16
   "undici@>=7 <7.30.1": 7.30.1
+  "es-toolkit@>=1.26.0 <1.53.1": 1.54.0
   lodash-es: 4.18.1
   katex: 0.18.2
   # The old Sass watcher pulls in an unpatched braces release.

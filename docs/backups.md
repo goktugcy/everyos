@@ -79,6 +79,10 @@ files unless the homes checkbox is also selected.
 
 ## App data
 
+The [Docker Backup & Recovery tab](docker-management.md#backup--recovery) also uses this
+service for individual managed apps. Its separate Docker volume archives are stored by
+the agent and do not appear in an EveryOS backup or inherit its retention policy.
+
 An app's data can be backed up when **every** mount of its Compose project is a bind mount
 under its EveryOS app data directory (the same rule as copying data between installs). Apps
 with named volumes or host paths are shown as unsupported: EveryOS does not pretend it can

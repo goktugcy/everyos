@@ -1,3 +1,4 @@
+import { dockerRecoveryEn } from "../docker-recovery.ts";
 import { diskUtilityKo } from "../disk-utility-locales.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
@@ -10,6 +11,7 @@ import type { LocaleMessages } from "./tr.ts";
 
 /** Korean. */
 export const ko: LocaleMessages = {
+  dockerRecovery: dockerRecoveryEn,
   sharing: networkSharingMessages.ko,
   remoteAccess: remoteAccessEn,
   shortcuts: shortcutsEn,

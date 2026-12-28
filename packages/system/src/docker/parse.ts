@@ -1,5 +1,6 @@
 import {
   BUILT_IN_NETWORKS,
+  VOLUME_NAME_PATTERN,
   isShortcutUrl,
   CONTAINER_STATES,
   type ComposeProject,
@@ -347,6 +348,7 @@ export function parseVolumes(
   raw: unknown,
   sizes: ReadonlyMap<string, number>,
   containers: readonly ListedContainer[],
+  isProtected?: (name: string) => boolean,
 ): VolumeSummary[] {
   return arr(obj(raw).Volumes)
     .map(obj)
@@ -356,6 +358,7 @@ export function parseVolumes(
       if (!name) return [];
       const labels = obj(volume.Labels);
       const size = sizes.get(name);
+      const attached = containers.filter((c) => c.volumeNames.includes(name));
       return [
         {
           name: cut(name, 256),
@@ -364,7 +367,17 @@ export function parseVolumes(
           createdAt: parseDockerTime(volume.CreatedAt),
           project: str(labels[COMPOSE_LABELS.project]),
           sizeBytes: size !== undefined && size >= 0 ? size : null,
-          usedBy: containers.filter((c) => c.volumeNames.includes(name)).map((c) => c.summary.name),
+          usedBy: attached.map((c) => c.summary.name),
+          backup:
+            !VOLUME_NAME_PATTERN.test(name) ||
+            volume.Driver !== "local" ||
+            volume.Scope !== "local" ||
+            Object.keys(obj(volume.Options)).length ||
+            attached.some((c) => isProtected?.(c.summary.name))
+              ? "unsupported"
+              : attached.some((c) => !["created", "exited"].includes(c.summary.state))
+                ? "in-use"
+                : "ready",
         },
       ];
     });

@@ -464,7 +464,12 @@ describe("docker handlers and policy", () => {
       servicesSource: "simulated",
       dockerSource: "host",
     });
-    for (const op of ["docker.containers.control", "docker.volumes.remove", "docker.compose.run"]) {
+    for (const op of [
+      "docker.containers.control",
+      "docker.volumes.remove",
+      "docker.backups.run",
+      "docker.compose.run",
+    ]) {
       expect(policy(op, {}, admin)).toMatchObject({
         allowed: false,
         reason: expect.stringContaining("DEVELOPMENT_MODE") as string,

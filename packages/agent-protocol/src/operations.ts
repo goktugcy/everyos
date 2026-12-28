@@ -55,6 +55,8 @@ import {
   NetworkIdSchema,
   NetworkListSchema,
   VolumeListSchema,
+  VolumeArchivesSchema,
+  VolumeBackupActionSchema,
   VolumeNameSchema,
   LogEntrySchema,
   LogFilterSchema,
@@ -662,6 +664,22 @@ export const AGENT_OPERATIONS = {
     allowSystemActor: false,
     mutating: false,
     timeoutMs: 30_000,
+  }),
+  "docker.backups.list": unary({
+    params: NoParams,
+    result: VolumeArchivesSchema.extend({ readOnly: z.boolean() }),
+    permission: "backups:restore",
+    allowSystemActor: false,
+    mutating: false,
+    timeoutMs: 30_000,
+  }),
+  "docker.backups.run": unary({
+    params: VolumeBackupActionSchema,
+    result: z.strictObject({ id: z.string().regex(/^[a-f0-9]{32}$/) }),
+    permission: "backups:restore",
+    allowSystemActor: false,
+    mutating: true,
+    timeoutMs: 60 * 60_000,
   }),
   /** Deletes data: requires `docker:delete` (administrators only). */
   "docker.volumes.remove": unary({
