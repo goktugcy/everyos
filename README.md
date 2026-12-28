@@ -265,6 +265,17 @@ the [architecture guide](docs/architecture.md). See [development.md](docs/develo
 | Remote access                       | [Tailscale](docs/tailscale.md)                                                                                   |
 | APIs and extensions                 | [API](docs/api.md) · [Contracts](docs/contracts.md)                                                              |
 
+## Sponsors
+
+<a href="https://sendlayer.com/?utm_source=everyos&amp;utm_campaign=opensource-sponsorship">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://sendlayer.com/wp-content/themes/sendlayer-theme/assets/images/svg/logo-light.svg" />
+    <img src="https://sendlayer.com/wp-content/themes/sendlayer-theme/assets/images/svg/logo-dark.svg" width="156" alt="SendLayer" />
+  </picture>
+</a>
+
+[Email infrastructure sponsored by SendLayer](https://sendlayer.com/?utm_source=everyos&utm_campaign=opensource-sponsorship)
+
 ## License
 
 EveryOS is released under the [MIT License](LICENSE).
