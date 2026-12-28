@@ -3,6 +3,8 @@
  * live in "@everyos/shared/schemas" (schemas/docker.ts).
  */
 
+import type { VolumeBackupAction } from "./schemas/docker.ts";
+
 export const CONTAINER_ACTIONS = ["start", "stop", "restart"] as const;
 
 export type ContainerAction = (typeof CONTAINER_ACTIONS)[number];
@@ -69,6 +71,25 @@ export const CONTAINER_ID_PATTERN = /^[a-f0-9]{12,64}$/;
 export const IMAGE_ID_PATTERN = /^(sha256:)?[a-f0-9]{12,64}$/;
 export const NETWORK_ID_PATTERN = /^[a-f0-9]{12,64}$/;
 export const VOLUME_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/;
+
+export const VOLUME_BACKUP_ERRORS = [
+  "in-use",
+  "unsupported",
+  "exists",
+  "unavailable",
+  "space",
+  "integrity",
+  "limit",
+  "no-image",
+  "failed",
+] as const;
+export type VolumeBackupError = (typeof VOLUME_BACKUP_ERRORS)[number];
+export interface VolumeBackupJob {
+  id: string;
+  request: VolumeBackupAction;
+  status: "running" | "succeeded" | "failed";
+  error: VolumeBackupError | null;
+}
 /** Compose project names as normalized by Compose itself. */
 export const COMPOSE_PROJECT_PATTERN = /^[a-z0-9][a-z0-9_-]{0,62}$/;
 

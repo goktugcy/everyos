@@ -21,12 +21,62 @@ up from their recorded paths.
 Container stop/restart and Compose stop/restart/update/down require UI confirmation. Protected
 containers accept only start, including through Compose. Down preserves named volumes/images;
 update pulls before recreating and stops if the pull fails. Actions report/audit the real outcome.
-No automatic prune or container deletion exists.
+There is no automatic prune or deletion of existing containers.
 
 Unused images/networks have explicit deletion controls. Built-in networks and resources referenced
 by any container (including stopped ones) cannot be deleted. Volume deletion requires admin-only
 `docker:delete` and the exact name typed back; it permanently removes data. Docker performs the
 final conflict check, and deletions never use force.
+
+## Backup & Recovery
+
+Open **Docker → Backup & Recovery** and expand a source. The history shows the newest
+copy first, including backups for sources that have since been removed. The two lists
+have different storage and recovery rules.
+
+- **App data** uses the [EveryOS backup service](backups.md#app-data). Users with
+  `backups:manage` can create and verify a standard backup including the selected managed
+  directory. Normal database, configuration, wallpaper, home and retention rules apply.
+  The app may stop briefly and restart for consistency. Only backups which actually include
+  the app's data appear in its row. Administrators can preview and restore that app by
+  installation ID with a password and confirmation. This makes a safety backup first and
+  leaves settings, personal homes and other apps unchanged. An absent app cannot be restored here.
+- **Docker volumes** requires `docker:manage` and `backups:restore` (administrators).
+  Stop writers first and keep them stopped until the transfer completes. Eligible volumes
+  use the local driver, local scope and no driver options. Active and protected consumers
+  block capture. EveryOS checks consumers around the transfer but cannot lock external
+  Docker clients. Host bind mounts, images, Compose definitions and volume labels are excluded.
+  Volumes can contain sensitive files. Treat the agent's backup disk accordingly.
+
+**Back up** captures an offline volume. **Verify** checks the compressed size and SHA-256.
+**Restore** verifies the copy before requesting a fresh local volume with an unused name.
+Choose a new name and enter your password. After success, inspect the copy and update your
+deployment to use it. No existing volume is overwritten or reattached. If a transfer fails
+after creation, the new volume can be empty or incomplete. Inspect it before use. **Delete
+volume backup** also requires password confirmation and affects only the selected archive.
+
+The API exposes metadata and job state at `GET /api/docker/backups`. A confirmed
+`POST /api/docker/backups` runs one of `create`, `verify`, `restore` or `delete` in the
+background. Jobs are serialized, audited and bounded to one hour. Closing the window does
+not interrupt the job. Restarting the API clears the in-memory job status. The agent accepts
+only volume names and archive IDs through `docker.backups.list` and `docker.backups.run`.
+
+The agent uses Docker archive endpoints through a temporary, never-started container. It
+needs a locally available image without declared volumes among the first 64 images. It
+never pulls or starts an image. The source mount is read-only, image data copy is disabled
+and the agent removes the temporary container by ID without force. A fresh ownership label
+guards against Docker returning a pre-existing volume during a name collision.
+
+Archives are local gzip-compressed tar streams under
+`<appsRoot>/.volume-backups-host/<id>/` with a JSON manifest, private directories (0700)
+and files (0600). They are published by rename after verification. Stopping the agent cancels
+a running job and waits for its cleanup. If the agent is killed instead, the next start
+deletes the unfinished `.partial-<id>` capture and the never-started helper container. The agent checks for
+256 MiB of free space during capture and limits this store to 500 records. There is no
+automatic rotation, encryption, download, upload or off-site replication for these copies.
+They are separate from the EveryOS backup directory. The development simulator stores
+simulated volume metadata separately in `.volume-backups-simulated`. Development with
+real Docker disallows volume backup jobs.
 
 ## Live data and errors
 

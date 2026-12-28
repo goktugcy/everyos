@@ -54,6 +54,9 @@ export type {
   NetworkList,
   NetworkSummary,
   VolumeList,
+  VolumeArchive,
+  VolumeArchives,
+  VolumeBackupAction,
   VolumeSummary,
 } from "./schemas/docker.ts";
 export type { PostgresStats } from "./schemas/widgets.ts";

@@ -25,6 +25,7 @@ import { openEventStream } from "../../http/event-stream.ts";
 import { parseJsonBody, parseParams, parseQuery } from "../../http/validation.ts";
 import { requireAuth, requirePermission } from "../../middleware/auth.ts";
 import type { Services } from "../../services.ts";
+import { dockerBackupRoutes } from "./backup-routes.ts";
 
 const IdParams = z.strictObject({ id: ContainerIdSchema });
 const ImageParams = z.strictObject({ id: ImageIdSchema });
@@ -43,6 +44,7 @@ const STATS_MAX_AGE_MS = 10_000;
 export function dockerRoutes(services: Services): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const projects = services.dockerProjects;
+  app.route("/backups", dockerBackupRoutes(services));
 
   /** Ownership comes only from EveryOS's records, never from container labels. */
   const ownershipOf = (project: string | null): DockerOwnership =>

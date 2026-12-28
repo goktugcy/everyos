@@ -1,3 +1,4 @@
+import { dockerRecoveryTr } from "../docker-recovery.ts";
 import { diskUtilityTr } from "../disk-utility.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
@@ -36,6 +37,7 @@ import type {
  * locale must provide (enforced by the type checker).
  */
 export const tr = {
+  dockerRecovery: dockerRecoveryTr,
   sharing: networkSharingMessages.tr,
   remoteAccess: remoteAccessTr,
   shortcuts: shortcutsTr,

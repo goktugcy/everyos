@@ -1,3 +1,4 @@
+import { dockerRecoveryEn } from "../docker-recovery.ts";
 import { diskUtilityRu } from "../disk-utility-locales.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
@@ -10,6 +11,7 @@ import type { LocaleMessages } from "./tr.ts";
 
 /** Russian. */
 export const ru: LocaleMessages = {
+  dockerRecovery: dockerRecoveryEn,
   sharing: networkSharingMessages.ru,
   remoteAccess: remoteAccessEn,
   shortcuts: shortcutsEn,

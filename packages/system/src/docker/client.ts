@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import { request, type IncomingMessage } from "node:http";
 import { totalmem } from "node:os";
 import { createInterface } from "node:readline";
+import { pipeline } from "node:stream/promises";
 import { StringDecoder } from "node:string_decoder";
 import type {
   AppImage,
@@ -41,6 +42,9 @@ import {
   type ListedContainer,
 } from "./parse.ts";
 
+import { volumeTransfers, type VolumeTransfers } from "./volume-transfers.ts";
+export { VolumeTransferError } from "./volume-transfers.ts";
+
 export type DockerErrorKind =
   | "unavailable"
   | "permission-denied"
@@ -75,6 +79,7 @@ export interface LogOptions {
  * validated identifiers.
  */
 export interface DockerApi {
+  volumeTransfers: VolumeTransfers;
   /** Storage paths only; no container configuration or environment escapes this method. */
   storagePaths?(): Promise<string[]>;
   resolveImages(
@@ -200,8 +205,9 @@ function statusError(status: number, body: Buffer): DockerError {
   return new DockerError("failed", message);
 }
 
-interface CallOptions {
-  method?: "GET" | "POST" | "DELETE";
+export interface CallOptions {
+  method?: "GET" | "POST" | "DELETE" | "PUT";
+  archive?: NodeJS.ReadableStream;
   query?: Record<string, string>;
   timeoutMs?: number;
   /** Statuses treated as success besides 2xx (e.g. 304 "already started"). */
@@ -261,18 +267,33 @@ class DockerTransport {
         path,
         headers: {
           Host: "docker",
-          ...(body
-            ? { "Content-Type": "application/json", "Content-Length": String(body.length) }
-            : {}),
+          ...(options.archive
+            ? { "Content-Type": "application/x-tar" }
+            : body
+              ? { "Content-Type": "application/json", "Content-Length": String(body.length) }
+              : {}),
         },
         ...(options.signal ? { signal: options.signal } : {}),
       });
       req.setTimeout(timeoutMs, () =>
         req.destroy(new DockerError("timeout", "Docker did not respond in time")),
       );
-      req.once("response", resolve);
+      req.once("response", (response) => {
+        // A successful PUT must have consumed the entire archive stream.
+        if (options.archive && !req.writableFinished && (response.statusCode ?? 0) < 300) {
+          response.destroy();
+          req.destroy(new DockerError("failed", "Incomplete volume upload"));
+          return;
+        }
+        resolve(response);
+      });
       req.once("error", (error) => reject(connectionError(error)));
-      req.end(body ?? undefined);
+      if (options.archive) {
+        void pipeline(options.archive, req).catch((error: Error) => {
+          req.destroy(error);
+          reject(connectionError(error));
+        });
+      } else req.end(body ?? undefined);
     });
   }
 
@@ -342,6 +363,7 @@ export function createDockerClient(options: DockerClientOptions = {}): DockerApi
 
   return {
     source: "host",
+    volumeTransfers: volumeTransfers(transport, isProtected),
     async resolveImages(input, platform, update, signal) {
       const { path } = await transport.connection();
       return resolveManagedImages(path, input, platform, update, signal);
@@ -555,7 +577,7 @@ export function createDockerClient(options: DockerClientOptions = {}): DockerApi
           .then(parseVolumeSizes)
           .catch(() => new Map<string, number>()),
       ]);
-      return parseVolumes(raw, sizes, containers);
+      return parseVolumes(raw, sizes, containers, isProtected);
     },
 
     async removeVolume(name) {

@@ -1355,3 +1355,14 @@ WebKit still rejected a literal IPv6 source in the browser test. Keep the sandbo
 On phones the official editor must report readiness. If startup stalls, use only the
 host-selected file from a successful grant for the built-in editor. Never treat window state
 provided by an app as a file path. Without a granted selection, offer a retry.
+
+## Docker recovery scope (2026-12-21)
+
+Reuse the EveryOS archive and safety-copy workflow for a managed app's private directory.
+Group copies by installation ID and restrict the Docker restore form to the selected app.
+Keep Docker volume recovery separate because a volume may belong to an external deployment.
+The agent streams locally generated archives through Docker's archive endpoints on a
+never-started helper. It does not run image code, accept arbitrary paths or stop consumers.
+Recovery creates a fresh volume and leaves deployment changes to the owner. A failed
+transfer may leave a partial destination because removing a volume by name after a race
+could delete data owned by another Docker client.

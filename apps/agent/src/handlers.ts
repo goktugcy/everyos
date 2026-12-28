@@ -51,9 +51,10 @@ import {
   type ServiceManager,
 } from "@everyos/system";
 import type { AgentMode } from "./config.ts";
-import { POLICY_REASONS } from "./policy.ts";
+import { dockerReadOnly, POLICY_REASONS } from "./policy.ts";
 import type { ManagedAppManager } from "./managed-apps.ts";
 import type { AppDataBackups } from "./app-data-backup.ts";
+import type { DockerBackups } from "./docker-backups.ts";
 import type { LinuxBackups } from "./linux-backups.ts";
 import type { LinuxIdentities } from "./linux-identities.ts";
 import type { TerminalManager } from "./terminal.ts";
@@ -84,6 +85,7 @@ export interface HandlerDependencies {
   apps?: ManagedAppManager;
   /** App data backups (needs managed applications). */
   appData?: AppDataBackups;
+  volumeBackups?: DockerBackups;
   /** Package updates (the development simulator in e2e runs). */
   apt?: AptManager;
   /** Installed APT, Snap and Flatpak software (the simulator in e2e runs). */
@@ -206,6 +208,7 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
   let follows = 0;
   let dockerLogStreams = 0;
   const docker = deps.docker;
+  const volumeBackups = deps.volumeBackups;
 
   const systemInfo = cached(
     SYSTEM_INFO_TTL_MS,
@@ -595,6 +598,17 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
       return { removed: true };
     },
 
+    "docker.backups.list": async () => {
+      if (!volumeBackups) throw new OperationError("unsupported", "Volume backups unavailable");
+      return {
+        ...(await volumeBackups.list()),
+        readOnly: dockerReadOnly(deps.mode, docker.source),
+      };
+    },
+    "docker.backups.run": async (params, { signal }) => {
+      if (!volumeBackups) throw new OperationError("unsupported", "Volume backups unavailable");
+      return volumeBackups.run(params, signal);
+    },
     "docker.volumes.list": async () => ({
       source: docker.source,
       volumes: await docker.listVolumes().catch(toOperationError),

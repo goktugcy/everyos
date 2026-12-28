@@ -29,8 +29,9 @@ import { loadApiConfig } from "../../api/src/config.ts";
 import { TerminalManager } from "./terminal.ts";
 import { ManagedAppManager } from "./managed-apps.ts";
 import { AppDataBackups } from "./app-data-backup.ts";
+import { DockerBackups } from "./docker-backups.ts";
 import { LinuxBackups } from "./linux-backups.ts";
-import { createPolicy } from "./policy.ts";
+import { createPolicy, dockerReadOnly } from "./policy.ts";
 import { createContainerProtection, createUnitProtection } from "./protection.ts";
 
 /**
@@ -150,6 +151,7 @@ async function main(): Promise<void> {
     isProtected: isProtectedContainer,
   });
   const appData = new AppDataBackups({ apps, logger });
+  const volumeBackups = new DockerBackups(config.appsRoot, docker);
   const backupDirectories = config.systemBackupDirectories ?? ["/var/backups/everyos-linux"];
   const fixtureRoot =
     config.mode === "development" &&
@@ -264,6 +266,7 @@ async function main(): Promise<void> {
     ...(config.tailscaleSocket ? { tailscaleSockets: [config.tailscaleSocket] } : {}),
     apps,
     appData,
+    volumeBackups,
     linuxBackups,
     disks,
     diskUtility,
@@ -297,6 +300,17 @@ async function main(): Promise<void> {
     mode: config.mode,
     pid: process.pid,
   });
+  // The socket is ours now, so no other agent can still be running a volume transfer.
+  if (!dockerReadOnly(config.mode, docker.source))
+    void volumeBackups
+      .cleanup()
+      .then((removed) => {
+        if (removed.captures || removed.containers)
+          logger.warn("Removed leftovers of an interrupted Docker volume transfer", removed);
+      })
+      .catch((error: unknown) =>
+        logger.warn("Could not check for interrupted Docker volume transfers", { error }),
+      );
 
   let shuttingDown = false;
   const shutdown = (signal: string) => {
@@ -308,7 +322,12 @@ async function main(): Promise<void> {
     terminal.closeAll();
     workers?.closeAll();
     void appData.closeAll();
-    Promise.all([server.close(), linuxBackups.close(), softwareUsage?.stop()])
+    Promise.all([
+      server.close(),
+      linuxBackups.close(),
+      volumeBackups.close(),
+      softwareUsage?.stop(),
+    ])
       .then(() => process.exit(0))
       .catch((error: unknown) => {
         logger.error("Error during shutdown", { error });

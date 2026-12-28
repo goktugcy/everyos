@@ -11,10 +11,18 @@ import type {
   NetworkList,
   VolumeList,
 } from "@everyos/shared";
+import { AgentClientError } from "@everyos/agent-protocol";
 import { silentLogger } from "@everyos/logger";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { computeContainerPoint, DockerHub } from "./modules/docker/docker-hub.ts";
-import { FakeAgent, json, readEvents, withRoles, type TestClient } from "./test-support.ts";
+import {
+  FakeAgent,
+  json,
+  readEvents,
+  STRONG_PASSWORD,
+  withRoles,
+  type TestClient,
+} from "./test-support.ts";
 
 const errorCode = async (response: Response) => (await json<ApiErrorBody>(response)).error.code;
 
@@ -82,6 +90,93 @@ describe("container stats math", () => {
     expect(point.cpuPercent).not.toBeNull();
     expect(hub.history(id).points).toHaveLength(2);
     hub.stop();
+  });
+});
+
+describe("Docker backup jobs", () => {
+  const path = "/api/docker/backups";
+  const id = "a".repeat(32);
+  const request = { action: "restore", id, name: "copy" };
+  const command = { confirm: true, request, password: STRONG_PASSWORD };
+  const list = () => ({
+    source: "simulated",
+    archives: [],
+    freeBytes: null,
+    unreadable: 0,
+    readOnly: false,
+  });
+
+  it("requires an admin, strict inputs and reauthentication for recovery and deletion", async () => {
+    const { ctx, admin, viewer, operator } = await withRoles();
+    for (const user of [viewer, operator]) {
+      expect((await user.get(path)).status).toBe(403);
+      expect((await user.post(path, command)).status).toBe(403);
+    }
+    expect((await admin.get(path + "?force=true")).status).toBe(400);
+    for (const body of [
+      { confirm: true, request },
+      { confirm: true, request: { action: "delete", id } },
+      { ...command, confirm: false },
+      { ...command, request: { ...request, name: "../bad" } },
+      { ...command, request: { ...request, id: "../bad" } },
+      { ...command, request: { ...request, overwrite: true } },
+      { confirm: true, request: { action: "create", name: "copy", path: "/tmp" } },
+      { ...command, password: "incorrect-password" },
+    ]) {
+      expect((await admin.post(path, body)).status).toBe(400);
+    }
+    expect(ctx.agent.calls.some((c) => c.op.startsWith("docker.backups."))).toBe(false);
+  });
+
+  it("serializes jobs and audits completion without forwarding the password", async () => {
+    const { ctx, admin } = await withRoles();
+    ctx.agent.handlers.set("docker.backups.list", list);
+    const done = Promise.withResolvers<{ id: string }>();
+    ctx.agent.handlers.set("docker.backups.run", () => done.promise);
+    const response = await admin.post(path, command);
+    expect(response.status).toBe(202);
+    const job = await json(response);
+    expect(job).toMatchObject({ status: "running", request });
+    expect(ctx.agent.calls.find((c) => c.op === "docker.backups.run")?.params).toEqual(request);
+    expect(
+      (await admin.post(path, { confirm: true, request: { action: "verify", id } })).status,
+    ).toBe(409);
+    done.resolve({ id });
+    await vi.waitFor(async () => {
+      expect(await json(await admin.get(path))).toMatchObject({
+        job: { id: job.id, status: "succeeded" },
+      });
+    });
+    const events = await auditFor(admin, "docker.backups.");
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        action: "docker.backups.restore",
+        outcome: "success",
+        target: "copy",
+      }),
+    );
+    expect(JSON.stringify(events)).not.toContain(STRONG_PASSWORD);
+  });
+
+  it("exposes only the allowed failure codes in job status and audit", async () => {
+    const { ctx, admin } = await withRoles();
+    ctx.agent.handlers.set("docker.backups.list", list);
+    for (const message of ["in-use", "private engine details"]) {
+      ctx.agent.handlers.set("docker.backups.run", () => {
+        throw new AgentClientError("AGENT_OPERATION_FAILED", message, "conflict");
+      });
+      const job = await json(
+        await admin.post(path, { confirm: true, request: { action: "create", name: "cloud_db" } }),
+      );
+      await vi.waitFor(async () => {
+        expect(await json(await admin.get(path))).toMatchObject({
+          job: { id: job.id, status: "failed", error: message === "in-use" ? "in-use" : "failed" },
+        });
+      });
+    }
+    const events = await auditFor(admin, "docker.backups.");
+    expect(events).toHaveLength(2);
+    expect(JSON.stringify(events)).not.toContain("private engine details");
   });
 });
 

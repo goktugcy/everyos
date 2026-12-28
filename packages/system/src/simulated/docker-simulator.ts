@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import { Readable } from "node:stream";
+import { VolumeTransferError } from "../docker/volume-transfers.ts";
 import { parse as parseYaml } from "yaml";
 import type {
   AppImage,
@@ -211,6 +213,10 @@ export function createDockerSimulator(
     ["cloud_db", { project: "cloud", size: 640 * 1024 ** 2 }],
     ["orphan_volume", { project: null, size: 24 * 1024 ** 2 }],
   ]);
+  const protectedVolume = (name: string) =>
+    containers.some((c) => c.volumes.includes(name) && isProtected(c.name));
+  const occupied = (name: string) =>
+    containers.some((c) => c.volumes.includes(name) && !["created", "exited"].includes(c.state));
   const extraImages = new Map<string, ImageSummary>([
     [
       hex("dangling"),
@@ -517,6 +523,34 @@ export function createDockerSimulator(
       return Promise.resolve();
     },
 
+    volumeTransfers: {
+      cleanup: () => Promise.resolve(0),
+      async export(name, save, signal) {
+        signal.throwIfAborted();
+        const volume = volumes.get(name);
+        if (!volume) throw new VolumeTransferError("unavailable");
+        if (protectedVolume(name)) throw new VolumeTransferError("unsupported");
+        if (occupied(name)) throw new VolumeTransferError("in-use");
+        await save(
+          Readable.from([Buffer.from(JSON.stringify({ source: "simulated", size: volume.size }))]),
+        );
+        if (occupied(name) || volumes.get(name) !== volume) throw new VolumeTransferError("in-use");
+      },
+      async restore(name, read, signal) {
+        let data = "";
+        for await (const chunk of read()) {
+          signal.throwIfAborted();
+          data += String(chunk);
+          if (data.length > 1024) throw new VolumeTransferError("integrity");
+        }
+        const volume = JSON.parse(data) as { source: string; size: number };
+        if (volume.source !== "simulated" || !Number.isSafeInteger(volume.size))
+          throw new VolumeTransferError("integrity");
+        if (volumes.has(name)) throw new VolumeTransferError("exists");
+        volumes.set(name, { project: null, size: volume.size });
+        emit("volume", "create", name, name);
+      },
+    },
     listVolumes: () =>
       Promise.resolve(
         [...volumes].map(([name, volume]): VolumeSummary => ({
@@ -527,6 +561,7 @@ export function createDockerSimulator(
           project: volume.project,
           sizeBytes: volume.size,
           usedBy: containers.filter((c) => c.volumes.includes(name)).map((c) => c.name),
+          backup: protectedVolume(name) ? "unsupported" : occupied(name) ? "in-use" : "ready",
         })),
       ),
 

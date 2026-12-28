@@ -1,3 +1,4 @@
+import { dockerRecoveryEn } from "../docker-recovery.ts";
 import { diskUtilityEn } from "../disk-utility.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
@@ -9,6 +10,7 @@ import { linuxBackupsEn } from "../linux-backups.ts";
 import type { Messages } from "./tr.ts";
 
 export const en: Messages = {
+  dockerRecovery: dockerRecoveryEn,
   sharing: networkSharingMessages.en,
   remoteAccess: remoteAccessEn,
   shortcuts: shortcutsEn,

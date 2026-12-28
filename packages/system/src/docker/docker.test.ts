@@ -339,10 +339,11 @@ describe("docker parsers", () => {
           {
             Name: "app_pgdata",
             Driver: "local",
+            Scope: "local",
             Labels: { "com.docker.compose.project": "app" },
             CreatedAt: "2026-01-01T00:00:00Z",
           },
-          { Name: "orphan", Driver: "local", Labels: null },
+          { Name: "orphan", Driver: "local", Scope: "local", Labels: null },
         ],
       },
       parseVolumeSizes({
@@ -357,6 +358,7 @@ describe("docker parsers", () => {
       ["app_pgdata", 4096, ["app_db"], "app"],
       ["orphan", null, [], null],
     ]);
+    expect(volumes.map((volume) => volume.backup)).toEqual(["in-use", "ready"]);
     for (const volume of volumes) expect(VolumeSummarySchema.safeParse(volume).success).toBe(true);
 
     const networks = parseNetworks(
