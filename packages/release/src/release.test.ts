@@ -116,6 +116,15 @@ describe("verified releases", () => {
     expect(isBetaCandidate(version, "0.1.60", "0.1.61", "0.1.61")).toBe(false);
     expect(isBetaCandidate(version, "0.1.61", "0.1.61", "0.2.0")).toBe(false);
   });
+  it("offers calendar versions to 0.1.x installations and orders them by month", () => {
+    const beta = "2026.12.1-beta.1";
+    expect(isBetaCandidate(beta, "0.1.63", "0.1.61", "0.1.63")).toBe(true);
+    const ordered = ["0.1.63", beta, "2026.12.1", "2026.12.2", "2026.12.10", "2027.1.1"];
+    for (const [index, version] of ordered.slice(1).entries())
+      expect(compareVersions(ordered[index]!, version)).toBe(-1);
+    // Installed updaters reject an unnumbered beta, so it must never be published.
+    expect(() => compareVersions("2026.12.1-beta", "0.1.63")).toThrow();
+  });
   it("rejects private, reserved and IPv6 transition addresses before connecting", async () => {
     for (const address of [
       "127.0.0.1",

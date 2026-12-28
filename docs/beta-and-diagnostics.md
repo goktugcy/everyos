@@ -207,6 +207,9 @@ data that identifies a device, and would undermine the promise that update check
 
 ### Versions
 
+- Since 2026.12.1, versions are `YEAR.MONTH.RELEASE`: `2026.12.1` is the first release of December
+  2026 and `2026.12.2` the next. The month has no leading zero. This is still valid SemVer and sorts
+  after every `0.1.x` version.
 - Beta versions are `MAJOR.MINOR.PATCH-beta.N`; ordering follows SemVer: `0.1.62-beta.1` <
   `0.1.62-beta.2` < `0.1.62`. Only the `beta.N` form is accepted.
 - The Debian `Version` is `MAJOR.MINOR.PATCH~beta.N` so dpkg orders it the same way; the file name
