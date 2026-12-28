@@ -10,6 +10,7 @@ EveryOS 2026.12.1-beta.1 adds Backup & Recovery to Docker and introduces calenda
   for you. Volume backups stay on this server without automatic retention or an off-site copy.
 - If a volume job is interrupted, the agent removes its unfinished files and temporary
   container.
+- This release includes security fixes in Hono 4.13.26 and mysql2 3.25.0.
 - Versions now use the year, the month and a release number within that month. This beta
   follows 0.1.63 and installs through the optional beta channel on 0.1.61 or later.
 

@@ -4,7 +4,7 @@
   "private": true,
   "description": "EveryOS \u2014 a self-hosted personal OS for your files, apps and Linux workspace.",
   "type": "module",
-  "packageManager": "pnpm@12.6.0",
+  "packageManager": "pnpm@12.10.1",
   "engines": {
     "node": ">=26.0.0"
   },
