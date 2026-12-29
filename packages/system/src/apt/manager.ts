@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import {
-  RELEASE_VERSION_PATTERN,
+  isDebianReleaseVersion,
   UTILITY_DEPENDENCIES,
   type UtilityDependencyId,
   type AptUpdates,
@@ -146,7 +146,7 @@ export function createAptManager(): AptManager {
         borg ? "BORG_INSTALL_EVERYOS_VERSION" : "REMOTE_INSTALL_EVERYOS_VERSION",
       );
     const everyosVersion = installed.exitCode === 0 ? installed.output.trim() : null;
-    if (everyosVersion && !RELEASE_VERSION_PATTERN.test(everyosVersion))
+    if (everyosVersion && !isDebianReleaseVersion(everyosVersion))
       throw new CommandError(
         "failed",
         borg ? "BORG_INSTALL_EVERYOS_VERSION" : "REMOTE_INSTALL_EVERYOS_VERSION",
@@ -281,7 +281,7 @@ export function createAptManager(): AptManager {
         { timeoutMs: 10_000, signal, env: APT_ENV, maxOutputBytes: 1024 },
       );
       const everyosVersion = installed.exitCode === 0 ? installed.output.trim() : null;
-      if (everyosVersion && !RELEASE_VERSION_PATTERN.test(everyosVersion))
+      if (everyosVersion && !isDebianReleaseVersion(everyosVersion))
         throw new CommandError("failed", "Unsupported installed EveryOS version");
       const args = [
         ...UPGRADE_OPTIONS,

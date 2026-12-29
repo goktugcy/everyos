@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  debianReleaseVersion,
+  isDebianReleaseVersion,
   negotiateLocale,
   isLocale,
   SUPPORTED_LOCALES,
@@ -53,5 +55,15 @@ describe("locale negotiation", () => {
   it.each(SUPPORTED_LOCALES)("accepts %s and its regional browser tag", (locale) => {
     expect(isLocale(locale)).toBe(true);
     expect(negotiateLocale([`${locale.toUpperCase()}-XX`])).toBe(locale);
+  });
+});
+
+describe("Debian release versions", () => {
+  it("accepts every version that EveryOS packages use and rejects other forms", () => {
+    for (const version of ["0.1.63", "0.1.63-beta.2", "2026.12.1", "2026.12.1-beta.10"])
+      expect(isDebianReleaseVersion(debianReleaseVersion(version))).toBe(true);
+    // Packages never contain the SemVer spelling: Debian would read it as a package revision.
+    for (const version of ["2026.12.1-beta.1", "2026.12.1~beta.0", "2026.12.1~beta", "", "1.0"])
+      expect(isDebianReleaseVersion(version)).toBe(false);
   });
 });

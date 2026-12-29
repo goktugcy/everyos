@@ -1,3 +1,11 @@
+EveryOS 2026.12.1-beta.2 fixes system package updates on beta versions.
+
+- Install system and security updates from Updates again. On any beta, they stopped with
+  "Unsupported installed EveryOS version" before APT started.
+- Installing BorgBackup, Tailscale, NetBird, file sharing and disk tools from EveryOS failed
+  on betas for the same reason and works again.
+- Stable versions were not affected.
+
 EveryOS 2026.12.1-beta.1 adds Backup & Recovery to Docker and introduces calendar versions.
 
 - Open Docker → Backup & Recovery to back up, verify and restore the data of an app
