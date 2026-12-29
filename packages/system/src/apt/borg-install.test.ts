@@ -189,6 +189,17 @@ describe("fixed BorgBackup package installation", () => {
       vi.mocked(runCapture).mock.calls.filter(([file]) => file.endsWith("apt-get")),
     ).toHaveLength(0);
   });
+  it("installs dependencies on an EveryOS beta using the version that dpkg reports", async () => {
+    state.current = "2026.12.1~beta.1";
+    const signal = new AbortController().signal;
+    expect(await createAptManager().installBorg(signal)).toMatchObject({ ok: true });
+    expect(await createAptManager().installRemoteAccess!("netbird", signal)).toMatchObject({
+      ok: true,
+    });
+    const calls = vi.mocked(runCapture).mock.calls.filter(([file]) => file.endsWith("apt-get"));
+    expect(calls).toHaveLength(2);
+    for (const [, args] of calls) expect(args).toContain("everyos=2026.12.1~beta.1");
+  });
   it("refuses an unrecognized EveryOS version rather than allowing an unsigned upgrade", async () => {
     state.current = "invalid-installed-version";
     await expect(createAptManager().installBorg(new AbortController().signal)).rejects.toThrow(

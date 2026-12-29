@@ -7,6 +7,12 @@ export function debianReleaseVersion(version: string): string {
   return version.replace("-beta.", "~beta.");
 }
 
+/** Accepts only the version forms that dpkg reports for an installed EveryOS release package. */
+export function isDebianReleaseVersion(version: string): boolean {
+  const release = version.replace("~beta.", "-beta.");
+  return RELEASE_VERSION_PATTERN.test(release) && debianReleaseVersion(release) === version;
+}
+
 export function releaseChannel(version: string): ReleaseChannel {
   return version.includes("-beta.") ? "beta" : "stable";
 }
