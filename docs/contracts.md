@@ -153,6 +153,8 @@ export interface WindowManagerActions {
 - On narrow viewports (< 768 px) the shell switches to a mobile launcher. There, apps open
   full-screen with a back button, and no overlapping windows exist. Switching shell size does not
   clear the current user's desktop windows.
+- The mobile launcher offers iOS and Android devices to add EveryOS to the home screen. Closing the
+  card is remembered on that device; Settings → About keeps the steps on phones and tablets.
 
 ## 3. Widget platform (Phase 6, implemented)
 

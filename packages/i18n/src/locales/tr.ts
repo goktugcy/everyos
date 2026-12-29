@@ -1,5 +1,6 @@
 import { dockerRecoveryTr } from "../docker-recovery.ts";
 import { diskUtilityTr } from "../disk-utility.ts";
+import { installAppMessages } from "../install-app.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
 import { remoteAccessTr } from "../remote-access.ts";
@@ -41,6 +42,7 @@ export const tr = {
   sharing: networkSharingMessages.tr,
   remoteAccess: remoteAccessTr,
   shortcuts: shortcutsTr,
+  installApp: installAppMessages.tr,
   packageSafety: packageSafetyTr,
   common: {
     appName: "EveryOS",

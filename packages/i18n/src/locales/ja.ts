@@ -1,5 +1,6 @@
 import { dockerRecoveryEn } from "../docker-recovery.ts";
 import { diskUtilityJa } from "../disk-utility-locales.ts";
+import { installAppMessages } from "../install-app.ts";
 import { networkSharingMessages } from "../network-sharing.ts";
 import { sharingErrors } from "../sharing-errors.ts";
 import { remoteAccessEn } from "../remote-access.ts";
@@ -15,6 +16,7 @@ export const ja: LocaleMessages = {
   sharing: networkSharingMessages.ja,
   remoteAccess: remoteAccessEn,
   shortcuts: shortcutsEn,
+  installApp: installAppMessages.ja,
   packageSafety: packageSafetyEn,
   common: {
     appName: "EveryOS",

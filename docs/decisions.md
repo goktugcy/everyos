@@ -1376,3 +1376,11 @@ an unnumbered `-beta` in the signed manifest and would never offer it. The chang
 updaters only move forward and any later `0.x` or `1.x` version would sort below `2026.12.1`.
 App packages and the standalone SDK keep their own SemVer versions because their major number
 expresses compatibility.
+
+## Home screen installation (2026-12-29)
+
+EveryOS ships a web app manifest but no service worker. Installation needs none, and an offline
+shell would only show stale state for a server that must be reachable anyway. Chromium offers its
+install dialog only over HTTPS, so the card falls back to the browser's menu steps over plain HTTP
+and on iOS, where a page cannot open that dialog. The iOS status bar keeps its default style: the
+translucent one always uses white text, which is unreadable on light themes.

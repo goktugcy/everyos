@@ -28,8 +28,8 @@ export default defineConfig({
       ? [
           {
             name: "mobile-webkit",
-            testMatch: "**/official-apps.spec.ts",
-            grep: /Mobile text editor/,
+            testMatch: ["**/official-apps.spec.ts", "**/mobile-home-screen.spec.ts"],
+            grep: /Mobile text editor|small screens|home screen card explains/,
             use: devices["iPhone 15"],
           },
         ]

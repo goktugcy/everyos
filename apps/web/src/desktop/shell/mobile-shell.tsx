@@ -20,6 +20,7 @@ import { ConfirmHost } from "../menus/confirm.tsx";
 import { NotificationBell } from "../notifications/center.tsx";
 import { power, PowerHost } from "../power/power.tsx";
 import { DiskDialogHost } from "../../features/disks/disks.tsx";
+import { InstallAppCard } from "../../features/install-app/install-app-card.tsx";
 import { StoragePanel, TransferRing } from "../../features/transfers/storage-panel.tsx";
 import { useTransfers, useTransferSummary } from "../../features/transfers/transfers.ts";
 import { Dialog } from "../../components/ui/dialog.tsx";
@@ -130,7 +131,7 @@ export function MobileShell() {
           spec={theme.wallpaper}
           fallback={{ kind: "preset", id: DEFAULT_WALLPAPER_PRESET_ID }}
         />
-        <header className="glass-strong relative z-10 flex h-12 shrink-0 items-center gap-2 rounded-none border-x-0 border-t-0 px-3 pt-[env(safe-area-inset-top)]">
+        <header className="glass-strong relative z-10 flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 rounded-none border-x-0 border-t-0 px-3 pt-[env(safe-area-inset-top)]">
           {open && manifest && host ? (
             <>
               <button
@@ -164,7 +165,7 @@ export function MobileShell() {
         </header>
 
         {open && host ? (
-          <main className="glass-strong relative z-10 m-0 min-h-0 flex-1 rounded-none border-0">
+          <main className="glass-strong relative z-10 m-0 min-h-0 flex-1 rounded-none border-0 pb-[env(safe-area-inset-bottom)]">
             <AppHostContext.Provider value={host}>
               <AppContent key={open.windowId} appId={open.appId} />
             </AppHostContext.Provider>
@@ -174,7 +175,8 @@ export function MobileShell() {
             <p className="text-2xl font-semibold tracking-tight drop-shadow">
               {t("shell.welcome", { name: user?.displayName ?? "" })}
             </p>
-            <label className="glass flex h-11 items-center gap-2 rounded-everyos-md px-3">
+            {query ? null : <InstallAppCard dismissible />}
+            <label className="glass flex h-11 shrink-0 items-center gap-2 rounded-everyos-md px-3">
               <Search className="size-4 text-fg-subtle" aria-hidden />
               <input
                 value={query}
