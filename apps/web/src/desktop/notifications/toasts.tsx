@@ -62,7 +62,7 @@ export function NotificationToasts() {
   if (toasts.length === 0) return null;
   return (
     <ol
-      className="pointer-events-none fixed right-3 top-12 z-[76] flex flex-col gap-2"
+      className="pointer-events-none fixed right-3 top-[calc(3rem+env(safe-area-inset-top))] z-[76] flex flex-col gap-2"
       aria-label={t("notifications.title")}
     >
       {toasts.map((notification) => (

@@ -42,12 +42,13 @@ pnpm check            # format check + lint + typecheck + tests
 The first `pnpm test:e2e` run on a machine needs the browser binary:
 `pnpm exec playwright install --only-shell chromium`.
 
-The amd64 CI run also opens Text Editor in mobile WebKit from both the launcher and Files.
+The amd64 CI run also opens Text Editor in mobile WebKit from both the launcher and Files, and
+checks the Updates layout and the home screen card there.
 To run this check locally against the built stack, install WebKit and include first-run setup:
 
 ```sh
 pnpm exec playwright install webkit
-EVERYOS_E2E_WEBKIT=1 pnpm test:e2e foundation.spec.ts:9 official-apps.spec.ts --grep 'first-run setup|Mobile text editor'
+EVERYOS_E2E_WEBKIT=1 pnpm test:e2e foundation.spec.ts:9 official-apps.spec.ts mobile-home-screen.spec.ts --grep 'first-run setup|Mobile text editor|small screens|home screen card explains'
 ```
 
 API and browser fixtures use a 64 MiB free-space reserve in their disposable directories so

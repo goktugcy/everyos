@@ -36,6 +36,12 @@ instead of repeating a large heading above the section content. The title follow
 language changes on desktop and mobile. The About header compensates for the transparent
 padding already present in the supplied wordmark without cropping its artwork.
 
+## Home screen icons
+
+`manifest.webmanifest`, `app-icon-*.png` and `apple-touch-icon.png` in `apps/web/public/` are used
+when EveryOS is added to a phone's home screen. The icons are scaled copies of `favicon.png`. The
+maskable and Apple icons sit on `#0b1020` because those systems fill or crop transparent edges.
+
 ## Agent integration marks
 
 Hermes Agent and OpenClaw use their official upstream vector marks, bundled in

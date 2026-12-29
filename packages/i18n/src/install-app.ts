@@ -1,0 +1,111 @@
+import type { Locale } from "@everyos/shared";
+
+/** Adding EveryOS to a phone's home screen. Quoted labels follow each system's own wording. */
+const tr = {
+  title: "EveryOS'u ana ekrana ekleyin",
+  body: "Tarayıcı çubukları olmadan, uygulama gibi tam ekran açılır.",
+  install: "Ana ekrana ekle",
+  iosShare: "Tarayıcının Paylaş menüsünü açın.",
+  iosAdd: "Listeden “Ana Ekrana Ekle”yi seçin.",
+  androidMenu: "Tarayıcı menüsünü (⋮) açın.",
+  androidAdd: "“Ana ekrana ekle” veya “Uygulamayı yükle” seçeneğine dokunun.",
+  signIn: "Ana ekrandan ilk açışınızda yeniden oturum açmanız gerekebilir.",
+};
+
+export type InstallAppMessages = Record<keyof typeof tr, string>;
+
+export const installAppMessages: Record<Locale, InstallAppMessages> = {
+  tr,
+  en: {
+    title: "Add EveryOS to your home screen",
+    body: "It opens full screen like an app, without the browser bars.",
+    install: "Add to home screen",
+    iosShare: "Open your browser's Share menu.",
+    iosAdd: "Choose “Add to Home Screen” from the list.",
+    androidMenu: "Open the browser menu (⋮).",
+    androidAdd: "Tap “Add to Home screen” or “Install app”.",
+    signIn: "You may need to sign in again the first time you open it from the home screen.",
+  },
+  de: {
+    title: "EveryOS zum Startbildschirm hinzufügen",
+    body: "EveryOS öffnet sich dann wie eine App im Vollbild, ohne Browserleisten.",
+    install: "Zum Startbildschirm hinzufügen",
+    iosShare: "Öffne das Teilen-Menü deines Browsers.",
+    iosAdd: "Wähle in der Liste „Zum Home-Bildschirm“.",
+    androidMenu: "Öffne das Browsermenü (⋮).",
+    androidAdd: "Tippe auf „Zum Startbildschirm hinzufügen“ oder „App installieren“.",
+    signIn: "Beim ersten Öffnen vom Startbildschirm musst du dich möglicherweise erneut anmelden.",
+  },
+  es: {
+    title: "Añade EveryOS a la pantalla de inicio",
+    body: "Se abre a pantalla completa como una aplicación, sin las barras del navegador.",
+    install: "Añadir a pantalla de inicio",
+    iosShare: "Abre el menú Compartir del navegador.",
+    iosAdd: "Elige «Añadir a pantalla de inicio» en la lista.",
+    androidMenu: "Abre el menú del navegador (⋮).",
+    androidAdd: "Toca «Añadir a pantalla de inicio» o «Instalar aplicación».",
+    signIn:
+      "Es posible que tengas que volver a iniciar sesión la primera vez que lo abras desde la pantalla de inicio.",
+  },
+  fr: {
+    title: "Ajoutez EveryOS à l’écran d’accueil",
+    body: "Il s’ouvre en plein écran comme une application, sans les barres du navigateur.",
+    install: "Ajouter à l’écran d’accueil",
+    iosShare: "Ouvrez le menu Partager du navigateur.",
+    iosAdd: "Choisissez « Sur l’écran d’accueil » dans la liste.",
+    androidMenu: "Ouvrez le menu du navigateur (⋮).",
+    androidAdd: "Touchez « Ajouter à l’écran d’accueil » ou « Installer l’application ».",
+    signIn:
+      "Vous devrez peut-être vous reconnecter à la première ouverture depuis l’écran d’accueil.",
+  },
+  it: {
+    title: "Aggiungi EveryOS alla schermata Home",
+    body: "Si apre a schermo intero come un’app, senza le barre del browser.",
+    install: "Aggiungi alla schermata Home",
+    iosShare: "Apri il menu Condividi del browser.",
+    iosAdd: "Scegli “Aggiungi alla schermata Home” dall’elenco.",
+    androidMenu: "Apri il menu del browser (⋮).",
+    androidAdd: "Tocca “Aggiungi a schermata Home” o “Installa app”.",
+    signIn: "Alla prima apertura dalla schermata Home potresti dover accedere di nuovo.",
+  },
+  ja: {
+    title: "EveryOSをホーム画面に追加",
+    body: "ブラウザーのバーなしで、アプリのように全画面で開きます。",
+    install: "ホーム画面に追加",
+    iosShare: "ブラウザーの共有メニューを開きます。",
+    iosAdd: "一覧から「ホーム画面に追加」を選びます。",
+    androidMenu: "ブラウザーのメニュー（⋮）を開きます。",
+    androidAdd: "「ホーム画面に追加」または「アプリをインストール」をタップします。",
+    signIn: "ホーム画面から初めて開くときは、もう一度サインインが必要な場合があります。",
+  },
+  ko: {
+    title: "EveryOS를 홈 화면에 추가하세요",
+    body: "브라우저 막대 없이 앱처럼 전체 화면으로 열립니다.",
+    install: "홈 화면에 추가",
+    iosShare: "브라우저의 공유 메뉴를 여세요.",
+    iosAdd: "목록에서 ‘홈 화면에 추가’를 선택하세요.",
+    androidMenu: "브라우저 메뉴(⋮)를 여세요.",
+    androidAdd: "‘홈 화면에 추가’ 또는 ‘앱 설치’를 누르세요.",
+    signIn: "홈 화면에서 처음 열 때 다시 로그인해야 할 수 있습니다.",
+  },
+  ru: {
+    title: "Добавьте EveryOS на главный экран",
+    body: "EveryOS будет открываться на весь экран, как приложение, без панелей браузера.",
+    install: "Добавить на главный экран",
+    iosShare: "Откройте меню «Поделиться» в браузере.",
+    iosAdd: "Выберите в списке «На экран „Домой“».",
+    androidMenu: "Откройте меню браузера (⋮).",
+    androidAdd: "Нажмите «Добавить на главный экран» или «Установить приложение».",
+    signIn: "При первом открытии с главного экрана может потребоваться войти снова.",
+  },
+  zh: {
+    title: "将 EveryOS 添加到主屏幕",
+    body: "它会像应用一样全屏打开，不显示浏览器栏。",
+    install: "添加到主屏幕",
+    iosShare: "打开浏览器的“共享”菜单。",
+    iosAdd: "在列表中选择“添加到主屏幕”。",
+    androidMenu: "打开浏览器菜单（⋮）。",
+    androidAdd: "点按“添加到主屏幕”或“安装应用”。",
+    signIn: "首次从主屏幕打开时，可能需要重新登录。",
+  },
+};

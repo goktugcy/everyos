@@ -23,7 +23,7 @@ export function AuthLayout({
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-10">
       <Wallpaper />
-      <div className="absolute right-4 top-4">
+      <div className="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))]">
         <LanguageSwitcher />
       </div>
       <main className="everyos-enter flex w-full max-w-[440px] flex-col gap-5">

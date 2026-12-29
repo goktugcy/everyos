@@ -311,7 +311,7 @@ export function InstalledSoftware({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="installed-software">
+    <div className="flex flex-1 flex-col" data-testid="installed-software">
       <div className="flex shrink-0 flex-wrap items-end gap-3 border-b border-line px-4 py-3">
         <label className="flex min-w-48 flex-1 flex-col gap-1.5">
           <span className="text-[0.8rem] font-medium text-fg-muted">
@@ -441,7 +441,7 @@ export function InstalledSoftware({
           </Button>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-48 flex-[1_1_0px] overflow-auto max-md:min-h-0 max-md:flex-none">
         {unavailable ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("updates.software.unavailable")}

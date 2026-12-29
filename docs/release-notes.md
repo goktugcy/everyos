@@ -1,3 +1,14 @@
+EveryOS 2026.12.1-beta.3 fixes Updates on phones and opens from the home screen like an app.
+
+- In Updates, job output no longer covers the restart notice on small screens. The page
+  scrolls when its content does not fit, and phones show the output at the top.
+- On a phone, a card on the EveryOS home page shows how to add EveryOS to the home screen.
+  It then opens full screen with its own icon, without the browser bars. On Android over
+  HTTPS, supported browsers can add it with one tap.
+- Closing the card hides it on that device. The steps stay in Settings → About, also on tablets.
+- You may need to sign in again the first time you open EveryOS from the home screen. If you
+  added it before this version, remove it and add it again to get the new icon.
+
 EveryOS 2026.12.1-beta.2 fixes system package updates on beta versions.
 
 - Install system and security updates from Updates again. On any beta, they stopped with

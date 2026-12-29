@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ArrowUpRight, Coffee, Globe2 } from "lucide-react";
+import { InstallAppCard } from "../../../features/install-app/install-app-card.tsx";
 import { SelfUpdatePanel } from "../../../features/updates/self-update-panel.tsx";
 import { useSessionStore } from "../../../stores/session-store.ts";
 
@@ -52,6 +53,7 @@ export default function AboutSection() {
           ))}
         </dl>
       </div>
+      <InstallAppCard />
       <nav
         aria-label={t("settings.about.links.title")}
         className="grid gap-3 @min-[560px]:grid-cols-3"

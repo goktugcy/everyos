@@ -51,6 +51,12 @@ function JobLog({
   const expanded = job.status === "running" || !collapsed;
   const [lines, setLines] = useState<string[]>(() => job.output.split("\n").filter(Boolean));
   const log = useRef<HTMLPreElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  // A job started from further down the page would otherwise begin out of sight.
+  useEffect(() => {
+    // Not returned: newer browsers answer with a promise, which React would call as a cleanup.
+    void panel.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   useEffect(() => {
     if (job.status !== "running") return;
     const source = new EventSource(`/api/updates/jobs/${job.id}/events`, { withCredentials: true });
@@ -71,7 +77,8 @@ function JobLog({
   }, [expanded, lines, job.status, job.output]);
   return (
     <section
-      className="flex min-h-0 flex-col gap-2 border-t border-line p-3"
+      ref={panel}
+      className="flex shrink-0 flex-col gap-2 border-t border-line p-3 max-md:order-first max-md:border-b max-md:border-t-0"
       aria-label={t("updates.job.title")}
       data-testid="update-job"
     >
@@ -302,6 +309,8 @@ export default function UpdatesApp() {
     }
   };
 
+  /** The tabs that start jobs share one scroll area with the job output. */
+  const jobTab = tab === "packages" || tab === "installed";
   const unavailable =
     list.error instanceof ApiRequestError && list.error.code === "HOST_CAPABILITY_UNAVAILABLE";
 
@@ -330,232 +339,240 @@ export default function UpdatesApp() {
       <Tabs.Content value="everyos" className="flex min-h-0 flex-1 flex-col outline-none">
         <SelfUpdatePanel />
       </Tabs.Content>
-      <Tabs.Content value="packages" className="flex min-h-0 flex-1 flex-col outline-none">
-        <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="flex items-center gap-2 text-sm font-semibold">
-              {updates ? t("updates.summary", { count: updates.total }) : t("apps.updates")}
-              {updates && updates.security > 0 ? (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-warning">
-                  <AlertTriangle className="size-3.5" aria-hidden />
-                  {t("updates.securityCount", { count: updates.security })}
-                </span>
-              ) : null}
-              <SimulatedBadge source={updates?.source} />
-            </span>
-            <span className="text-xs text-fg-muted">
-              {updates?.listsUpdatedAt
-                ? t("updates.listsUpdated", {
-                    time: formatRelative(updates.listsUpdatedAt, i18n.language),
-                  })
-                : t("updates.listsUnknown")}
-            </span>
+      {/*
+       * The list keeps a usable height and scrolls on its own; when the notices and the job output
+       * leave less room than that (phones, small windows), the whole tab scrolls instead.
+       */}
+      <div
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        hidden={!jobTab}
+        data-testid="updates-scroll"
+      >
+        <Tabs.Content value="packages" className="flex flex-1 flex-col outline-none">
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                {updates ? t("updates.summary", { count: updates.total }) : t("apps.updates")}
+                {updates && updates.security > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-warning">
+                    <AlertTriangle className="size-3.5" aria-hidden />
+                    {t("updates.securityCount", { count: updates.security })}
+                  </span>
+                ) : null}
+                <SimulatedBadge source={updates?.source} />
+              </span>
+              <span className="text-xs text-fg-muted">
+                {updates?.listsUpdatedAt
+                  ? t("updates.listsUpdated", {
+                      time: formatRelative(updates.listsUpdatedAt, i18n.language),
+                    })
+                  : t("updates.listsUnknown")}
+              </span>
+            </div>
+            {canManage ? (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void start("refresh", {})}
+                >
+                  <RefreshCw className="size-4" aria-hidden />
+                  {t("updates.refresh")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy || selected.size === 0}
+                  onClick={() =>
+                    void start(
+                      "upgrade",
+                      { packages: [...selected], confirm: true },
+                      {
+                        title: t("updates.confirm.selectedTitle", { count: selected.size }),
+                        body: t("updates.confirm.body"),
+                        label: t("updates.confirm.action"),
+                      },
+                    )
+                  }
+                >
+                  {t("updates.upgradeSelected", { count: selected.size })}
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={busy || !updates?.total}
+                  onClick={() =>
+                    void start(
+                      "upgrade",
+                      { all: true, confirm: true },
+                      {
+                        title: t("updates.confirm.allTitle", { count: updates?.total ?? 0 }),
+                        body: t("updates.confirm.body"),
+                        label: t("updates.confirm.action"),
+                      },
+                    )
+                  }
+                >
+                  <PackageCheck className="size-4" aria-hidden />
+                  {t("updates.upgradeAll")}
+                </Button>
+              </div>
+            ) : null}
           </div>
-          {canManage ? (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void start("refresh", {})}
-              >
-                <RefreshCw className="size-4" aria-hidden />
-                {t("updates.refresh")}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy || selected.size === 0}
-                onClick={() =>
-                  void start(
-                    "upgrade",
-                    { packages: [...selected], confirm: true },
-                    {
-                      title: t("updates.confirm.selectedTitle", { count: selected.size }),
-                      body: t("updates.confirm.body"),
-                      label: t("updates.confirm.action"),
-                    },
-                  )
-                }
-              >
-                {t("updates.upgradeSelected", { count: selected.size })}
-              </Button>
-              <Button
-                size="sm"
-                disabled={busy || !updates?.total}
-                onClick={() =>
-                  void start(
-                    "upgrade",
-                    { all: true, confirm: true },
-                    {
-                      title: t("updates.confirm.allTitle", { count: updates?.total ?? 0 }),
-                      body: t("updates.confirm.body"),
-                      label: t("updates.confirm.action"),
-                    },
-                  )
-                }
-              >
-                <PackageCheck className="size-4" aria-hidden />
-                {t("updates.upgradeAll")}
-              </Button>
+          <RebootNotice revision={revision} canManage={canManage} />
+          {error ? (
+            <div className="px-4 pt-3">
+              <Alert tone="danger">{errorMessage(t, error)}</Alert>
             </div>
           ) : null}
-        </div>
-        <RebootNotice revision={revision} canManage={canManage} />
-        {error ? (
-          <div className="px-4 pt-3">
-            <Alert tone="danger">{errorMessage(t, error)}</Alert>
-          </div>
-        ) : null}
-        {unavailable ? (
-          <p className="p-8 text-center text-sm text-fg-muted">{t("updates.unavailable")}</p>
-        ) : (
-          <div className="flex min-h-0 flex-1">
-            <div className="min-h-0 flex-1 overflow-auto">
-              <ResourceError error={unavailable ? null : list.error} />
-              {list.loading ? <LoadingBlock /> : null}
-              {updates && updates.packages.length === 0 ? (
-                <p className="flex flex-col items-center gap-2 p-10 text-center text-sm text-fg-muted">
-                  <CircleCheck className="size-6 text-success" aria-hidden />
-                  {t("updates.upToDate")}
-                </p>
-              ) : null}
-              {updates && updates.packages.length > 0 ? (
-                <table
-                  className="w-full min-w-[560px] text-left text-sm"
-                  data-testid="update-table"
-                >
-                  <thead className="sticky top-0 z-10 bg-[rgb(var(--everyos-surface)/0.95)] text-xs text-fg-muted">
-                    <tr>
-                      {canManage ? (
-                        <th scope="col" className="w-8 px-3 py-1.5">
-                          <input
-                            type="checkbox"
-                            aria-label={t("updates.selectAll")}
-                            checked={selected.size === updates.packages.length}
-                            onChange={(event) =>
-                              setSelected(
-                                event.target.checked
-                                  ? new Set(updates.packages.map((p) => p.name))
-                                  : new Set(),
-                              )
-                            }
-                            className="accent-[rgb(var(--everyos-accent))]"
-                          />
-                        </th>
-                      ) : null}
-                      <th scope="col" className="px-2 py-1.5 font-semibold">
-                        {t("updates.columns.package")}
-                      </th>
-                      <th scope="col" className="px-2 py-1.5 font-semibold">
-                        {t("updates.columns.current")}
-                      </th>
-                      <th scope="col" className="px-2 py-1.5 font-semibold">
-                        {t("updates.columns.new")}
-                      </th>
-                      <th scope="col" className="px-2 py-1.5 font-semibold">
-                        {t("updates.columns.source")}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {updates.packages.map((pkg) => (
-                      <tr
-                        key={pkg.name}
-                        className={cn(
-                          "cursor-default border-t border-line hover:bg-hover/5",
-                          details === pkg.name && "bg-[rgb(var(--everyos-accent)/0.12)]",
-                        )}
-                        onClick={() => setDetails(pkg.name)}
-                        data-testid="update-row"
-                      >
+          {unavailable ? (
+            <p className="p-8 text-center text-sm text-fg-muted">{t("updates.unavailable")}</p>
+          ) : (
+            <div className="flex min-h-48 flex-[1_1_0px] max-md:min-h-0 max-md:flex-none">
+              <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+                <ResourceError error={unavailable ? null : list.error} />
+                {list.loading ? <LoadingBlock /> : null}
+                {updates && updates.packages.length === 0 ? (
+                  <p className="flex flex-col items-center gap-2 p-10 text-center text-sm text-fg-muted">
+                    <CircleCheck className="size-6 text-success" aria-hidden />
+                    {t("updates.upToDate")}
+                  </p>
+                ) : null}
+                {updates && updates.packages.length > 0 ? (
+                  <table
+                    className="w-full min-w-[560px] text-left text-sm"
+                    data-testid="update-table"
+                  >
+                    <thead className="sticky top-0 z-10 bg-[rgb(var(--everyos-surface)/0.95)] text-xs text-fg-muted">
+                      <tr>
                         {canManage ? (
-                          <td className="px-3 py-1" onClick={(event) => event.stopPropagation()}>
+                          <th scope="col" className="w-8 px-3 py-1.5">
                             <input
                               type="checkbox"
-                              aria-label={t("updates.select", { name: pkg.name })}
-                              checked={selected.has(pkg.name)}
+                              aria-label={t("updates.selectAll")}
+                              checked={selected.size === updates.packages.length}
                               onChange={(event) =>
-                                setSelected((current) => {
-                                  const next = new Set(current);
-                                  if (event.target.checked) next.add(pkg.name);
-                                  else next.delete(pkg.name);
-                                  return next;
-                                })
+                                setSelected(
+                                  event.target.checked
+                                    ? new Set(updates.packages.map((p) => p.name))
+                                    : new Set(),
+                                )
                               }
                               className="accent-[rgb(var(--everyos-accent))]"
                             />
-                          </td>
+                          </th>
                         ) : null}
-                        <td className="px-2 py-1">
-                          <span className="flex items-center gap-1.5 font-medium">
-                            {pkg.name}
-                            {pkg.security ? (
-                              <span
-                                className="inline-flex items-center gap-0.5 text-xs font-semibold text-warning"
-                                title={t("updates.securityUpdate")}
-                              >
-                                <AlertTriangle className="size-3.5" aria-hidden />
-                                <span>{t("updates.security")}</span>
-                              </span>
-                            ) : null}
-                          </span>
-                        </td>
-                        <td className="max-w-40 truncate px-2 py-1 font-mono text-xs text-fg-muted">
-                          {pkg.currentVersion ?? "—"}
-                        </td>
-                        <td className="max-w-40 truncate px-2 py-1 font-mono text-xs">
-                          {pkg.version}
-                        </td>
-                        <td className="max-w-40 truncate px-2 py-1 text-xs text-fg-muted">
-                          {pkg.suites}
-                        </td>
+                        <th scope="col" className="px-2 py-1.5 font-semibold">
+                          {t("updates.columns.package")}
+                        </th>
+                        <th scope="col" className="px-2 py-1.5 font-semibold">
+                          {t("updates.columns.current")}
+                        </th>
+                        <th scope="col" className="px-2 py-1.5 font-semibold">
+                          {t("updates.columns.new")}
+                        </th>
+                        <th scope="col" className="px-2 py-1.5 font-semibold">
+                          {t("updates.columns.source")}
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {updates.packages.map((pkg) => (
+                        <tr
+                          key={pkg.name}
+                          className={cn(
+                            "cursor-default border-t border-line hover:bg-hover/5",
+                            details === pkg.name && "bg-[rgb(var(--everyos-accent)/0.12)]",
+                          )}
+                          onClick={() => setDetails(pkg.name)}
+                          data-testid="update-row"
+                        >
+                          {canManage ? (
+                            <td className="px-3 py-1" onClick={(event) => event.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                aria-label={t("updates.select", { name: pkg.name })}
+                                checked={selected.has(pkg.name)}
+                                onChange={(event) =>
+                                  setSelected((current) => {
+                                    const next = new Set(current);
+                                    if (event.target.checked) next.add(pkg.name);
+                                    else next.delete(pkg.name);
+                                    return next;
+                                  })
+                                }
+                                className="accent-[rgb(var(--everyos-accent))]"
+                              />
+                            </td>
+                          ) : null}
+                          <td className="px-2 py-1">
+                            <span className="flex items-center gap-1.5 font-medium">
+                              {pkg.name}
+                              {pkg.security ? (
+                                <span
+                                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-warning"
+                                  title={t("updates.securityUpdate")}
+                                >
+                                  <AlertTriangle className="size-3.5" aria-hidden />
+                                  <span>{t("updates.security")}</span>
+                                </span>
+                              ) : null}
+                            </span>
+                          </td>
+                          <td className="max-w-40 truncate px-2 py-1 font-mono text-xs text-fg-muted">
+                            {pkg.currentVersion ?? "—"}
+                          </td>
+                          <td className="max-w-40 truncate px-2 py-1 font-mono text-xs">
+                            {pkg.version}
+                          </td>
+                          <td className="max-w-40 truncate px-2 py-1 text-xs text-fg-muted">
+                            {pkg.suites}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : null}
+              </div>
+              {details ? (
+                <PackageDetails key={details} name={details} onClose={() => setDetails(null)} />
               ) : null}
             </div>
-            {details ? (
-              <PackageDetails key={details} name={details} onClose={() => setDetails(null)} />
-            ) : null}
-          </div>
-        )}
-      </Tabs.Content>
+          )}
+        </Tabs.Content>
 
-      <Tabs.Content value="installed" className="flex min-h-0 flex-1 flex-col outline-none">
-        {error ? (
-          <div className="px-4 pt-3">
-            <Alert tone="danger">{errorMessage(t, error)}</Alert>
+        <Tabs.Content value="installed" className="flex flex-1 flex-col outline-none">
+          {error ? (
+            <div className="px-4 pt-3">
+              <Alert tone="danger">{errorMessage(t, error)}</Alert>
+            </div>
+          ) : null}
+          <InstalledSoftware
+            canManage={canManage}
+            busy={busy}
+            revision={revision}
+            start={start}
+            launch={launch}
+          />
+        </Tabs.Content>
+
+        {activeJob && jobTab ? (
+          <JobLog
+            key={activeJob.id}
+            job={activeJob}
+            collapsed={collapsedJobId === activeJob.id}
+            onToggle={() => setCollapsedJobId((id) => (id === activeJob.id ? null : activeJob.id))}
+            onDone={onDone}
+          />
+        ) : null}
+        {canManage && jobTab && activeJob?.error === "LINUX_SUDO_REQUIRED" ? (
+          <div className="shrink-0 px-3 pb-3 max-md:order-first max-md:pt-3">
+            <Button size="sm" variant="secondary" onClick={() => setAuthorize(true)}>
+              {t("updates.authorize")}
+            </Button>
           </div>
         ) : null}
-        <InstalledSoftware
-          canManage={canManage}
-          busy={busy}
-          revision={revision}
-          start={start}
-          launch={launch}
-        />
-      </Tabs.Content>
-
-      {activeJob && (tab === "packages" || tab === "installed") ? (
-        <JobLog
-          key={activeJob.id}
-          job={activeJob}
-          collapsed={collapsedJobId === activeJob.id}
-          onToggle={() => setCollapsedJobId((id) => (id === activeJob.id ? null : activeJob.id))}
-          onDone={onDone}
-        />
-      ) : null}
-      {canManage &&
-      activeJob?.error === "LINUX_SUDO_REQUIRED" &&
-      (tab === "packages" || tab === "installed") ? (
-        <div className="px-3 pb-3">
-          <Button size="sm" variant="secondary" onClick={() => setAuthorize(true)}>
-            {t("updates.authorize")}
-          </Button>
-        </div>
-      ) : null}
+      </div>
 
       <Tabs.Content value="history" className="min-h-0 flex-1 overflow-auto outline-none">
         {tab === "history" ? <UpdateHistory revision={revision} refresh={busy} /> : null}
