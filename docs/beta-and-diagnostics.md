@@ -217,6 +217,9 @@ data that identifies a device, and would undermine the promise that update check
   use SemVer in the manifest, API and app compatibility checks. The updater compares both spellings
   where needed and verifies the exact Debian value before and after the package install. An app requiring EveryOS `0.1.62` does not install
   on `0.1.62-beta.1`.
+- Code that reads the installed version from dpkg validates it with `isDebianReleaseVersion`, not
+  `RELEASE_VERSION_PATTERN`. Until 2026.12.1-beta.2 the APT manager used the latter, so system
+  package updates and dependency installs failed on every beta.
 
 ### Feeds and signing
 
