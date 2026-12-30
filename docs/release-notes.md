@@ -1,3 +1,28 @@
+EveryOS 2026.12.1 adds Docker data backups, opens from the phone home screen and uses calendar versions.
+
+- Open Docker → Backup & Recovery to back up, verify and restore the data of an app
+  installed from the store. Restoring changes only the selected app and makes a safety
+  backup first.
+- Administrators can also back up Docker volumes while their containers run. EveryOS lists
+  the running containers by name and, after you agree, pauses only those while it reads the
+  data. They do not respond during the copy, then continue without a restart. You can cancel
+  at any time.
+- A volume copy shows one moment, as after a power cut. Databases such as PostgreSQL recover
+  from that on their own. Stop applications without crash recovery before backing up.
+- Each volume copy is verified with SHA-256 and restores into a new volume. Existing volumes
+  are never overwritten. Copies stay on this server without automatic retention or an
+  off-site copy.
+- On a phone, a card on the EveryOS home page shows how to add EveryOS to the home screen.
+  It then opens full screen with its own icon. You may need to sign in again there. If you
+  added it before this version, remove it and add it again to get the new icon.
+- In Updates, job output no longer covers the restart notice on small screens.
+- This release includes security fixes in Hono 4.13.26 and mysql2 3.25.0, and Whiteboard
+  1.0.4 in the store. The five standalone SDK packages ship together as version 1.1.7.
+- Versions now use the year, the month and a release number within that month, so 2026.12.1
+  follows 0.1.63. Every earlier stable version and all 2026.12.1 betas upgrade through the
+  regular stable update. Automatic diagnostics and written feedback remain disabled in
+  production.
+
 EveryOS 2026.12.1-beta.4 backs up Docker volumes while their containers are running.
 
 - Docker → Backup & Recovery no longer requires you to stop the containers that use a volume.
