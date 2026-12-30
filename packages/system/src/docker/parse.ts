@@ -1,6 +1,8 @@
 import {
   BUILT_IN_NETWORKS,
+  CONTAINER_NAME_PATTERN,
   VOLUME_NAME_PATTERN,
+  VOLUME_PAUSE_LIMIT,
   isShortcutUrl,
   CONTAINER_STATES,
   type ComposeProject,
@@ -344,6 +346,21 @@ export function parseImages(raw: unknown, containers: readonly ListedContainer[]
     });
 }
 
+/** Whether a volume can be copied as it is, or which running containers must be paused first. */
+export function volumeUse(
+  consumers: readonly { name: string; state: string }[],
+): Pick<VolumeSummary, "backup" | "pause"> {
+  const active = consumers.filter((c) => c.state !== "created" && c.state !== "exited");
+  if (!active.length) return { backup: "ready" };
+  const running = active.filter((c) => c.state === "running").map((c) => c.name);
+  // A paused container already holds still. Any other state changes on its own.
+  const possible =
+    active.every((c) => c.state === "running" || c.state === "paused") &&
+    running.length <= VOLUME_PAUSE_LIMIT &&
+    running.every((name) => CONTAINER_NAME_PATTERN.test(name));
+  return { backup: "in-use", ...(possible ? { pause: running } : {}) };
+}
+
 export function parseVolumes(
   raw: unknown,
   sizes: ReadonlyMap<string, number>,
@@ -368,16 +385,13 @@ export function parseVolumes(
           project: str(labels[COMPOSE_LABELS.project]),
           sizeBytes: size !== undefined && size >= 0 ? size : null,
           usedBy: attached.map((c) => c.summary.name),
-          backup:
-            !VOLUME_NAME_PATTERN.test(name) ||
-            volume.Driver !== "local" ||
-            volume.Scope !== "local" ||
-            Object.keys(obj(volume.Options)).length ||
-            attached.some((c) => isProtected?.(c.summary.name))
-              ? "unsupported"
-              : attached.some((c) => !["created", "exited"].includes(c.summary.state))
-                ? "in-use"
-                : "ready",
+          ...(!VOLUME_NAME_PATTERN.test(name) ||
+          volume.Driver !== "local" ||
+          volume.Scope !== "local" ||
+          Object.keys(obj(volume.Options)).length ||
+          attached.some((c) => isProtected?.(c.summary.name))
+            ? { backup: "unsupported" as const }
+            : volumeUse(attached.map((c) => c.summary))),
         },
       ];
     });

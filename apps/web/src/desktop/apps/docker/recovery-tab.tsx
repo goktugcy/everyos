@@ -29,14 +29,43 @@ import { VolumeDialog, type VolumeDialogState } from "./volume-dialog.tsx";
 type VolumeState = VolumeArchives & { job: VolumeBackupJob | null; readOnly: boolean };
 const keyOf = (row: RecoverySource) => row.kind + "/" + row.id;
 
-function VolumeFeedback({ job, dismiss }: { job: VolumeBackupJob; dismiss: () => void }) {
-  const { t } = useTranslation();
+function VolumeFeedback({
+  job,
+  dismiss,
+  cancel,
+}: {
+  job: VolumeBackupJob;
+  dismiss: () => void;
+  cancel: () => Promise<void>;
+}) {
+  const { t, i18n } = useTranslation();
+  const [cancelling, setCancelling] = useState("");
   const request = job.request;
   if (job.status === "running")
     return (
       <Alert>
         <Loader2 aria-hidden className="mr-2 inline size-4 animate-spin" />
+        {request.action === "create" && request.pause?.length
+          ? t("dockerRecovery.runningPaused", {
+              name: request.name,
+              containers: new Intl.ListFormat(i18n.language).format(request.pause),
+            }) + " "
+          : null}
         {t("dockerRecovery.running")}
+        {request.action === "create" ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-2 flex pointer-coarse:min-h-11"
+            loading={cancelling === job.id}
+            onClick={() => {
+              setCancelling(job.id);
+              void cancel().catch(() => setCancelling(""));
+            }}
+          >
+            {t("dockerRecovery.cancel")}
+          </Button>
+        ) : null}
       </Alert>
     );
   if (job.error)
@@ -109,8 +138,9 @@ export function RecoveryTab({ refreshKey }: { refreshKey: number }) {
   };
   const reloadVolumes = volumes.reload;
   useEffect(() => {
-    if (job?.request.action === "restore" && job.status !== "running") reloadVolumes();
-  }, [job?.id, job?.status, job?.request.action, reloadVolumes]);
+    if (job?.status === "running") return;
+    if (job?.request.action === "restore" || job?.error === "in-use") reloadVolumes();
+  }, [job?.id, job?.status, job?.error, job?.request.action, reloadVolumes]);
   const onAppJob = (started: BackupJobView) => {
     setAppJobId(started.id);
     setError(null);
@@ -124,6 +154,16 @@ export function RecoveryTab({ refreshKey }: { refreshKey: number }) {
     });
     setVolumeJobId(started.id);
     archive.reload();
+  };
+  const cancelVolume = async () => {
+    setError(null);
+    try {
+      await api("/docker/backups/cancel", { method: "POST", body: {} });
+      archive.reload();
+    } catch (caught) {
+      setError(caught);
+      throw caught;
+    }
   };
   const verify = async (point: RecoveryPoint) => {
     setError(null);
@@ -214,7 +254,7 @@ export function RecoveryTab({ refreshKey }: { refreshKey: number }) {
         <ResourceError error={backups.error} />
       )}
       {job && ((isVolume && job.id === volumeJobId) || job.status === "running") ? (
-        <VolumeFeedback job={job} dismiss={() => setVolumeJobId(undefined)} />
+        <VolumeFeedback job={job} dismiss={() => setVolumeJobId(undefined)} cancel={cancelVolume} />
       ) : null}
       {appJob ? (
         <Alert>
@@ -292,7 +332,7 @@ export function RecoveryTab({ refreshKey }: { refreshKey: number }) {
                 create={() => {
                   setExpanded(key);
                   if (row.app) setCreate(row.app);
-                  else if (row.volume) setDialog({ action: "create", name: row.volume.name });
+                  else if (row.volume) setDialog({ action: "create", volume: row.volume });
                 }}
                 verify={verify}
                 restore={(point) =>

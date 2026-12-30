@@ -19,16 +19,38 @@ import { createGzip, createGunzip } from "node:zlib";
 import { OperationError } from "@everyos/agent-protocol";
 import type { VolumeArchive, VolumeArchives, VolumeBackupAction } from "@everyos/shared";
 import { VolumeArchiveSchema, VolumeBackupActionSchema } from "@everyos/shared/schemas";
-import { VolumeTransferError, type DockerApi } from "@everyos/system";
+import { VolumeTransferError, type DockerApi, type VolumePause } from "@everyos/system";
 
 const reserve = 256 * 1024 ** 2;
 const checkpoint = 16 * 1024 ** 2;
 const archiveFile = "volume.tar.gz";
 const metadataFile = "manifest.json";
 const partialPrefix = ".partial-";
+/** Containers paused for the current copy. Its presence means some may still be paused. */
+const pausedFile = "paused.json";
 const partialPattern = /^\.partial-[a-f0-9]{32}$/;
 const flags = constants.O_RDONLY | constants.O_NOFOLLOW;
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
+
+const containerIds = (text: string): string[] | null => {
+  try {
+    const ids: unknown = JSON.parse(text);
+    return Array.isArray(ids) && ids.every((id) => /^[a-f0-9]{64}$/.test(String(id)))
+      ? ids.map(String)
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+async function syncDirectory(dir: string) {
+  const handle = await open(dir, constants.O_RDONLY | constants.O_DIRECTORY);
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
 
 async function freeBytes(dir: string) {
   const stats = await statfs(dir);
@@ -88,11 +110,15 @@ export class DockerBackups {
   readonly #root: string;
   readonly #docker: DockerApi;
   readonly #closing = new AbortController();
+  readonly #retryMs: number;
   #job: Promise<unknown> | null = null;
+  #capture: AbortController | null = null;
+  #retry: NodeJS.Timeout | null = null;
 
-  constructor(root: string, docker: DockerApi) {
+  constructor(root: string, docker: DockerApi, options: { resumeRetryMs?: number } = {}) {
     this.#root = root;
     this.#docker = docker;
+    this.#retryMs = options.resumeRetryMs ?? 30_000;
   }
 
   get #dir() {
@@ -128,14 +154,71 @@ export class DockerBackups {
   }
 
   /**
-   * Deletes captures and helper containers a previous agent process left behind. Call it only
-   * once this process owns the agent socket: until then another agent may still be using them.
+   * Resumes containers and deletes captures and helper containers a previous agent process left
+   * behind. Call it only once this process owns the agent socket: until then another agent may
+   * still be using them.
    */
-  cleanup(): Promise<{ captures: number; containers: number }> {
+  cleanup(): Promise<{ resumed: number; captures: number; containers: number }> {
     return this.#exclusive(async () => {
+      const [resumed] = await Promise.allSettled([this.#resumePaused()]);
       const captures = await this.#removePartials();
-      return { captures, containers: await this.#docker.volumeTransfers.cleanup() };
+      if (resumed.status === "rejected") throw resumed.reason;
+      const containers = await this.#docker.volumeTransfers.cleanup();
+      return { resumed: resumed.value, captures, containers };
     });
+  }
+
+  /** The record is written before the first pause and deleted after the last resume. */
+  #pause(containers: readonly string[]): VolumePause {
+    const file = join(this.#dir, pausedFile);
+    return {
+      containers,
+      begin: async (ids) => {
+        try {
+          const handle = await open(file, "wx", 0o600);
+          try {
+            await handle.writeFile(JSON.stringify(ids));
+            await handle.sync();
+          } finally {
+            await handle.close();
+          }
+          await syncDirectory(this.#dir);
+        } catch (error) {
+          await rm(file, { force: true });
+          throw error;
+        }
+      },
+      end: () => rm(file),
+    };
+  }
+
+  /** Containers must not stay paused because an agent was killed or Docker did not answer. */
+  async #resumePaused(): Promise<number> {
+    const file = join(this.#dir, pausedFile);
+    try {
+      await privateDirectory(this.#root, false);
+      await privateDirectory(this.#dir, false);
+      const st = await lstat(file);
+      // Pausing waits for a complete record, so nothing was paused if this one is not.
+      const ids =
+        st.isFile() && st.size <= 8192 ? containerIds(await readFile(file, "utf8")) : null;
+      if (ids) await this.#docker.volumeTransfers.resume(ids);
+      await rm(file);
+      return ids?.length ?? 0;
+    } catch (error) {
+      if (missing(error)) return 0;
+      this.#resumeLater();
+      throw error;
+    }
+  }
+
+  #resumeLater() {
+    if (this.#closing.signal.aborted || this.#retry) return;
+    this.#retry = setTimeout(() => {
+      this.#retry = null;
+      if (this.#job) this.#resumeLater();
+      else void this.cleanup().catch(() => undefined);
+    }, this.#retryMs).unref();
   }
 
   async #removePartials() {
@@ -154,14 +237,37 @@ export class DockerBackups {
   /** Cancels the current job and waits until its files and temporary container are gone. */
   async close(): Promise<void> {
     this.#closing.abort();
+    if (this.#retry) clearTimeout(this.#retry);
     await this.#job?.catch(() => undefined);
   }
 
   async run(input: VolumeBackupAction, signal: AbortSignal) {
     const request = VolumeBackupActionSchema.parse(input);
-    return this.#exclusive(() =>
-      this.#execute(request, AbortSignal.any([signal, this.#closing.signal])),
-    );
+    return this.#exclusive(async () => {
+      const capture = new AbortController();
+      // A cancelled restore would leave an incomplete volume, so only captures can be cancelled.
+      if (request.action === "create") this.#capture = capture;
+      try {
+        return await this.#execute(
+          request,
+          AbortSignal.any([signal, this.#closing.signal, capture.signal]),
+        );
+      } catch (error) {
+        // A container that is still paused matters more than the cancellation.
+        if (capture.signal.aborted && !(error instanceof Error && error.message === "paused"))
+          throw new OperationError("conflict", "cancelled");
+        throw error;
+      } finally {
+        this.#capture = null;
+      }
+    });
+  }
+
+  /** Ends a running capture. Its `run` call rejects after paused containers continue again. */
+  cancel(): boolean {
+    if (!this.#capture) return false;
+    this.#capture.abort();
+    return true;
   }
 
   async #exclusive<T>(work: () => Promise<T>): Promise<T> {
@@ -180,10 +286,12 @@ export class DockerBackups {
       signal.throwIfAborted();
       await privateDirectory(this.#root, true);
       await privateDirectory(this.#dir, true);
+      if (request.action === "create") await this.#resumePaused();
       // Docker may not have been up yet when the agent started. Leftovers never block a job.
       if (request.action === "create" || request.action === "restore")
         await this.#docker.volumeTransfers.cleanup().catch(() => 0);
-      if (request.action === "create") return { id: await this.#create(request.name, signal) };
+      if (request.action === "create")
+        return { id: await this.#create(request.name, request.pause, signal) };
       const dir = join(this.#dir, request.id);
       const archive = await metadata(dir, request.id);
       if (request.action === "delete") {
@@ -218,7 +326,7 @@ export class DockerBackups {
     }
   }
 
-  async #create(name: string, signal: AbortSignal) {
+  async #create(name: string, pause: readonly string[] | undefined, signal: AbortSignal) {
     const list = await this.list();
     if (list.archives.length + list.unreadable >= 500) throw new VolumeTransferError("limit");
     const id = randomBytes(16).toString("hex");
@@ -234,7 +342,8 @@ export class DockerBackups {
         async (stream) => {
           await pipeline(
             stream,
-            createGzip({ level: 4 }),
+            // Paused containers wait for this: prefer a shorter pause over a smaller file.
+            createGzip({ level: pause?.length ? 1 : 4 }),
             async function* (chunks: AsyncIterable<Buffer>) {
               for await (const chunk of chunks) {
                 if (size >= next) {
@@ -253,6 +362,7 @@ export class DockerBackups {
           );
         },
         signal,
+        pause && this.#pause(pause),
       );
       const archive: VolumeArchive = {
         id,
@@ -270,6 +380,7 @@ export class DockerBackups {
       return id;
     } catch (error) {
       await rm(work, { recursive: true, force: true });
+      if (error instanceof VolumeTransferError && error.reason === "paused") this.#resumeLater();
       throw error;
     }
   }

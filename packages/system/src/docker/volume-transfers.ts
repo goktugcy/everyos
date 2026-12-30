@@ -1,15 +1,33 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import type { IncomingMessage } from "node:http";
 import { Readable } from "node:stream";
 import { VOLUME_NAME_PATTERN, type VolumeBackupError } from "@everyos/shared";
 import type { CallOptions } from "./client.ts";
 
+/** Consent to pause running containers for one copy, and the record that outlives the agent. */
+export interface VolumePause {
+  /** Names of the running containers that may be paused. Any other running one refuses the copy. */
+  containers: readonly string[];
+  /** Must be durable when it resolves: only then is the first container paused. */
+  begin(ids: readonly string[]): Promise<void>;
+  /** Every container runs again. */
+  end(): Promise<void>;
+}
+
 export interface VolumeTransfers {
+  /**
+   * Without `pause`, a volume that any container is using is refused. With it, the copy shows one
+   * moment of the volume, like after a power cut, and containers continue as soon as it is read.
+   */
   export(
     name: string,
     save: (archive: Readable) => Promise<void>,
     signal: AbortSignal,
+    pause?: VolumePause,
   ): Promise<void>;
+  /** Lets containers continue that an export paused. Removed or restarted ones are fine. */
+  resume(ids: readonly string[]): Promise<void>;
   restore(name: string, read: () => Readable, signal: AbortSignal): Promise<void>;
   /** Removes helper containers of a killed agent. Never call it while a transfer is running. */
   cleanup(): Promise<number>;
@@ -41,6 +59,19 @@ const record = (value: unknown): Record<string, unknown> =>
     ? (value as Record<string, unknown>)
     : fail("unavailable");
 
+const isMissing = (error: unknown) =>
+  Boolean(error && typeof error === "object" && "kind" in error && error.kind === "not-found");
+
+interface Expected {
+  /** Label of a volume EveryOS just created: nothing but the helper may use it. */
+  owner?: string | undefined;
+  helperId?: string | undefined;
+  /** Before pausing: names of running containers that are allowed. */
+  consent?: readonly string[] | undefined;
+  /** While paused: exactly these containers must stay paused. */
+  held?: ReadonlySet<string> | undefined;
+}
+
 // A stream can fail after Docker has already sent HTTP 200. Require the two
 // terminating tar blocks before publishing a checksum for the downloaded bytes.
 async function* checkedTar(response: IncomingMessage) {
@@ -58,12 +89,18 @@ async function* checkedTar(response: IncomingMessage) {
 }
 
 // The Engine mounts the volume for its archive endpoints. No image code is ever
-// started, no host mount path is exposed and no existing container is changed.
+// started and no host mount path is exposed. Existing containers are only ever paused, with the
+// user's consent, and resumed; they are never stopped, restarted or changed.
 export function volumeTransfers(
   transport: Transport,
   protectedName: (name: string) => boolean,
 ): VolumeTransfers {
-  async function inspect(name: string, signal: AbortSignal, owner?: string, helperId?: string) {
+  /** Checks the volume and its containers; returns the running ones that `consent` names. */
+  async function inspect(
+    name: string,
+    signal: AbortSignal,
+    { owner, helperId, consent, held }: Expected = {},
+  ) {
     if (!VOLUME_NAME_PATTERN.test(name)) fail("unsupported");
     const volume = record(await transport.json("/volumes/" + encodeURIComponent(name), { signal }));
     if (
@@ -81,22 +118,44 @@ export function volumeTransfers(
       signal,
     });
     if (!Array.isArray(consumers)) return fail("unavailable");
+    const running: string[] = [];
+    const paused = new Set<string>();
     for (const raw of consumers) {
       const c = record(raw);
-      if (
-        (owner && (!helperId || c.Id !== helperId)) ||
-        (c.State !== "created" && c.State !== "exited")
-      )
-        fail("in-use");
-      if (
-        !Array.isArray(c.Names) ||
-        c.Names.some(
-          (value) => typeof value !== "string" || protectedName(value.replace(/^\//, "")),
-        )
-      )
-        fail("unsupported");
+      const names = Array.isArray(c.Names)
+        ? c.Names.map((value) => (typeof value === "string" ? value.replace(/^\//, "") : null))
+        : [null];
+      if (names.some((value) => value === null || protectedName(value))) fail("unsupported");
+      if (owner && (!helperId || c.Id !== helperId)) fail("in-use");
+      if (c.State === "created" || c.State === "exited") continue;
+      if (typeof c.Id !== "string" || !containerId.test(c.Id)) return fail("in-use");
+      if (c.State === "paused" && (consent || held)) paused.add(c.Id);
+      else if (c.State === "running" && names.some((value) => value && consent?.includes(value)))
+        running.push(c.Id);
+      else fail("in-use");
     }
-    return volume.CreatedAt;
+    // Someone let a container continue, or paused another one, while the copy was running.
+    if (held && (held.size !== paused.size || [...held].some((id) => !paused.has(id))))
+      fail("in-use");
+    return { createdAt: volume.CreatedAt, running, paused };
+  }
+
+  async function resume(ids: readonly string[]) {
+    const waiting = new Set(ids);
+    for (let attempt = 0; waiting.size && attempt < 5; attempt++) {
+      if (attempt) await delay(500 * attempt);
+      for (const id of waiting) {
+        const path = "/containers/" + id;
+        try {
+          const state = record(record(await transport.json(path + "/json")).State);
+          if (state.Paused === true) await transport.json(path + "/unpause", { method: "POST" });
+          waiting.delete(id);
+        } catch (error) {
+          if (isMissing(error)) waiting.delete(id);
+        }
+      }
+    }
+    if (waiting.size) fail("paused");
   }
 
   async function localImage(signal: AbortSignal) {
@@ -114,12 +173,12 @@ export function volumeTransfers(
     return fail("no-image");
   }
 
-  async function transfer(
-    name: string,
-    signal: AbortSignal,
-    save?: (archive: Readable) => Promise<void>,
-    read?: () => Readable,
-  ) {
+  interface TransferIo {
+    save?: (archive: Readable) => Promise<void>;
+    read?: () => Readable;
+    pause?: VolumePause | undefined;
+  }
+  async function transfer(name: string, signal: AbortSignal, { save, read, pause }: TransferIo) {
     if (!VOLUME_NAME_PATTERN.test(name)) fail("unsupported");
     const key = randomUUID();
     const owner = read ? key : undefined;
@@ -128,10 +187,9 @@ export function volumeTransfers(
         await transport.json("/volumes/" + encodeURIComponent(name), { signal });
         fail("exists");
       } catch (error) {
-        if (!(error && typeof error === "object" && "kind" in error && error.kind === "not-found"))
-          throw error;
+        if (!isMissing(error)) throw error;
       }
-    } else await inspect(name, signal);
+    } else await inspect(name, signal, { consent: pause?.containers });
     const image = await localImage(signal);
     if (read) {
       const volume = record(
@@ -144,7 +202,7 @@ export function volumeTransfers(
       if (volume.Name !== name || !volume.Labels || record(volume.Labels)[label] !== key)
         fail("exists");
     }
-    const created = await inspect(name, signal, owner);
+    const { createdAt } = await inspect(name, signal, { owner, consent: pause?.containers });
     signal.throwIfAborted();
     // Once submitted, wait for the ID even if the caller cancels so cleanup can run.
     const helper = record(
@@ -176,6 +234,11 @@ export function volumeTransfers(
     );
     if (typeof helper.Id !== "string" || !containerId.test(helper.Id)) return fail("unavailable");
     const path = "/containers/" + helper.Id;
+    const expected: Expected = { owner, helperId: helper.Id };
+    const check = async () => {
+      if ((await inspect(name, signal, expected)).createdAt !== createdAt) fail("in-use");
+    };
+    let holding: readonly string[] = [];
     try {
       const detail = record(await transport.json(path + "/json", { signal }));
       const mounts = detail.Mounts;
@@ -188,7 +251,24 @@ export function volumeTransfers(
         mount.RW !== Boolean(read)
       )
         fail("unsupported");
-      if ((await inspect(name, signal, owner, helper.Id)) !== created) fail("in-use");
+      if (pause) {
+        // Everything slow is done: containers only wait while their data is being read.
+        const { running, paused } = await inspect(name, signal, {
+          ...expected,
+          consent: pause.containers,
+        });
+        if (running.length) {
+          await pause.begin(running);
+          holding = running;
+          for (const id of running) {
+            signal.throwIfAborted();
+            // Not cancellable: an unanswered request could still pause the container later.
+            await transport.json("/containers/" + id + "/pause", { method: "POST" });
+          }
+        }
+        expected.held = new Set([...paused, ...running]);
+      }
+      await check();
       const opts = { signal, timeoutMs: 120_000 };
       if (save) {
         // Archive the mount itself, not "/.": Docker skips a "./" entry when unpacking, which
@@ -215,10 +295,17 @@ export function volumeTransfers(
           stream.destroy();
         }
       }
-      if ((await inspect(name, signal, owner, helper.Id)) !== created) fail("in-use");
+      await check();
     } finally {
-      // Never force-remove a running container or delete a user's volume, even on failure.
-      await transport.json(path, { method: "DELETE" });
+      try {
+        if (pause && holding.length) {
+          await resume(holding);
+          await pause.end();
+        }
+      } finally {
+        // Never force-remove a running container or delete a user's volume, even on failure.
+        await transport.json(path, { method: "DELETE" });
+      }
     }
   }
   async function cleanup() {
@@ -255,7 +342,8 @@ export function volumeTransfers(
   }
   return {
     cleanup,
-    export: (name, save, signal) => transfer(name, signal, save),
-    restore: (name, read, signal) => transfer(name, signal, undefined, read),
+    resume,
+    export: (name, save, signal, pause) => transfer(name, signal, { save, pause }),
+    restore: (name, read, signal) => transfer(name, signal, { read }),
   };
 }

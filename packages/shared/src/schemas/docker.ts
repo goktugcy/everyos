@@ -5,6 +5,7 @@ import {
   CONTAINER_ACTIONS,
   CONTAINER_ID_PATTERN,
   CONTAINER_RISKS,
+  CONTAINER_NAME_PATTERN,
   CONTAINER_STATES,
   DOCKER_MANAGERS,
   DOCKER_OWNERSHIP,
@@ -12,6 +13,7 @@ import {
   IMAGE_ID_PATTERN,
   NETWORK_ID_PATTERN,
   VOLUME_NAME_PATTERN,
+  VOLUME_PAUSE_LIMIT,
 } from "../docker.ts";
 import { CAPABILITY_REASONS, DATA_SOURCES } from "../system.ts";
 
@@ -206,6 +208,11 @@ export const VolumeSummarySchema = z.object({
   sizeBytes: z.number().nullable(),
   usedBy: z.array(text(256)).max(2000),
   backup: z.enum(["ready", "in-use", "unsupported"]).optional(),
+  /**
+   * For `in-use`: the running containers a backup has to pause. Absent when one of the volume's
+   * containers is in a state that cannot be paused, such as a restart loop.
+   */
+  pause: z.array(z.string().regex(CONTAINER_NAME_PATTERN)).max(VOLUME_PAUSE_LIMIT).optional(),
 });
 
 export type VolumeSummary = z.infer<typeof VolumeSummarySchema>;
@@ -232,7 +239,12 @@ export const VolumeArchivesSchema = z.strictObject({
   unreadable: z.number().int().nonnegative(),
 });
 export const VolumeBackupActionSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("create"), name: VolumeNameSchema }),
+  z.strictObject({
+    action: z.literal("create"),
+    name: VolumeNameSchema,
+    /** Running containers the user agreed to pause during the copy. Any other one refuses it. */
+    pause: z.array(z.string().regex(CONTAINER_NAME_PATTERN)).max(VOLUME_PAUSE_LIMIT).optional(),
+  }),
   z.strictObject({ action: z.literal("restore"), id: archiveId, name: VolumeNameSchema }),
   z.strictObject({ action: z.literal("verify"), id: archiveId }),
   z.strictObject({ action: z.literal("delete"), id: archiveId }),

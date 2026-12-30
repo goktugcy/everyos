@@ -42,24 +42,51 @@ have different storage and recovery rules.
   installation ID with a password and confirmation. This makes a safety backup first and
   leaves settings, personal homes and other apps unchanged. An absent app cannot be restored here.
 - **Docker volumes** requires `docker:manage` and `backups:restore` (administrators).
-  Stop writers first and keep them stopped until the transfer completes. Eligible volumes
-  use the local driver, local scope and no driver options. Active and protected consumers
-  block capture. EveryOS checks consumers around the transfer but cannot lock external
-  Docker clients. Host bind mounts, images, Compose definitions and volume labels are excluded.
+  Eligible volumes use the local driver, local scope and no driver options. Protected
+  consumers block capture. Running consumers are paused for the copy after you agree (see
+  below). EveryOS checks consumers around the transfer but cannot lock external Docker
+  clients. Host bind mounts, images, Compose definitions and volume labels are excluded.
   Volumes can contain sensitive files. Treat the agent's backup disk accordingly.
 
-**Back up** captures an offline volume. **Verify** checks the compressed size and SHA-256.
+**Back up** captures a volume. **Verify** checks the compressed size and SHA-256.
 **Restore** verifies the copy before requesting a fresh local volume with an unused name.
 Choose a new name and enter your password. After success, inspect the copy and update your
 deployment to use it. No existing volume is overwritten or reattached. If a transfer fails
 after creation, the new volume can be empty or incomplete. Inspect it before use. **Delete
 volume backup** also requires password confirmation and affects only the selected archive.
 
+### Volumes in use
+
+If containers are using the volume, the dialog lists them by name and asks for confirmation.
+EveryOS then pauses exactly those containers (`docker pause`), reads the volume and lets them
+continue before it verifies the archive. They are not stopped or restarted: processes, memory
+and open connections survive, and `--rm` containers and restart policies are not affected.
+While paused they do not respond, so clients may run into their own timeouts and monitors may
+report a short outage. The time depends on the volume size and disk speed. **Cancel backup** ends the copy, resumes the
+containers and keeps nothing.
+
+- The copy shows one moment of the volume, as after a power cut. Databases with a
+  write-ahead log or journal recover from it on their first start. Data that an application
+  only held in memory is not included. For applications without crash recovery, stop the
+  container first.
+- Each volume is copied separately. Volumes of one deployment that must match each other
+  need the containers to be stopped until all copies are done.
+- A container that was not listed, or that starts, stops or continues during the copy, fails
+  the backup with `in-use`. Containers that restart in a loop cannot be paused, so the volume
+  cannot be backed up until they settle. Containers you paused yourself stay paused.
+- Before the first pause, the agent writes the container IDs to
+  `.volume-backups-host/paused.json` and syncs it to disk. If the agent is killed, its next
+  start resumes these containers. If Docker does not answer, it retries every 30 seconds and
+  the job fails with `paused`. To resume a container by hand, run `docker unpause <name>`.
+
 The API exposes metadata and job state at `GET /api/docker/backups`. A confirmed
 `POST /api/docker/backups` runs one of `create`, `verify`, `restore` or `delete` in the
 background. Jobs are serialized, audited and bounded to one hour. Closing the window does
 not interrupt the job. Restarting the API clears the in-memory job status. The agent accepts
-only volume names and archive IDs through `docker.backups.list` and `docker.backups.run`.
+only volume names, archive IDs and the names of containers to pause through
+`docker.backups.list` and `docker.backups.run`. `POST /api/docker/backups/cancel` cancels a
+running `create` through `docker.backups.cancel`; other jobs cannot be cancelled. The audit
+event of a backup lists the containers it was allowed to pause.
 
 The agent uses Docker archive endpoints through a temporary, never-started container. It
 needs a locally available image without declared volumes among the first 64 images. It

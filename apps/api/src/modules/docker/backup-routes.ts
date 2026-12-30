@@ -53,7 +53,11 @@ export function dockerBackupRoutes(services: Services) {
         actor: { userId: actor.userId, username: actor.username },
         ip: actor.ip ?? null,
         target: "name" in request ? request.name : request.id,
-        details: { jobId: current.id, ...details },
+        details: {
+          jobId: current.id,
+          ...("pause" in request && request.pause?.length ? { paused: request.pause } : {}),
+          ...details,
+        },
       });
     job = current;
     void callAgentAs(services, actor, "docker.backups.run", request, { logger })
@@ -75,6 +79,24 @@ export function dockerBackupRoutes(services: Services) {
       )
       .catch((error: unknown) => logger.error("Could not audit Docker backup job", { error }));
     return c.json(current, 202);
+  });
+  /** Ends a capture early and keeps no backup. The job ends once its containers run again. */
+  app.post("/cancel", async (c) => {
+    parseQuery(c, empty);
+    await parseJsonBody(c, empty);
+    const auth = requireAuth(c);
+    const current = job;
+    const result = await callAgent(c, services, "docker.backups.cancel", {});
+    if (result.cancelled)
+      services.audit.record({
+        action: "docker.backups.cancel",
+        outcome: "success",
+        actor: { userId: auth.user.id, username: auth.user.username },
+        ip: c.get("client").ip,
+        target: current && "name" in current.request ? current.request.name : null,
+        details: { jobId: current?.id ?? null },
+      });
+    return c.json(result);
   });
   return app;
 }

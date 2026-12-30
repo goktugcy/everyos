@@ -111,6 +111,7 @@ describe("Docker backup jobs", () => {
     for (const user of [viewer, operator]) {
       expect((await user.get(path)).status).toBe(403);
       expect((await user.post(path, command)).status).toBe(403);
+      expect((await user.post(path + "/cancel", {})).status).toBe(403);
     }
     expect((await admin.get(path + "?force=true")).status).toBe(400);
     for (const body of [
@@ -121,6 +122,8 @@ describe("Docker backup jobs", () => {
       { ...command, request: { ...request, id: "../bad" } },
       { ...command, request: { ...request, overwrite: true } },
       { confirm: true, request: { action: "create", name: "copy", path: "/tmp" } },
+      { confirm: true, request: { action: "create", name: "copy", pause: ["../db"] } },
+      { ...command, request: { ...request, pause: ["db"] } },
       { ...command, password: "incorrect-password" },
     ]) {
       expect((await admin.post(path, body)).status).toBe(400);
@@ -156,6 +159,39 @@ describe("Docker backup jobs", () => {
       }),
     );
     expect(JSON.stringify(events)).not.toContain(STRONG_PASSWORD);
+  });
+
+  it("cancels a capture through the agent and audits the paused containers", async () => {
+    const { ctx, admin } = await withRoles();
+    ctx.agent.handlers.set("docker.backups.list", list);
+    let reject: ((error: Error) => void) | undefined;
+    ctx.agent.handlers.set("docker.backups.run", () => new Promise((_, fail) => (reject = fail)));
+    ctx.agent.handlers.set("docker.backups.cancel", () => ({ cancelled: !!reject }));
+    expect(await json(await admin.post(path + "/cancel", {}))).toEqual({ cancelled: false });
+    const live = { action: "create", name: "cloud_db", pause: ["nextcloud-db"] };
+    const job = await json(await admin.post(path, { confirm: true, request: live }));
+    expect(ctx.agent.calls.find((c) => c.op === "docker.backups.run")?.params).toEqual(live);
+    expect(await json(await admin.post(path + "/cancel", {}))).toEqual({ cancelled: true });
+    // Until the agent has let the containers continue, the job is not over.
+    expect(await json(await admin.get(path))).toMatchObject({ job: { status: "running" } });
+    reject?.(new AgentClientError("AGENT_OPERATION_FAILED", "cancelled", "conflict"));
+    await vi.waitFor(async () => {
+      expect(await json(await admin.get(path))).toMatchObject({
+        job: { id: job.id, status: "failed", error: "cancelled" },
+      });
+    });
+    const events = await auditFor(admin, "docker.backups.");
+    expect(events).toHaveLength(2);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        action: "docker.backups.create",
+        outcome: "failure",
+        details: { jobId: job.id, paused: ["nextcloud-db"], reason: "cancelled" },
+      }),
+    );
+    expect(events).toContainEqual(
+      expect.objectContaining({ action: "docker.backups.cancel", target: "cloud_db" }),
+    );
   });
 
   it("exposes only the allowed failure codes in job status and audit", async () => {

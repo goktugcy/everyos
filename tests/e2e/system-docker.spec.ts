@@ -158,12 +158,6 @@ test("Docker recovery verifies an offline volume and restores into a new volume 
   await shell.getByRole("tab", { name: "Yedekleme ve Kurtarma" }).click();
   const app = shell.getByTestId("docker-recovery");
   await app.getByRole("button", { name: /Docker volume/ }).click();
-  await expect(
-    app
-      .getByTestId("recovery-source")
-      .filter({ hasText: "cloud_db" })
-      .getByRole("button", { name: "Yedekle", exact: true }),
-  ).toBeDisabled();
   const source = app.getByTestId("recovery-source").filter({ hasText: "orphan_volume" });
   await source.getByRole("button", { name: "Yedekle", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -194,6 +188,71 @@ test("Docker recovery verifies an offline volume and restores into a new volume 
   await dialog.getByRole("button", { name: "Sil", exact: true }).click();
   await expect(app.getByText("Volume yedeği silindi.")).toBeVisible();
   await expect(source.getByRole("button", { name: "Geri yükle", exact: true })).toHaveCount(0);
+});
+
+test("a volume in use is backed up only after agreeing to pause its containers", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await signIn(page);
+  const shell = page.getByTestId("mobile-shell");
+  await shell.getByRole("button", { name: "Docker", exact: true }).click();
+  await shell.getByRole("tab", { name: "Yedekleme ve Kurtarma" }).click();
+  const app = shell.getByTestId("docker-recovery");
+  await app.getByRole("button", { name: /Docker volume/ }).click();
+  const source = app.getByTestId("recovery-source").filter({ hasText: "cloud_db" });
+  await expect(source).toContainText("Kullanımda · nextcloud-db");
+  await source.getByRole("button", { name: "Yedekle", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("listitem")).toHaveText(["nextcloud-db"]);
+  const start = dialog.getByRole("button", { name: "Yedeklemeyi başlat" });
+  await expect(start).toBeDisabled();
+  await dialog.getByRole("checkbox").check();
+  await start.scrollIntoViewIfNeeded();
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({
+    path: test.info().outputPath("docker-live-backup.png"),
+    animations: "disabled",
+  });
+  const request = page.waitForRequest(
+    (req) => req.method() === "POST" && req.url().endsWith("/api/docker/backups"),
+  );
+  await start.click();
+  expect((await request).postDataJSON()).toEqual({
+    confirm: true,
+    request: { action: "create", name: "cloud_db", pause: ["nextcloud-db"] },
+  });
+  await expect(app.getByText("cloud_db yedeklendi ve doğrulandı.")).toBeVisible();
+  const { containers } = (await (await page.request.get("/api/docker/containers")).json()) as {
+    containers: { name: string; state: string }[];
+  };
+  expect(containers.find((c) => c.name === "nextcloud-db")?.state).toBe("running");
+
+  // The simulator copies at once, so show the state of a long copy to reach its cancel button.
+  let job = {
+    id: "00000000-0000-4000-8000-000000000000",
+    request: { action: "create", name: "cloud_db", pause: ["nextcloud-db"] },
+    status: "running",
+    error: null as string | null,
+  };
+  await page.route("**/api/docker/backups", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...((await response.json()) as object), job } });
+  });
+  await page.route("**/api/docker/backups/cancel", async (route) => {
+    job = { ...job, status: "failed", error: "cancelled" };
+    await route.fulfill({ json: { cancelled: true } });
+  });
+  await app.getByRole("button", { name: "Yenile" }).click();
+  await expect(app.getByText(/nextcloud-db veriler okunurken yanıt vermez/)).toBeVisible();
+  await expect(source.getByRole("button", { name: "Yedekle", exact: true })).toBeDisabled();
+  await page.screenshot({
+    path: test.info().outputPath("docker-live-backup-running.png"),
+    animations: "disabled",
+  });
+  await app.getByRole("button", { name: "Yedeklemeyi iptal et" }).click();
+  await expect(app.getByRole("button", { name: "Yedeklemeyi iptal et" })).toHaveCount(0);
+  await expect(source.getByRole("button", { name: "Yedekle", exact: true })).toBeEnabled();
 });
 
 test("volumes are deleted only after typing their name", async ({ page }) => {

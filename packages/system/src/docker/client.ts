@@ -43,7 +43,7 @@ import {
 } from "./parse.ts";
 
 import { volumeTransfers, type VolumeTransfers } from "./volume-transfers.ts";
-export { VolumeTransferError } from "./volume-transfers.ts";
+export { VolumeTransferError, type VolumePause } from "./volume-transfers.ts";
 
 export type DockerErrorKind =
   | "unavailable"

@@ -681,6 +681,15 @@ export const AGENT_OPERATIONS = {
     mutating: true,
     timeoutMs: 60 * 60_000,
   }),
+  /** The running `create` fails with `cancelled` once its paused containers continue again. */
+  "docker.backups.cancel": unary({
+    params: NoParams,
+    result: z.strictObject({ cancelled: z.boolean() }),
+    permission: "backups:restore",
+    allowSystemActor: false,
+    mutating: true,
+    timeoutMs: 15_000,
+  }),
   /** Deletes data: requires `docker:delete` (administrators only). */
   "docker.volumes.remove": unary({
     params: z.strictObject({ name: VolumeNameSchema }),

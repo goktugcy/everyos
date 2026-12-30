@@ -1,4 +1,9 @@
-import { VOLUME_NAME_PATTERN, type VolumeArchive, type VolumeBackupAction } from "@everyos/shared";
+import {
+  VOLUME_NAME_PATTERN,
+  type VolumeArchive,
+  type VolumeBackupAction,
+  type VolumeSummary,
+} from "@everyos/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert } from "../../../components/ui/alert.tsx";
@@ -9,7 +14,8 @@ import { errorMessage } from "../../../lib/errors.ts";
 import { formatBytes, formatDateTime } from "../../../lib/format.ts";
 
 export type VolumeDialogState =
-  { action: "create"; name: string } | { action: "restore" | "delete"; archive: VolumeArchive };
+  | { action: "create"; volume: VolumeSummary }
+  | { action: "restore" | "delete"; archive: VolumeArchive };
 
 export function VolumeDialog({
   state,
@@ -29,6 +35,7 @@ export function VolumeDialog({
   const [confirmed, setConfirmed] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const pause = state.action === "create" ? (state.volume.pause ?? []) : [];
   const target = name.trim();
   const problem = names.has(target)
     ? t("dockerRecovery.errors.exists")
@@ -36,13 +43,20 @@ export function VolumeDialog({
       ? t("dockerRecovery.validate")
       : "";
   const ready =
-    action === "create" || (confirmed && password.length > 0 && (action !== "restore" || !problem));
+    action === "create"
+      ? !pause.length || confirmed
+      : confirmed && password.length > 0 && (action !== "restore" || !problem);
   const submit = async () => {
     if (!ready || pending) return;
     setPending(true);
     setError(null);
     try {
-      if (state.action === "create") await onSubmit({ action: "create", name: state.name });
+      if (state.action === "create")
+        await onSubmit({
+          action: "create",
+          name: state.volume.name,
+          ...(state.volume.pause ? { pause } : {}),
+        });
       else if (state.action === "restore")
         await onSubmit({ action: "restore", id: state.archive.id, name: target }, password);
       else await onSubmit({ action: "delete", id: state.archive.id }, password);
@@ -73,12 +87,18 @@ export function VolumeDialog({
       >
         <div className="rounded-everyos-md border border-line p-3">
           <p className="break-all font-mono font-semibold">
-            {state.action === "create" ? state.name : state.archive.name}
+            {state.action === "create" ? state.volume.name : state.archive.name}
           </p>
           {state.action !== "create" ? (
             <p className="mt-1 text-xs text-fg-muted">
               {formatDateTime(state.archive.createdAt, i18n.language)} ·{" "}
               {formatBytes(state.archive.size, i18n.language)}
+            </p>
+          ) : state.volume.sizeBytes !== null ? (
+            <p className="mt-1 text-xs text-fg-muted">
+              {t("dockerRecovery.size", {
+                size: formatBytes(state.volume.sizeBytes, i18n.language),
+              })}
             </p>
           ) : null}
         </div>
@@ -91,6 +111,18 @@ export function VolumeDialog({
                 : "dockerRecovery.deleteHint",
           )}
         </Alert>
+        {pause.length ? (
+          <Alert tone="warning" title={t("dockerRecovery.pauseTitle")}>
+            <ul className="my-1 max-h-32 list-disc overflow-y-auto pl-4 font-mono text-fg">
+              {pause.map((container) => (
+                <li key={container} className="break-all">
+                  {container}
+                </li>
+              ))}
+            </ul>
+            {t("dockerRecovery.pauseHint")}
+          </Alert>
+        ) : null}
         {action === "restore" ? (
           <Field
             label={t("dockerRecovery.newName")}
@@ -104,25 +136,25 @@ export function VolumeDialog({
           />
         ) : null}
         {action !== "create" ? (
-          <>
-            <Field
-              type="password"
-              label={t("backups.password")}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              required
+          <Field
+            type="password"
+            label={t("backups.password")}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+        ) : null}
+        {action !== "create" || pause.length ? (
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-4 shrink-0"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
             />
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="checkbox"
-                className="size-4 shrink-0"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              {t("dockerRecovery.confirm")}
-            </label>
-          </>
+            {t(action === "create" ? "dockerRecovery.pauseConfirm" : "dockerRecovery.confirm")}
+          </label>
         ) : null}
         {error ? <Alert tone="danger">{errorMessage(t, error)}</Alert> : null}
         <div className="flex flex-wrap justify-end gap-2">

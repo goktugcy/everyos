@@ -29,6 +29,7 @@ import {
   parseNetworks,
   parseVolumes,
   parseVolumeSizes,
+  volumeUse,
 } from "./parse.ts";
 
 /* Shapes recorded from Docker 29.7 (API 1.55) on a Raspberry Pi 5; values are invented. */
@@ -358,7 +359,10 @@ describe("docker parsers", () => {
       ["app_pgdata", 4096, ["app_db"], "app"],
       ["orphan", null, [], null],
     ]);
-    expect(volumes.map((volume) => volume.backup)).toEqual(["in-use", "ready"]);
+    expect(volumes.map(({ backup, pause }) => [backup, pause])).toEqual([
+      ["in-use", ["app_db"]],
+      ["ready", undefined],
+    ]);
     for (const volume of volumes) expect(VolumeSummarySchema.safeParse(volume).success).toBe(true);
 
     const networks = parseNetworks(
@@ -709,4 +713,17 @@ describe("docker simulator", () => {
     await docker.runCompose("media", "/srv/media", ["/srv/media/compose.yaml"], "up");
     expect((await docker.listContainers()).filter((c) => c.project === "media")).toHaveLength(2);
   });
+});
+
+it("offers a live volume backup only when every active container can be paused", () => {
+  const use = (...states: string[]) =>
+    volumeUse(states.map((state, index) => ({ name: "c" + index, state })));
+  expect(use("created", "exited")).toEqual({ backup: "ready" });
+  expect(use("running", "exited", "paused", "running")).toEqual({
+    backup: "in-use",
+    pause: ["c0", "c3"],
+  });
+  expect(use("paused")).toEqual({ backup: "in-use", pause: [] });
+  expect(use("running", "restarting")).toEqual({ backup: "in-use" });
+  expect(use(...Array<string>(65).fill("running"))).toEqual({ backup: "in-use" });
 });

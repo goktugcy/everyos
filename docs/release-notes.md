@@ -1,3 +1,15 @@
+EveryOS 2026.12.1-beta.4 backs up Docker volumes while their containers are running.
+
+- Docker → Backup & Recovery no longer requires you to stop the containers that use a volume.
+  It lists the running ones by name and, after you agree, pauses only those while it reads
+  the data. They then continue where they left off, without a restart.
+- Paused containers do not respond. How long that takes depends on the volume size and disk
+  speed. You can cancel a running backup, and the containers continue at once.
+- The copy shows one moment of the volume, as after a power cut. Databases such as PostgreSQL
+  recover from that on their own. Stop applications without crash recovery before backing up.
+- If the EveryOS agent is interrupted during a copy, it resumes the containers when it starts.
+- Volumes used by a container that keeps restarting cannot be backed up until it settles.
+
 EveryOS 2026.12.1-beta.3 fixes Updates on phones and opens from the home screen like an app.
 
 - In Updates, job output no longer covers the restart notice on small screens. The page
