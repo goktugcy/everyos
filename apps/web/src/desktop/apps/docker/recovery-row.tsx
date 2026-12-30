@@ -42,12 +42,14 @@ export function RecoveryRow({
   const { app, volume, points } = row;
   const latest = points[0];
   const Icon = isVolume ? Database : Box;
+  // Running containers can be paused for the copy; the dialog asks first.
+  const pausable = volume?.backup === "in-use" && !!volume.pause;
   const why = app
     ? app.data === "supported"
       ? null
       : t(app.data === "none" ? "backups.dataSupport.none" : "dockerRecovery.unsupported")
     : volume
-      ? volume.backup === "ready"
+      ? volume.backup === "ready" || pausable
         ? null
         : t(
             volume.backup === "in-use"
@@ -76,7 +78,7 @@ export function RecoveryRow({
           <span className="min-w-0 flex-1">
             <span className="block break-all text-sm font-semibold">{row.name}</span>
             <span className="block break-words text-xs text-fg-muted">
-              {why ?? t("dockerRecovery.ready")}
+              {why ?? t(pausable ? "dockerRecovery.active" : "dockerRecovery.ready")}
               {volume?.usedBy.length ? " · " + volume.usedBy.join(", ") : ""}
             </span>
             <span className="text-xs text-fg-muted @xl:hidden">
@@ -105,8 +107,8 @@ export function RecoveryRow({
       </div>
       {open ? (
         <div id={historyId} className="border-t border-line bg-hover/[0.035] px-3 @lg:pl-10">
-          {volume?.backup === "in-use" ? (
-            <p className="py-2 text-xs text-fg-muted">{t("dockerRecovery.errors.in-use")}</p>
+          {volume?.backup === "in-use" && !pausable ? (
+            <p className="py-2 text-xs text-fg-muted">{t("dockerRecovery.activeHint")}</p>
           ) : null}
           {!points.length ? (
             <p className="py-4 text-sm text-fg-muted">{t("dockerRecovery.noCopies")}</p>

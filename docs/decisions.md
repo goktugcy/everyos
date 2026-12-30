@@ -1384,3 +1384,22 @@ shell would only show stale state for a server that must be reachable anyway. Ch
 install dialog only over HTTPS, so the card falls back to the browser's menu steps over plain HTTP
 and on iOS, where a page cannot open that dialog. The iOS status bar keeps its default style: the
 translucent one always uses white text, which is unreadable on light themes.
+
+## Backing up Docker volumes in use (2026-12-30)
+
+A volume backup used to require stopped containers. It now pauses the running ones, amending the
+[recovery scope](#docker-recovery-scope-2026-12-21) decision. Alternatives considered:
+
+- Copying while containers write mixes files from different moments. A database restored from such
+  a copy can be silently corrupt, which is worse than having no backup.
+- Stopping and starting gives the cleanest copy, but drops connections, removes `--rm` containers,
+  races restart policies and leaves a service down if it fails to start again.
+- Filesystem snapshots need LVM, Btrfs or ZFS, which most installations do not have.
+
+Pausing uses the kernel's cgroup freezer: nothing writes, so the copy equals the disk after a power
+cut, and processes continue unchanged. The user agrees to a list of names rather than to pausing in
+general, so a container that appears later refuses the backup instead of being paused unasked. The
+agent records paused containers durably before the first pause because a killed agent would
+otherwise leave a service frozen. Compression uses the fastest gzip level for these copies, since
+the containers wait for it. Cancelling is a separate agent operation: aborting the request would
+report the job as finished before the containers run again.

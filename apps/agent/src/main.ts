@@ -305,8 +305,8 @@ async function main(): Promise<void> {
     void volumeBackups
       .cleanup()
       .then((removed) => {
-        if (removed.captures || removed.containers)
-          logger.warn("Removed leftovers of an interrupted Docker volume transfer", removed);
+        if (removed.resumed || removed.captures || removed.containers)
+          logger.warn("Cleaned up after an interrupted Docker volume transfer", removed);
       })
       .catch((error: unknown) =>
         logger.warn("Could not check for interrupted Docker volume transfers", { error }),

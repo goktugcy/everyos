@@ -20,6 +20,7 @@ const DOCKER_MUTATIONS = new Set([
   "docker.images.remove",
   "docker.volumes.remove",
   "docker.backups.run",
+  "docker.backups.cancel",
   "docker.networks.remove",
   "docker.compose.run",
 ]);

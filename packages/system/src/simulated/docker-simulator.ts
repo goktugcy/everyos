@@ -17,6 +17,7 @@ import type {
   VolumeSummary,
 } from "@everyos/shared";
 import { DockerError, type DockerApi } from "../docker/client.ts";
+import { volumeUse } from "../docker/parse.ts";
 
 /*
  * Development-only stand-in for the Docker Engine, used when the agent runs
@@ -215,8 +216,7 @@ export function createDockerSimulator(
   ]);
   const protectedVolume = (name: string) =>
     containers.some((c) => c.volumes.includes(name) && isProtected(c.name));
-  const occupied = (name: string) =>
-    containers.some((c) => c.volumes.includes(name) && !["created", "exited"].includes(c.state));
+  const useOf = (name: string) => volumeUse(containers.filter((c) => c.volumes.includes(name)));
   const extraImages = new Map<string, ImageSummary>([
     [
       hex("dangling"),
@@ -365,8 +365,8 @@ export function createDockerSimulator(
         containers: {
           total: containers.length,
           running: containers.filter((c) => c.state === "running").length,
-          paused: 0,
-          stopped: containers.filter((c) => c.state !== "running").length,
+          paused: containers.filter((c) => c.state === "paused").length,
+          stopped: containers.filter((c) => !["running", "paused"].includes(c.state)).length,
         },
         images: images().length,
         compose: { available: true, version: "2.40.0-simulated" },
@@ -525,16 +525,43 @@ export function createDockerSimulator(
 
     volumeTransfers: {
       cleanup: () => Promise.resolve(0),
-      async export(name, save, signal) {
+      resume(ids) {
+        for (const c of containers)
+          if (ids.includes(c.id) && c.state === "paused") {
+            c.state = "running";
+            emit("container", "unpause", c.id, c.name);
+          }
+        return Promise.resolve();
+      },
+      async export(name, save, signal, pause) {
         signal.throwIfAborted();
         const volume = volumes.get(name);
         if (!volume) throw new VolumeTransferError("unavailable");
         if (protectedVolume(name)) throw new VolumeTransferError("unsupported");
-        if (occupied(name)) throw new VolumeTransferError("in-use");
-        await save(
-          Readable.from([Buffer.from(JSON.stringify({ source: "simulated", size: volume.size }))]),
-        );
-        if (occupied(name) || volumes.get(name) !== volume) throw new VolumeTransferError("in-use");
+        const use = useOf(name);
+        if (
+          use.backup !== "ready" &&
+          !(pause && use.pause?.every((container) => pause.containers.includes(container)))
+        )
+          throw new VolumeTransferError("in-use");
+        const held = containers.filter((c) => c.volumes.includes(name) && c.state === "running");
+        if (pause && held.length) await pause.begin(held.map((c) => c.id));
+        for (const c of held) {
+          c.state = "paused";
+          emit("container", "pause", c.id, c.name);
+        }
+        try {
+          await save(
+            Readable.from([
+              Buffer.from(JSON.stringify({ source: "simulated", size: volume.size })),
+            ]),
+          );
+          if (useOf(name).pause?.length || volumes.get(name) !== volume)
+            throw new VolumeTransferError("in-use");
+        } finally {
+          await this.resume(held.map((c) => c.id));
+          if (pause && held.length) await pause.end();
+        }
       },
       async restore(name, read, signal) {
         let data = "";
@@ -561,7 +588,7 @@ export function createDockerSimulator(
           project: volume.project,
           sizeBytes: volume.size,
           usedBy: containers.filter((c) => c.volumes.includes(name)).map((c) => c.name),
-          backup: protectedVolume(name) ? "unsupported" : occupied(name) ? "in-use" : "ready",
+          ...(protectedVolume(name) ? { backup: "unsupported" as const } : useOf(name)),
         })),
       ),
 

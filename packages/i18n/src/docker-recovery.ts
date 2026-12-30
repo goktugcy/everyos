@@ -18,11 +18,21 @@ export const dockerRecoveryTr = {
   partial: "{{count}} özel dosya atlandı.",
   ready: "Yedeklenebilir",
   active: "Kullanımda",
+  activeHint:
+    "Volume’u kullanan bir konteyner yeniden başlıyor veya duraklatılamıyor. Durumu düzeldiğinde listeyi yenileyin.",
   unsupportedVolume: "Korumalı konteynerler ve özel sürücü ayarları desteklenmez.",
   backUp: "Yedekle",
   backupVolume: "Volume’u yedekle",
   createHint:
-    "Bu volume’un verileri sıkıştırılıp doğrulanacak. Çalışan konteynerler durdurulmaz. İmajlar ve Compose dosyaları dahil edilmez.",
+    "Bu volume’un verileri sıkıştırılıp doğrulanacak. İmajlar ve Compose dosyaları dahil edilmez.",
+  size: "Yaklaşık {{size}}",
+  pauseTitle: "Bu konteynerler kısa süre duraklatılacak:",
+  pauseHint:
+    "Veriler okunurken yanıt vermezler; okuma bitince kapanmadan kaldıkları yerden devam ederler. Süre volume’un boyutuna bağlıdır, işlemi iptal edebilirsiniz.",
+  pauseConfirm: "Konteynerlerin duraklatılmasını onaylıyorum.",
+  runningPaused:
+    "{{name}} yedekleniyor. {{containers}} veriler okunurken yanıt vermez, ardından kendiliğinden devam eder.",
+  cancel: "Yedeklemeyi iptal et",
   restoreVolume: "Yeni volume’a geri yükle",
   newName: "Yeni volume adı",
   restoreHint:
@@ -43,7 +53,8 @@ export const dockerRecoveryTr = {
   unreadable: "{{count}} yedeğin kaydı okunamadı.",
   incomplete: "İşlem yeni bir volume oluşturduysa bağlamadan önce içeriğini kontrol edin.",
   errors: {
-    "in-use": "Volume kullanımda. Kullanan konteynerleri durdurup tekrar deneyin.",
+    "in-use":
+      "Volume’u kullanan konteynerlerin durumu değişti, yedek alınmadı. Listeyi yenileyip tekrar deneyin.",
     unsupported: "Bu volume veya bağlı bir konteyner yedeklemeye uygun değil.",
     exists: "Bu ad zaten kullanımda. Farklı bir volume adı girin.",
     unavailable: "Volume veya yedek artık erişilebilir değil.",
@@ -51,6 +62,9 @@ export const dockerRecoveryTr = {
     integrity: "Arşiv doğrulanamadı. Geri yükleme yapılmadı.",
     limit: "500 yedek sınırına ulaşıldı. Önce eski bir yedeği silin.",
     "no-image": "Aktarım için volume tanımlamayan bir yerel Docker imajı gerekli.",
+    paused:
+      "Duraklatılan bir konteyner devam ettirilemedi. EveryOS denemeyi sürdürüyor; Konteynerler sekmesinden durumunu kontrol edin.",
+    cancelled: "Yedekleme iptal edildi, yedek oluşturulmadı.",
     failed: "İşlem tamamlanamadı. Docker bağlantısını ve depolama alanını kontrol edin.",
   },
 };
@@ -76,11 +90,21 @@ export const dockerRecoveryEn = {
   partial: "Skipped {{count}} special files.",
   ready: "Ready to back up",
   active: "In use",
+  activeHint:
+    "A container using this volume is restarting or cannot be paused. Refresh once its state has settled.",
   unsupportedVolume: "Requires a local volume without driver options or protected containers.",
   backUp: "Back up",
   backupVolume: "Back up volume",
   createHint:
-    "The volume data will be compressed and verified. Running containers stay online. Images and Compose files are excluded.",
+    "The volume data will be compressed and verified. Images and Compose files are excluded.",
+  size: "About {{size}}",
+  pauseTitle: "These containers will be paused briefly:",
+  pauseHint:
+    "They do not respond while the data is being read, then continue where they left off without a restart. The time depends on the size of the volume, and you can cancel.",
+  pauseConfirm: "I agree to pause these containers.",
+  runningPaused:
+    "Backing up {{name}}. {{containers}} will not respond while the data is being read, then continue on their own.",
+  cancel: "Cancel backup",
   restoreVolume: "Restore to a new volume",
   newName: "New volume name",
   restoreHint:
@@ -101,7 +125,8 @@ export const dockerRecoveryEn = {
   unreadable: "Could not read {{count}} backup records.",
   incomplete: "If a new volume was created, check its contents before attaching it.",
   errors: {
-    "in-use": "The volume is in use. Stop the attached containers and try again.",
+    "in-use":
+      "The containers using this volume changed state, so no backup was made. Refresh the list and try again.",
     unsupported: "This volume or an attached container is ineligible.",
     exists: "The name is already in use. Choose another volume name.",
     unavailable: "The volume or backup is no longer available.",
@@ -109,6 +134,9 @@ export const dockerRecoveryEn = {
     integrity: "The archive failed verification. No restore was performed.",
     limit: "The 500 backup limit was reached. Delete an older backup first.",
     "no-image": "Transfers require a local Docker image with no declared volumes.",
+    paused:
+      "A paused container could not be resumed. EveryOS keeps trying; check its state in the Containers tab.",
+    cancelled: "The backup was cancelled and nothing was saved.",
     failed: "The operation failed. Check the Docker connection and available storage.",
   },
 };

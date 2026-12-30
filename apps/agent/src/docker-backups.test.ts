@@ -12,8 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { createDockerSimulator } from "@everyos/system";
-import { afterEach, describe, expect, it } from "vitest";
+import { createDockerSimulator, VolumeTransferError } from "@everyos/system";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DockerBackups } from "./docker-backups.ts";
 
 const roots: string[] = [];
@@ -95,7 +95,7 @@ describe("private Docker volume archives", () => {
 
   it("removes captures an earlier agent left behind and nothing else", async () => {
     const { root, dir, docker, backups, signal } = await fixture();
-    expect(await backups.cleanup()).toEqual({ captures: 0, containers: 0 });
+    expect(await backups.cleanup()).toEqual({ resumed: 0, captures: 0, containers: 0 });
     const { id } = await backups.run(create, signal);
     const partial = join(dir, ".partial-" + "c".repeat(32));
     await mkdir(partial, { mode: 0o700 });
@@ -108,7 +108,7 @@ describe("private Docker volume archives", () => {
     await mkdir(join(dir, ".partial-notes"));
 
     const restarted = new DockerBackups(root, docker);
-    expect(await restarted.cleanup()).toEqual({ captures: 2, containers: 0 });
+    expect(await restarted.cleanup()).toEqual({ resumed: 0, captures: 2, containers: 0 });
     expect((await readdir(dir)).sort()).toEqual([".partial-notes", id].sort());
     expect(await readFile(join(outside, "keep"), "utf8")).toBe("data");
     await restarted.run({ action: "verify", id }, signal);
@@ -147,6 +147,96 @@ describe("private Docker volume archives", () => {
     expect(await readdir(dir)).toEqual([]);
     await outcome;
     await expect(backups.run(create, signal)).rejects.toThrow(/^failed$/);
+  });
+
+  describe("of a volume in use", () => {
+    const live = { action: "create" as const, name: "cloud_db", pause: ["nextcloud-db"] };
+    async function running() {
+      const f = await fixture();
+      const state = async () =>
+        (await f.docker.listContainers()).find((c) => c.name === "nextcloud-db")?.state;
+      /** Runs `work` while the volume is being read. */
+      const during = (work: () => Promise<void>) => {
+        const original = f.docker.volumeTransfers.export.bind(f.docker.volumeTransfers);
+        f.docker.volumeTransfers.export = (name, save, signal, pause) =>
+          original(
+            name,
+            async (stream) => {
+              await work();
+              signal.throwIfAborted();
+              await save(stream);
+            },
+            signal,
+            pause,
+          );
+      };
+      return { ...f, state, during, file: join(f.dir, "paused.json") };
+    }
+
+    it("records the agreed containers before pausing them and forgets them afterwards", async () => {
+      const { dir, backups, signal, state, during, file } = await running();
+      await expect(backups.run({ ...live, pause: ["other"] }, signal)).rejects.toThrow("in-use");
+      let recorded: unknown;
+      during(async () => {
+        expect(await state()).toBe("paused");
+        expect((await stat(file)).mode & 0o777).toBe(0o600);
+        recorded = JSON.parse(await readFile(file, "utf8"));
+      });
+      const { id } = await backups.run(live, signal);
+      expect(recorded).toEqual([expect.stringMatching(/^[a-f0-9]{64}$/)]);
+      expect(await state()).toBe("running");
+      expect(await readdir(dir)).toEqual([id]);
+      await backups.run({ action: "verify", id }, signal);
+    });
+
+    it("cancels a capture, continues the containers and keeps nothing", async () => {
+      const { dir, backups, signal, state, during } = await running();
+      expect(backups.cancel()).toBe(false);
+      during(() => {
+        expect(backups.cancel()).toBe(true);
+        return Promise.resolve();
+      });
+      await expect(backups.run(live, signal)).rejects.toThrow(/^cancelled$/);
+      expect(await state()).toBe("running");
+      expect(await readdir(dir)).toEqual([]);
+      expect(backups.cancel()).toBe(false);
+    });
+
+    it("resumes containers of a killed agent, also when Docker answers only later", async () => {
+      const { root, dir, docker, file } = await running();
+      const ids = ["e".repeat(64)];
+      await mkdir(join(dir, ".partial-" + "c".repeat(32)), { recursive: true, mode: 0o700 });
+      await writeFile(file, JSON.stringify(ids), { mode: 0o600 });
+      const resume = vi.fn((_: readonly string[]) => Promise.resolve());
+      resume.mockRejectedValueOnce(new Error("Docker is starting"));
+      docker.volumeTransfers.resume = resume;
+      const restarted = new DockerBackups(root, docker, { resumeRetryMs: 10 });
+      await expect(restarted.cleanup()).rejects.toThrow("Docker is starting");
+      expect(await readdir(dir)).toEqual(["paused.json"]);
+      await vi.waitFor(async () => expect(await readdir(dir)).toEqual([]));
+      expect(resume.mock.calls).toEqual([[ids], [ids]]);
+      await restarted.close();
+    });
+
+    it("does not start another copy while earlier containers are still paused", async () => {
+      const { backups, docker, signal, file } = await running();
+      await backups.run(create, signal);
+      await writeFile(file, JSON.stringify(["e".repeat(64)]), { mode: 0o600 });
+      docker.volumeTransfers.resume = () => Promise.reject(new VolumeTransferError("paused"));
+      await expect(backups.run(live, signal)).rejects.toThrow(/^paused$/);
+      expect(await readFile(file, "utf8")).toContain("e".repeat(64));
+      await backups.close();
+    });
+
+    it("drops an incomplete record because nothing was paused yet", async () => {
+      const { backups, docker, dir, signal, file } = await running();
+      const { id } = await backups.run(create, signal);
+      await writeFile(file, '["' + "e".repeat(20), { mode: 0o600 });
+      const resume = vi.spyOn(docker.volumeTransfers, "resume");
+      expect(await backups.cleanup()).toMatchObject({ resumed: 0 });
+      expect(resume).not.toHaveBeenCalled();
+      expect(await readdir(dir)).toEqual([id]);
+    });
   });
 
   it("never follows a symlink as a backup directory or archive", async () => {

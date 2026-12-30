@@ -70,6 +70,9 @@ export type ContainerRisk = (typeof CONTAINER_RISKS)[number];
 export const CONTAINER_ID_PATTERN = /^[a-f0-9]{12,64}$/;
 export const IMAGE_ID_PATTERN = /^(sha256:)?[a-f0-9]{12,64}$/;
 export const NETWORK_ID_PATTERN = /^[a-f0-9]{12,64}$/;
+export const CONTAINER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/;
+/** Containers one volume backup may pause; more than this is not a volume of one deployment. */
+export const VOLUME_PAUSE_LIMIT = 64;
 export const VOLUME_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/;
 
 export const VOLUME_BACKUP_ERRORS = [
@@ -81,6 +84,8 @@ export const VOLUME_BACKUP_ERRORS = [
   "integrity",
   "limit",
   "no-image",
+  "paused",
+  "cancelled",
   "failed",
 ] as const;
 export type VolumeBackupError = (typeof VOLUME_BACKUP_ERRORS)[number];

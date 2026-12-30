@@ -182,6 +182,7 @@ function handlers(overrides: Partial<OperationHandlers> = {}): OperationHandlers
     "docker.volumes.list": notUsed,
     "docker.backups.list": notUsed,
     "docker.backups.run": notUsed,
+    "docker.backups.cancel": notUsed,
     "docker.volumes.remove": notUsed,
     "docker.networks.list": notUsed,
     "docker.networks.remove": notUsed,

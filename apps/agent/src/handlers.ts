@@ -605,10 +605,16 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
         readOnly: dockerReadOnly(deps.mode, docker.source),
       };
     },
-    "docker.backups.run": async (params, { signal }) => {
+    "docker.backups.run": async (params, { signal, logger }) => {
       if (!volumeBackups) throw new OperationError("unsupported", "Volume backups unavailable");
+      if (params.action === "create" && params.pause?.length)
+        logger.info("Pausing containers for a volume backup", {
+          volume: params.name,
+          containers: params.pause,
+        });
       return volumeBackups.run(params, signal);
     },
+    "docker.backups.cancel": () => Promise.resolve({ cancelled: volumeBackups?.cancel() ?? false }),
     "docker.volumes.list": async () => ({
       source: docker.source,
       volumes: await docker.listVolumes().catch(toOperationError),
