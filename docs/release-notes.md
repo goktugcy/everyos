@@ -16,8 +16,9 @@ EveryOS 2026.12.1 adds Docker data backups, opens from the phone home screen and
   It then opens full screen with its own icon. You may need to sign in again there. If you
   added it before this version, remove it and add it again to get the new icon.
 - In Updates, job output no longer covers the restart notice on small screens.
-- This release includes security fixes in Hono 4.13.26 and mysql2 3.25.0, and Whiteboard
-  1.0.4 in the store. The five standalone SDK packages ship together as version 1.1.7.
+- This release includes security fixes in Hono 4.13.26, mysql2 3.25.0 and ws 8.23.4, and
+  Whiteboard 1.0.4 in the store. The five standalone SDK packages ship together as version
+  1.1.7.
 - Versions now use the year, the month and a release number within that month, so 2026.12.1
   follows 0.1.63. Every earlier stable version and all 2026.12.1 betas upgrade through the
   regular stable update. Automatic diagnostics and written feedback remain disabled in
