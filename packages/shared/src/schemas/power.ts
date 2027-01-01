@@ -34,8 +34,10 @@ export const PowerStatusSchema = z.strictObject({
     .max(32),
 });
 export const PowerActionSchema = z.enum(POWER_ACTIONS);
+const BootMarkerSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const RebootStatusSchema = z.strictObject({
   source: z.enum(["host", "simulated"]),
+  bootMarker: BootMarkerSchema.optional(),
   required: z.boolean(),
   reasons: z.array(z.enum(["flag", "kernel"])).max(2),
   packages: z.array(z.string().min(1).max(128)).max(200),
@@ -43,6 +45,7 @@ export const RebootStatusSchema = z.strictObject({
 });
 export const PowerActionResultSchema = z.strictObject({
   source: z.enum(["host", "simulated"]),
+  bootMarker: BootMarkerSchema.optional(),
   action: PowerActionSchema,
   at: z.number().int().nonnegative(),
 });

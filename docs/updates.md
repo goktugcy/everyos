@@ -393,14 +393,23 @@ APT job, and file transfers. An EveryOS update in progress always blocks; the ot
 timer (`everyos-power`), so the API can answer first; a second request while one is pending is a
 conflict. Production also requires a linked Linux account with sudo authorized, like upgrades.
 The action is audited (`system.power`, with any overridden blockers) and announced to everyone
-who can see the system (`power-scheduled`). The browser shows a waiting screen and reloads once
-the host answers again. A development agent never powers off the host; the simulator only logs.
+who can see the system (`power-scheduled`). A development agent only simulates the action.
 
-| Method | Path                         | Permission      | Notes                                                                                                 |
-| ------ | ---------------------------- | --------------- | ----------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/system/power/reboot`   | `system:read`   | `{ source, required, reasons, packages, kernel }`                                                     |
-| `GET`  | `/api/system/power/blockers` | `system:manage` | `{ blockers }`                                                                                        |
-| `POST` | `/api/system/power`          | `system:manage` | `{ action, confirm, password, force? }` → `202 { source, action, at }`; `409` with `details.blockers` |
+**Automatic reload.** The waiting screen remembers the `bootMarker` returned when the action was
+scheduled. It reloads once the database and agent are ready and the host reports a different
+marker, even if the browser was asleep for the whole outage. It also recovers after a powered-off
+machine is turned back on. Each check has a five-second timeout. Bringing the tab to the foreground
+or reconnecting to the network prompts another check.
+
+The agent derives the marker from the Linux boot ID without returning the raw UUID. If procfs
+does not provide it, the marker lasts for the agent process. With older agents that omit the
+field, the browser uses an observed outage or the host's reported boot time.
+
+| Method | Path                         | Permission      | Notes                                                                                                              |
+| ------ | ---------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET`  | `/api/system/power/reboot`   | `system:read`   | `{ source, required, reasons, packages, kernel, bootMarker? }`                                                     |
+| `GET`  | `/api/system/power/blockers` | `system:manage` | `{ blockers }`                                                                                                     |
+| `POST` | `/api/system/power`          | `system:manage` | `{ action, confirm, password, force? }` → `202 { source, action, at, bootMarker? }`, `409` with `details.blockers` |
 
 ## Limitations
 

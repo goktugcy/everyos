@@ -1,9 +1,21 @@
+import { createHash, randomUUID } from "node:crypto";
 import { release } from "node:os";
 import type { RebootStatus } from "@everyos/shared";
 import { listDirOrEmpty, pathKind, readTextOrNull } from "../fs-utils.ts";
 import { hostPath, REAL_HOST, type HostPaths } from "../host-paths.ts";
 
 const PACKAGE = /^[a-z0-9][a-z0-9+.:-]{0,127}$/;
+
+/** Create once per agent. Keep the kernel UUID private and fall back to agent lifetime without procfs. */
+export async function createBootMarker(paths: HostPaths): Promise<string> {
+  const bootId =
+    paths.platform === "linux"
+      ? (await readTextOrNull(hostPath(paths, "/proc/sys/kernel/random/boot_id"), 64))?.trim()
+      : null;
+  return createHash("sha256")
+    .update(`everyos:boot:${bootId || randomUUID()}`)
+    .digest("hex");
+}
 
 /** Orders kernel releases like `6.8.0-49-generic` by their numeric parts. */
 export function compareKernelReleases(a: string, b: string): number {

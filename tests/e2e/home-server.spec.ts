@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
+import type { PowerActionResult, RebootStatus } from "../../packages/shared/src/index.ts";
 import { PASSWORD, signIn } from "./helpers.ts";
 
 test("power actions ask for the password and the simulator never powers off the host", async ({
@@ -22,6 +23,54 @@ test("power actions ask for the password and the simulator never powers off the 
   await expect(screen).toContainText("simüle edildi");
   await screen.getByRole("button", { name: "Kapat", exact: true }).click();
   await expect(screen).toHaveCount(0);
+});
+
+test("a kernel restart reloads Updates even when the browser misses the outage", async ({
+  page,
+}) => {
+  await signIn(page);
+  const before = "a".repeat(64);
+  let restarted = false;
+  await page.route("**/api/system/power/reboot", (route) =>
+    route.fulfill({
+      json: {
+        source: "host",
+        bootMarker: restarted ? "b".repeat(64) : before,
+        required: !restarted,
+        reasons: restarted ? [] : ["kernel"],
+        packages: [],
+        kernel: restarted ? "6.8.0-2-generic" : "6.8.0-1-generic",
+      } satisfies RebootStatus,
+    }),
+  );
+  await page.route("**/api/system/power", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    // Keep password and permission checks on the development stack. Only fake the host transition.
+    const response = await route.fetch();
+    const action = (await response.json()) as PowerActionResult;
+    expect(response.status()).toBe(202);
+    expect(action).toMatchObject({ source: "simulated", action: "reboot" });
+    await route.fulfill({ response, json: { ...action, source: "host", bootMarker: before } });
+  });
+
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: "Uygulama veya komut ara…" }).fill("güncelleme");
+  await page.getByRole("option", { name: "Güncellemeler" }).click();
+  const notice = page.getByTestId("reboot-required");
+  await notice.getByRole("button", { name: "Şimdi yeniden başlat" }).click();
+  const dialog = page.getByTestId("power-dialog");
+  await dialog.getByLabel("Parolanız", { exact: true }).fill(PASSWORD);
+  await dialog.getByRole("button", { name: "Yeniden başlat", exact: true }).click();
+  await expect(page.getByTestId("power-screen")).toBeVisible();
+  restarted = true;
+  await page.waitForEvent("framenavigated", {
+    predicate: (frame) => frame === page.mainFrame(),
+    timeout: 15_000,
+  });
+  await expect(page.getByTestId("desktop")).toBeVisible();
+  await expect(page.getByTestId("power-screen")).toHaveCount(0);
+  await expect(page.getByTestId("updates-app")).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });
 
 test("disks mount from Settings, appear in Files and eject after confirmation", async ({

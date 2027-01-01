@@ -42,6 +42,8 @@ export const POWER_DELAY_SECONDS = 5;
 /** Whether the host must restart to finish installed updates. */
 export interface RebootStatus {
   source: "host" | "simulated";
+  /** Opaque identifier for comparing boots, absent on simulators and older agents. */
+  bootMarker?: string;
   required: boolean;
   /** `flag`: the distribution's reboot-required marker; `kernel`: the running kernel's modules are gone. */
   reasons: Array<"flag" | "kernel">;
@@ -52,6 +54,8 @@ export interface RebootStatus {
 
 export interface PowerActionResult {
   source: "host" | "simulated";
+  /** The boot on which the action was scheduled. */
+  bootMarker?: string;
   action: PowerAction;
   /** When the host acts (epoch milliseconds). */
   at: number;

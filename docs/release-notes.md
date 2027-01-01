@@ -1,3 +1,10 @@
+EveryOS 2027.1.1-beta.1 fixes automatic reload after a Linux restart.
+
+- After a kernel update, choose Restart now in Updates. The desktop reloads when the server
+  is ready, even if your browser tab was in the background throughout the restart.
+- If a connection stalls, EveryOS retries automatically. Returning to the tab or reconnecting
+  to the network also triggers a check.
+
 EveryOS 2026.12.1 adds Docker data backups, opens from the phone home screen and uses calendar versions.
 
 - Open Docker → Backup & Recovery to back up, verify and restore the data of an app

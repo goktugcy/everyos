@@ -12,11 +12,12 @@ import { SudoUnlock } from "../../features/account/sudo-unlock.tsx";
 import { api, ApiRequestError } from "../../lib/api.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import type { MenuEntry } from "../menus/menu-model.ts";
+import { watchPowerRecovery } from "./power-recovery.ts";
 
 interface PowerState {
   /** The action whose confirmation dialog is open. */
   asking: PowerAction | null;
-  /** An accepted action: the shell waits for the host to go down (and come back). */
+  /** An accepted action: the shell waits for the next boot. */
   pending: PowerActionResult | null;
 }
 
@@ -170,37 +171,17 @@ function PowerDialog({ action, onClose }: { action: PowerAction; onClose: () => 
   );
 }
 
-/**
- * Covers the shell while the host restarts or powers off. After a restart the page reloads once
- * the API answers again; a powered-off host keeps being asked, so turning it back on recovers too.
- */
+/** Covers the shell until the host is ready again, including after a later power-on. */
 function PowerScreen({ result }: { result: PowerActionResult }) {
   const { t } = useTranslation();
   const [down, setDown] = useState(false);
   useEffect(() => {
     if (result.source === "simulated") return;
-    let wentDown = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const probe = async () => {
-      const up = await fetch("/api/health", { cache: "no-store" }).then(
-        (response) => response.ok,
-        () => false,
-      );
-      if (!up && Date.now() >= result.at) {
-        wentDown = true;
-        setDown(true);
-      }
-      if (up && wentDown) {
-        window.location.reload();
-        return;
-      }
-      timer = setTimeout(
-        () => void probe(),
-        wentDown && result.action === "shutdown" ? 10_000 : 3_000,
-      );
-    };
-    timer = setTimeout(() => void probe(), Math.max(1_000, result.at - Date.now()));
-    return () => clearTimeout(timer);
+    return watchPowerRecovery(
+      result,
+      () => setDown(true),
+      () => window.location.reload(),
+    );
   }, [result]);
   const Icon = result.action === "reboot" ? RotateCcw : Power;
   return (

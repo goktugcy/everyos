@@ -1,10 +1,10 @@
 {
   "format": "everyos-community-live-acceptance/1",
-  "everyosVersion": "2026.12.1",
+  "everyosVersion": "2027.1.1-beta.1",
   "origin": "https://registry.everyos.net",
   "registryFingerprint": "sha256:424cf75d70fcf7b9711cf5ed9ed1e436a8602e42c868379c17c66a0fd7847ddf",
-  "verifiedAt": "2026-12-30T21:20:54.647Z",
-  "evidenceUrl": "https://github.com/goktugcy/everyos/blob/4df4228897e9845285d0952dfbe5f9a5910ff666/docs/evidence/community-20261231-2026121-stable/live-lifecycle.json",
+  "verifiedAt": "2027-01-01T18:46:32.035Z",
+  "evidenceUrl": "https://github.com/goktugcy/everyos/blob/7c9d817a516fad257f006dda778993902a1b4b3a/docs/evidence/community-20270101-202711-beta1/live-lifecycle.json",
   "live": true,
   "checks": {
     "enrollment": "passed",
