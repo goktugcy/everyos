@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Actor } from "@everyos/agent-protocol";
 import { silentLogger } from "@everyos/logger";
 import type { ProcessDetail, SystemInfo } from "@everyos/shared";
+import { PowerActionResultSchema, RebootStatusSchema } from "@everyos/shared/schemas";
 import {
   createDockerClient,
   createDockerSimulator,
@@ -422,12 +423,30 @@ describe("host operation handlers", () => {
           : Promise.resolve();
       },
     };
-    const handlers = createHandlers(deps({ services, now: () => 1_000 }));
-    expect(await handlers["power.control"]({ action: "shutdown" }, contextFor(admin))).toEqual({
+    const root = mkdtempSync(join(tmpdir(), "everyos-power-"));
+    const kernel = join(root, "proc/sys/kernel/random");
+    mkdirSync(kernel, { recursive: true });
+    const bootId = randomUUID();
+    writeFileSync(join(kernel, "boot_id"), bootId + "\n");
+    const options = deps({ services, paths: { root, platform: "linux" }, now: () => 1_000 });
+    const handlers = createHandlers(options);
+    const result = PowerActionResultSchema.parse(
+      await handlers["power.control"]({ action: "shutdown" }, contextFor(admin)),
+    );
+    expect(result).toEqual({
       source: "host",
       action: "shutdown",
       at: 6_000,
+      bootMarker: expect.stringMatching(/^[a-f0-9]{64}$/) as string,
     });
+    const readStatus = async () =>
+      RebootStatusSchema.parse(
+        await createHandlers(options)["power.reboot.status"]({}, contextFor(operator)),
+      );
+    // Restarting just the agent keeps the same marker. Only a new kernel boot changes it.
+    expect((await readStatus()).bootMarker).toBe(result.bootMarker);
+    writeFileSync(join(kernel, "boot_id"), randomUUID());
+    expect((await readStatus()).bootMarker).not.toBe(result.bootMarker);
     expect(calls).toEqual([["shutdown", 5]]);
     await expect(
       handlers["power.control"]({ action: "reboot" }, contextFor(admin)),

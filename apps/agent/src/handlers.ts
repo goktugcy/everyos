@@ -24,6 +24,7 @@ import {
   collectHardware,
   collectPower,
   collectRebootStatus,
+  createBootMarker,
   collectMetrics,
   collectNetwork,
   collectProcesses,
@@ -221,6 +222,7 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
   const hardware = cached(HARDWARE_TTL_MS, now, async () =>
     collectHardware({ paths, isRaspberryPi: (await systemInfo()).hardware.isRaspberryPi }),
   );
+  const bootMarker = deps.services.source === "host" ? createBootMarker(paths) : null;
   const rebootStatus = cached(5_000, now, () => collectRebootStatus({ paths }));
   /** Listening sockets change rarely and scanning /proc/<pid>/fd costs a little. */
   const sockets = cached(30_000, now, () => collectSockets({ paths }));
@@ -441,9 +443,9 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
       return result;
     },
     "power.reboot.status": async () =>
-      deps.services.source === "simulated"
+      bootMarker === null
         ? { source: "simulated", required: false, reasons: [], packages: [], kernel: null }
-        : rebootStatus(),
+        : { ...(await rebootStatus()), bootMarker: await bootMarker },
     "power.control": async ({ action }, { logger }) => {
       await deps.services.power(action, POWER_DELAY_SECONDS).catch(toOperationError);
       logger.info("Power action scheduled", { action, source: deps.services.source });
@@ -451,6 +453,7 @@ export function createHandlers(deps: HandlerDependencies): OperationHandlers {
         source: deps.services.source,
         action,
         at: now() + POWER_DELAY_SECONDS * 1000,
+        ...(bootMarker && { bootMarker: await bootMarker }),
       };
     },
 

@@ -662,6 +662,10 @@ the agent asks PID 1 for a transient timer that runs `systemctl reboot|poweroff`
 API can answer and audit first. The account password, the action name and the blocker list guard
 it; an EveryOS update in progress cannot be overridden. Restart-required uses the distribution
 marker and the kernels in `/boot`, because the hardened units cannot see `/lib/modules`.
+The waiting screen compares an opaque digest of the Linux boot ID across the two authenticated
+power responses. This works across clock corrections and suspended browser tabs. A temporary
+network failure or an API restart during the same boot cannot complete the wait. The public
+health endpoint remains free of host identifiers.
 
 **Disks.** Mount only volumes on disks without any system mount, only known filesystems, only
 under `/srv/everyos/disks/<uuid>`, never format or repair. Mounting through systemd mount units
